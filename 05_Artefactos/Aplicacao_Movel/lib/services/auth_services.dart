@@ -12,6 +12,7 @@ class AuthService {
   static String? currentUserName;
   static String? currentUserEmail;
   static String? currentAccountType;
+  static String? currentToken;
 
   static String get baseUrl {
     final url = (dotenv.env['API_BASE_URL'] ?? 'http://10.0.2.2:3000/api')
@@ -135,7 +136,17 @@ class AuthService {
     currentUserName = user['name']?.toString();
     currentUserEmail = user['email']?.toString();
     currentAccountType = user['account_type']?.toString();
+    currentToken = token;
 
     return data;
+  }
+
+  // LIMPAR SESSÃO (LOGOUT)
+  static void clearSession() {
+    currentUserId = null;
+    currentUserName = null;
+    currentUserEmail = null;
+    currentAccountType = null;
+    currentToken = null;
   }
 }
