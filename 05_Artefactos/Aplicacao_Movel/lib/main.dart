@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:scaled_app/scaled_app.dart';
-import 'screens/login_screen.dart';
+import 'controllers/auth_controller.dart';
+import 'screens/splash_screen.dart';
 import 'theme/app_colors.dart';
 import 'utils/app_scale_config.dart';
 
@@ -12,11 +13,18 @@ Future<void> main() async {
 
   await dotenv.load(fileName: '.env', isOptional: true);
 
-  runApp(const TcgCompanionApp());
+  final authController = AuthController();
+
+  runApp(TcgCompanionApp(authController: authController));
 }
 
 class TcgCompanionApp extends StatelessWidget {
-  const TcgCompanionApp({super.key});
+  final AuthController authController;
+
+  const TcgCompanionApp({
+    super.key,
+    required this.authController,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -32,7 +40,7 @@ class TcgCompanionApp extends StatelessWidget {
           child: child ?? const SizedBox.shrink(),
         );
       },
-      home: const LoginScreen(),
+      home: SplashScreen(authController: authController),
     );
   }
 }

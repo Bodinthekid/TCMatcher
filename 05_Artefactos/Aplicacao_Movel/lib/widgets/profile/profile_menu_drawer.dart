@@ -8,12 +8,13 @@ import 'profile_header_card.dart';
 class ProfileMenuDrawer extends StatelessWidget {
   const ProfileMenuDrawer({super.key});
 
-  void _handleLogout(BuildContext context) {
-    AuthService.currentUserId = null;
-    AuthService.currentUserName = null;
-    AuthService.currentUserEmail = null;
-    AuthService.currentAccountType = null;
+  Future<void> _handleLogout(BuildContext context) async {
+    // Limpa os dados persistidos (SharedPreferences / SessionStorage) e o estado em memória
+    await AuthService.clearSession();
 
+    if (!context.mounted) return;
+
+    // Remove todas as rotas anteriores para impedir voltar ao perfil com o botão "back"
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (route) => false,
