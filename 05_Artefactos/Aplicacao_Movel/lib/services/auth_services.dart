@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'session_storage.dart';
 
 typedef JsonMap = Map<String, dynamic>;
 
@@ -130,23 +131,86 @@ class AuthService {
       throw Exception('Dados do utilizador inválidos.');
     }
 
+    final token = data['token'];
+    if (token is! String || token.isEmpty) {
+      throw Exception('Token de autenticação não recebido do servidor.');
+    }
+
     final rawId = user['id'];
-    currentUserId =
+    final parsedId =
         rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
-    currentUserName = user['name']?.toString();
-    currentUserEmail = user['email']?.toString();
-    currentAccountType = user['account_type']?.toString();
+    final name = user['name']?.toString();
+    final userEmail = user['email']?.toString();
+    final type = user['account_type']?.toString();
+
+    currentUserId = parsedId;
+    currentUserName = name;
+    currentUserEmail = userEmail;
+    currentAccountType = type;
     currentToken = token;
+
+    await SessionStorage.saveSession(
+      token: token,
+      userId: parsedId,
+      userName: name,
+      userEmail: userEmail,
+      accountType: type ?? '',
+    );
 
     return data;
   }
 
+  static bool isTokenExpired(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return true;
+
+      final normalized = base64Url.normalize(parts[1]);
+      final payloadJson = utf8.decode(base64Url.decode(normalized));
+      final payload = jsonDecode(payloadJson);
+
+      if (payload is! Map || payload['exp'] == null) {
+        return false;
+      }
+
+      final expSeconds = payload['exp'] is int
+          ? payload['exp'] as int
+          : int.tryParse(payload['exp'].toString());
+      if (expSeconds == null) return true;
+
+      final nowSeconds = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+      return nowSeconds >= (expSeconds - 10);
+    } catch (_) {
+      return true;
+    }
+  }
+
+  static Future<bool> restoreSession() async {
+    final saved = await SessionStorage.loadSession();
+    if (saved == null) return false;
+
+    final token = saved['token'] as String?;
+    if (token == null || token.isEmpty || isTokenExpired(token)) {
+      await clearSession();
+      return false;
+    }
+
+    currentToken = token;
+    currentUserId = saved['userId'] as int?;
+    currentUserName = saved['userName'] as String?;
+    currentUserEmail = saved['userEmail'] as String?;
+    currentAccountType = saved['accountType'] as String?;
+
+    return true;
+  }
+
   // LIMPAR SESSÃO (LOGOUT)
-  static void clearSession() {
+  static Future<void> clearSession() async {
     currentUserId = null;
     currentUserName = null;
     currentUserEmail = null;
     currentAccountType = null;
     currentToken = null;
+    await SessionStorage.clearSession();
   }
 }

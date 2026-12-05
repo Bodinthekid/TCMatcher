@@ -7,6 +7,9 @@ import '../widgets/profile/profile_header_card.dart';
 import '../widgets/profile/profile_match_log_card.dart';
 import '../widgets/profile/profile_menu_drawer.dart';
 
+/// Ecrã de perfil do jogador.
+/// Pode funcionar tanto como o perfil do utilizador autenticado (`showBackButton = false`)
+/// como na visualização de perfil de outro jogador (`showBackButton = true`).
 class ProfileScreen extends StatelessWidget {
   final String? name;
   final String? handleAndLocation;
@@ -14,6 +17,9 @@ class ProfileScreen extends StatelessWidget {
   final String statusLabel;
   final Color statusColor;
   final String bio;
+
+  /// Quando `true`, indica que estamos a ver o perfil de outro utilizador:
+  /// mostra botão de voltar, esconde o menu lateral e desativa a edição.
   final bool showBackButton;
 
   const ProfileScreen({
@@ -30,17 +36,25 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Só carrega dados mockados de outro jogador quando `showBackButton` está ativo.
     final mockProfile = showBackButton ? MockPlayerProfiles.byName(name) : null;
+
+    // Prioridade para o nome: perfil mockado -> parâmetro recebido -> utilizador autenticado -> fallback.
     final displayName =
         mockProfile?.name ?? name ?? AuthService.currentUserName ?? 'Player';
+
+    // Gera um @handle simples a partir do nome caso não tenha sido passado explicitamente.
     final cleanHandle = displayName.toLowerCase().replaceAll(' ', '');
     final displayHandle = mockProfile != null
         ? '@${mockProfile.username}'
         : handleAndLocation ?? '@$cleanHandle';
+
+    // Dados complementares (seguidores, histórico de partidas, etc.).
     final profileData = mockProfile ?? MockPlayerProfiles.currentUserFallback;
 
     return Scaffold(
       backgroundColor: AppColors.background,
+      // Drawer lateral com opções do perfil (ex.: definições / log out) apenas no perfil próprio.
       endDrawer: showBackButton ? null : const ProfileMenuDrawer(),
       appBar: AppBar(
         backgroundColor: AppColors.background,
@@ -49,6 +63,7 @@ class ProfileScreen extends StatelessWidget {
         iconTheme: const IconThemeData(color: Colors.white),
         actions: [
           if (!showBackButton)
+            // Usa um `Builder` separado para obter o `context` abaixo do `Scaffold` ao abrir o `endDrawer`.
             Builder(
               builder: (ctx) => IconButton(
                 icon: const Icon(
@@ -68,6 +83,7 @@ class ProfileScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Cartão principal com avatar, estado, bio, seguidores e opção de editar.
               ProfileHeaderCard(
                 name: displayName,
                 handleAndLocation: displayHandle,
@@ -80,11 +96,15 @@ class ProfileScreen extends StatelessWidget {
                 isEditable: !showBackButton,
               ),
               const SizedBox(height: 22),
+
+              // Jogos de TCG favoritos do jogador.
               ProfileFavoriteGames(
                 isEditable: !showBackButton,
                 gameIds: mockProfile?.favoriteGameIds,
               ),
               const SizedBox(height: 20),
+
+              // Histórico e taxa de vitórias recentes.
               ProfileMatchLogCard(profileData: profileData),
             ],
           ),

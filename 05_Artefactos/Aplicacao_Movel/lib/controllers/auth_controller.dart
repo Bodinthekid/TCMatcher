@@ -121,7 +121,8 @@ class AuthController extends ChangeNotifier {
 
       // Extrai e guarda o ID do utilizador (converte para int de forma segura)
       final rawId = user['id'];
-      _currentUserId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
+      _currentUserId =
+          rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
 
       _isLoading = false;
       notifyListeners();
@@ -137,12 +138,62 @@ class AuthController extends ChangeNotifier {
     }
   }
 
+  // RESTAURAR SESSÃO GUARDADA (AUTO-LOGIN)
+  Future<bool> tryAutoLogin() async {
+    _isLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+
+    try {
+      final restored = await AuthService.restoreSession();
+      if (!restored) {
+        _token = null;
+        _currentUserId = null;
+        _accountType = null;
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      final type = AuthService.currentAccountType;
+      final token = AuthService.currentToken;
+
+      if (token == null ||
+          token.isEmpty ||
+          (type != 'PLAYER' && type != 'STORE')) {
+        await AuthService.clearSession();
+        _token = null;
+        _currentUserId = null;
+        _accountType = null;
+        _isLoading = false;
+        notifyListeners();
+        return false;
+      }
+
+      _token = token;
+      _currentUserId = AuthService.currentUserId;
+      _accountType = type;
+
+      _isLoading = false;
+      notifyListeners();
+      return true;
+    } catch (_) {
+      _token = null;
+      _currentUserId = null;
+      _accountType = null;
+      _isLoading = false;
+      notifyListeners();
+      return false;
+    }
+  }
+
   // LOGOUT
-  void logout() {
+  Future<void> logout() async {
     _token = null;
     _currentUserId = null;
     _accountType = null;
     _errorMessage = null;
+    await AuthService.clearSession();
     notifyListeners();
   }
 }
