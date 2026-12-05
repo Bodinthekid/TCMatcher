@@ -25,22 +25,12 @@ CREATE TABLE IF NOT EXISTS account_types (
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO account_types (id, code, name) VALUES
-    (1, 'PLAYER', 'Jogador'),
-    (2, 'STORE',  'Loja'),
-    (3, 'ADMIN',  'Administrador');
-
 -- 0.2 Níveis de experiência
 CREATE TABLE IF NOT EXISTS experience_levels (
     id TINYINT UNSIGNED PRIMARY KEY,
     code VARCHAR(20) NOT NULL UNIQUE,
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
-
-INSERT IGNORE INTO experience_levels (id, code, name) VALUES
-    (1, 'BEGINNER',    'Iniciante'),
-    (2, 'CASUAL',      'Casual'),
-    (3, 'COMPETITIVE', 'Competitivo');
 
 -- 0.3 Tipos de torneio (requires_store: só contas STORE podem criar este tipo)
 CREATE TABLE IF NOT EXISTS tournament_types (
@@ -50,10 +40,6 @@ CREATE TABLE IF NOT EXISTS tournament_types (
     requires_store TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO tournament_types (id, code, name, requires_store) VALUES
-    (1, 'OFFICIAL', 'Torneio Oficial', 1),
-    (2, 'CASUAL',   'Torneio Casual',  0);
-
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
 -- ----------------------------------------------------------------------------
@@ -61,7 +47,7 @@ CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
     name VARCHAR(100) NOT NULL,
     email VARCHAR(150) NOT NULL UNIQUE,
-    avatar_url VARCHAR(255) NULL;
+    avatar_url VARCHAR(255) NULL,
     password VARCHAR(255) NOT NULL,
     account_type_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- 1 = PLAYER
     latitude DECIMAL(10, 8) NULL,
@@ -247,10 +233,14 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 -- ----------------------------------------------------------------------------
 -- 11. TABELA DE LOCALIZACAO PLAYER player_locations
 -- ----------------------------------------------------------------------------
-CREATE TABLE player_locations (
-  user_id      INT PRIMARY KEY,
-  lat          DOUBLE PRECISION NOT NULL, -- sempre aproximada, nunca exata
-  lon          DOUBLE PRECISION NOT NULL, -- sempre aproximada, nunca exata
-  game         VARCHAR(30),
-  updated_at   TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
-);
+CREATE TABLE IF NOT EXISTS player_locations (
+    user_id INT PRIMARY KEY,
+    lat DOUBLE PRECISION NOT NULL,           -- sempre aproximada, nunca exata
+    lon DOUBLE PRECISION NOT NULL,           -- sempre aproximada, nunca exata
+    game VARCHAR(30) NULL,
+    updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_player_locations_updated ON player_locations(updated_at);
