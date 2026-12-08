@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../theme/app_colors.dart';
@@ -17,18 +18,58 @@ class ProfileAvatarStatus extends StatelessWidget {
     required this.onAvatarTap,
   });
 
+  Widget _buildAvatarWidget() {
+    const double size = 78;
+    const double radius = size / 2;
+    final cleanUrl = avatarUrl.trim();
+
+    if (cleanUrl.isEmpty) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: const Color(0xFF282254),
+        child: const Icon(
+          Icons.person,
+          size: 40,
+          color: Colors.white70,
+        ),
+      );
+    }
+
+    if (cleanUrl.startsWith('http://') || cleanUrl.startsWith('https://')) {
+      return UserAvatar(
+        imageUrl: cleanUrl,
+        size: size,
+        statusColor: statusColor,
+      );
+    }
+
+    final file = File(cleanUrl);
+    if (file.existsSync()) {
+      return CircleAvatar(
+        radius: radius,
+        backgroundColor: const Color(0xFF282254),
+        backgroundImage: FileImage(file),
+      );
+    }
+
+    return CircleAvatar(
+      radius: radius,
+      backgroundColor: const Color(0xFF282254),
+      child: const Icon(
+        Icons.person,
+        size: 40,
+        color: Colors.white70,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: isEditable ? onAvatarTap : null,
       child: Stack(
         children: [
-          UserAvatar(
-            imageUrl: avatarUrl,
-            size: 78,
-            statusColor: statusColor,
-          ),
-
+          _buildAvatarWidget(),
           if (isEditable)
             const Positioned(
               right: 0,
@@ -82,9 +123,7 @@ class ProfileHandleStatusRow extends StatelessWidget {
             ),
           ),
         ),
-
         const SizedBox(width: 10),
-
         GestureDetector(
           onTap: isEditable ? onStatusTap : null,
           child: StatusBadge(

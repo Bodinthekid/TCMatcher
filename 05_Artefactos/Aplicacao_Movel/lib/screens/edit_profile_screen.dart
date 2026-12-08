@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import '../models/edit_profile_result.dart';
+import '../services/avatar_services.dart';
+import '../services/player_service.dart';
 import '../theme/app_colors.dart';
 import '../widgets/profile/edit_profile_form_body.dart';
 import '../widgets/profile/profile_avatar_sheet.dart';
@@ -33,6 +35,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   late String _avatarUrl;
   late Set<String> _favoriteGameIds;
 
+  // Impede cliques repetidos em "Done" ou no avatar enquanto o pedido está a decorrer
+  bool _isSaving = false;
+  bool _isUploadingAvatar = false;
+
+  bool get _isBusy => _isSaving || _isUploadingAvatar;
+
   @override
   void initState() {
     super.initState();
@@ -63,7 +71,74 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
     });
   }
 
-  void _saveProfile() {
+  void _showError(String message) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
+  }
+
+  /// Abre a galeria, aplica o recorte quadrado (1:1) e envia a imagem recortada para o backend.
+  Future<void> _pickFromGalleryAndUpload() async {
+    if (_isBusy) return;
+
+    try {
+      final imageFile = await AvatarService.pickAndCropAvatar();
+      if (imageFile == null || !mounted) return;
+
+      // Mostra logo o preview local recortado antes mesmo de terminar o upload
+      setState(() {
+        _avatarUrl = imageFile.path;
+        _isUploadingAvatar = true;
+      });
+
+      final uploadedAvatarUrl = await AvatarService.uploadAvatar(imageFile);
+      if (!mounted) return;
+
+      final resolvedUrl =
+          AvatarService.resolveAvatarUrl(uploadedAvatarUrl) ?? uploadedAvatarUrl;
+
+      setState(() {
+        _avatarUrl = resolvedUrl;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      _showError(e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) {
+        setState(() => _isUploadingAvatar = false);
+      }
+    }
+  }
+
+  /// Abre a folha de edição da foto de perfil (incluindo upload direto da galeria).
+  void _handleEditPicture() {
+    if (_isBusy) return;
+
+    showProfileAvatarSheet(
+      context: context,
+      currentUrl: _avatarUrl,
+      onSelect: (url) {
+        if (url == '__PICK_GALLERY__') {
+          _pickFromGalleryAndUpload();
+          return;
+        }
+        setState(() => _avatarUrl = url);
+      },
+    );
+  }
+
+  /// Converte os IDs da UI (String) nos IDs numéricos esperados pelo backend.
+  /// Devolve `null` se algum ID não for numérico, para nunca enviar uma lista
+  /// incompleta (que apagaria jogos favoritos na base de dados).
+  List<int>? _favoriteGameIdsForBackend() {
+    final parsed = _favoriteGameIds.map(int.tryParse).toList();
+    if (parsed.contains(null)) return null;
+    return parsed.cast<int>();
+  }
+
+  Future<void> _saveProfile() async {
+    if (_isBusy) return;
+
     final name = _nameController.text.trim();
     final username = _usernameController.text
         .trim()
@@ -71,22 +146,38 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         .replaceFirst('@', '');
 
     if (name.isEmpty || username.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Name and username cannot be empty.')),
-      );
+      _showError('Name and username cannot be empty.');
       return;
     }
 
-    Navigator.pop(
-      context,
-      EditProfileResult(
+    setState(() => _isSaving = true);
+
+    try {
+      await PlayerService.updateMyProfile(
         name: name,
         username: username,
         bio: _bioController.text.trim(),
         avatarUrl: _avatarUrl,
-        favoriteGameIds: {..._favoriteGameIds},
-      ),
-    );
+        favoriteGameIds: _favoriteGameIdsForBackend(),
+      );
+      if (!mounted) return;
+
+      // Só fecha o ecrã depois de o backend confirmar a gravação
+      Navigator.pop(
+        context,
+        EditProfileResult(
+          name: name,
+          username: username,
+          bio: _bioController.text.trim(),
+          avatarUrl: _avatarUrl,
+          favoriteGameIds: {..._favoriteGameIds},
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isSaving = false);
+      _showError(e.toString().replaceFirst('Exception: ', ''));
+    }
   }
 
   @override
@@ -99,7 +190,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         centerTitle: true,
         leading: IconButton(
           icon: const Icon(Icons.close_rounded, color: Colors.white),
-          onPressed: () => Navigator.pop(context),
+          onPressed: _isBusy ? null : () => Navigator.pop(context),
         ),
         title: const Text(
           'Edit profile',
@@ -111,30 +202,48 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         ),
         actions: [
           TextButton(
-            onPressed: _saveProfile,
-            child: const Text(
-              'Done',
-              style: TextStyle(
-                color: AppColors.accentCyan,
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
+            onPressed: _isBusy ? null : _saveProfile,
+            child: _isSaving
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: AppColors.accentCyan,
+                    ),
+                  )
+                : const Text(
+                    'Done',
+                    style: TextStyle(
+                      color: AppColors.accentCyan,
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
           ),
         ],
       ),
-      body: EditProfileFormBody(
-        avatarUrl: _avatarUrl,
-        nameController: _nameController,
-        usernameController: _usernameController,
-        bioController: _bioController,
-        favoriteGameIds: _favoriteGameIds,
-        onEditPicture: () => showProfileAvatarSheet(
-          context: context,
-          currentUrl: _avatarUrl,
-          onSelect: (url) => setState(() => _avatarUrl = url),
-        ),
-        onToggleGame: _toggleFavoriteGame,
+      body: Stack(
+        children: [
+          EditProfileFormBody(
+            avatarUrl: _avatarUrl,
+            nameController: _nameController,
+            usernameController: _usernameController,
+            bioController: _bioController,
+            favoriteGameIds: _favoriteGameIds,
+            onEditPicture: _handleEditPicture,
+            onToggleGame: _toggleFavoriteGame,
+          ),
+          if (_isUploadingAvatar)
+            Container(
+              color: Colors.black54,
+              child: const Center(
+                child: CircularProgressIndicator(
+                  color: AppColors.accentCyan,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

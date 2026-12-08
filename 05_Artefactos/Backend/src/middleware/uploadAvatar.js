@@ -2,7 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
 
-// Garante que a pasta `uploads/avatars` existe antes de guardar ficheiros
+// Diretório onde os avatares enviados serão guardados no servidor
 const uploadDir = path.join(__dirname, '../../uploads/avatars');
 fs.mkdirSync(uploadDir, { recursive: true });
 
@@ -16,10 +16,12 @@ const storage = multer.diskStorage({
       'image/jpg': '.jpg',
       'image/png': '.png',
       'image/webp': '.webp',
+      'image/heic': '.heic',
+      'image/heif': '.heif',
     };
     const ext =
-      extMap[file.mimetype] ||
-      path.extname(file.originalname).toLowerCase() ||
+      extMap[file.mimetype?.toLowerCase()] ||
+      path.extname(file.originalname || '').toLowerCase() ||
       '.jpg';
     const userId = req.user?.id ?? 'anon';
     cb(null, `avatar_${userId}_${Date.now()}${ext}`);
@@ -27,11 +29,27 @@ const storage = multer.diskStorage({
 });
 
 const fileFilter = (req, file, cb) => {
-  const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
-  if (allowedTypes.includes(file.mimetype)) {
+  const allowedMimes = [
+    'image/jpeg',
+    'image/jpg',
+    'image/png',
+    'image/webp',
+    'image/heic',
+    'image/heif',
+  ];
+  const allowedExts = ['.jpg', '.jpeg', '.png', '.webp', '.heic', '.heif'];
+  const mime = (file.mimetype || '').toLowerCase();
+  const ext = path.extname(file.originalname || '').toLowerCase();
+
+  if (allowedMimes.includes(mime) || allowedExts.includes(ext)) {
     cb(null, true);
   } else {
-    cb(new Error('Formato de imagem inválido. Usa JPG, PNG ou WEBP.'), false);
+    cb(
+      new Error(
+        `Formato de imagem inválido (mime: ${mime || 'desconhecido'}, ext: ${ext || 'nenhuma'}). Usa JPG, PNG, WEBP ou HEIC.`
+      ),
+      false
+    );
   }
 };
 

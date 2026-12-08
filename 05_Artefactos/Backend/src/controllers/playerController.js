@@ -14,9 +14,9 @@ const GRID_METERS = 500;
 const M_PER_DEG_LAT = 111320;
 
 /**
- * Aproxima uma coordenada (lat, lon) para o centro de uma célula de ~500 m,
- * aplicando um deslocamento determinístico baseado em HMAC(LOCATION_SECRET, userId).
- * Assim, a localização exata do jogador nunca é guardada nem exposta.
+- Aproxima uma coordenada (lat, lon) para o centro de uma célula de ~500 m,
+- aplicando um deslocamento determinístico baseado em HMAC(LOCATION_SECRET, userId).
+- Assim, a localização exata do jogador nunca é guardada nem exposta.
  */
 function coarsen(lat, lon, userId) {
   const h = crypto
@@ -44,8 +44,8 @@ function coarsen(lat, lon, userId) {
 }
 
 /**
- * Calcula a distância em linha reta (em metros) entre dois pontos geográficos
- * usando a fórmula de Haversine.
+- Calcula a distância em linha reta (em metros) entre dois pontos geográficos
+- usando a fórmula de Haversine.
  */
 function haversineMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000; // Raio médio da Terra em metros
@@ -63,9 +63,9 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
 // ============================================================================
 
 /**
- * PUT /api/players/me/location
- * Atualiza (ou cria) a localização aproximada do jogador autenticado.
- * O userId é sempre obtido do token JWT (req.user.id), nunca confiado no body.
+- PUT /api/players/me/location
+- Atualiza (ou cria) a localização aproximada do jogador autenticado.
+- O userId é sempre obtido do token JWT (req.user.id), nunca confiado no body.
  */
 exports.updateMyLocation = async (req, res) => {
   try {
@@ -99,8 +99,8 @@ exports.updateMyLocation = async (req, res) => {
 };
 
 /**
- * DELETE /api/players/me/location
- * Remove imediatamente a localização do jogador autenticado quando desativa a partilha.
+- DELETE /api/players/me/location
+- Remove imediatamente a localização do jogador autenticado quando desativa a partilha.
  */
 exports.stopSharing = async (req, res) => {
   try {
@@ -113,9 +113,9 @@ exports.stopSharing = async (req, res) => {
 };
 
 /**
- * GET /api/players/nearby
- * Lista jogadores disponíveis num raio configurável (500 m a 10 000 m).
- * Exige reciprocidade: o próprio utilizador tem de ter localização ativa recente.
+- GET /api/players/nearby
+- Lista jogadores disponíveis num raio configurável (500 m a 10 000 m).
+- Exige reciprocidade: o próprio utilizador tem de ter localização ativa recente.
  */
 exports.getNearbyPlayers = async (req, res) => {
   try {
@@ -178,9 +178,9 @@ exports.getNearbyPlayers = async (req, res) => {
 // ============================================================================
 
 /**
- * GET /api/players/me/profile
- * Retorna os dados completos do perfil do jogador autenticado, combinando
- * `users`, `player_profiles`, `experience_levels` e os jogos favoritos em `player_games`.
+- GET /api/players/me/profile
+- Retorna os dados completos do perfil do jogador autenticado, combinando
+- `users`, `player_profiles`, `experience_levels` e os jogos favoritos em `player_games`.
  */
 exports.getMyProfile = async (req, res) => {
   try {
@@ -191,6 +191,7 @@ exports.getMyProfile = async (req, res) => {
       `SELECT
           u.id,
           u.name,
+          u.username,
           u.email,
           u.avatar_url,
           u.account_type_id,
@@ -228,6 +229,7 @@ exports.getMyProfile = async (req, res) => {
       profile: {
         id: row.id,
         name: row.name,
+        username: row.username ?? null,
         email: row.email,
         avatar_url: row.avatar_url,
         account_type_id: row.account_type_id,
@@ -247,9 +249,9 @@ exports.getMyProfile = async (req, res) => {
 };
 
 /**
- * PUT /api/players/me/profile
- * Atualiza de forma transacional os dados do jogador autenticado em `users`,
- * `player_profiles` e `player_games`, devolvendo o perfil atualizado ao final.
+- PUT /api/players/me/profile
+- Atualiza de forma transacional os dados do jogador autenticado em `users`,
+- `player_profiles` e `player_games`, devolvendo o perfil atualizado ao final.
  */
 exports.updateMyProfile = async (req, res) => {
   const conn = await db.getConnection();
@@ -257,6 +259,7 @@ exports.updateMyProfile = async (req, res) => {
     const userId = req.user.id;
     const {
       name,
+      username,
       avatar_url,
       bio,
       experience_level_id,
@@ -275,6 +278,12 @@ exports.updateMyProfile = async (req, res) => {
     if (typeof name === 'string' && name.trim().length > 0) {
       userUpdates.push('name = ?');
       userParams.push(name.trim());
+    }
+    if (username !== undefined) {
+      const cleanUsername =
+        typeof username === 'string' ? username.trim().toLowerCase() : '';
+      userUpdates.push('username = ?');
+      userParams.push(cleanUsername.length > 0 ? cleanUsername : null);
     }
     if (avatar_url !== undefined) {
       userUpdates.push('avatar_url = ?');
@@ -335,6 +344,13 @@ exports.updateMyProfile = async (req, res) => {
   } catch (error) {
     // Reverte qualquer alteração parcial em caso de erro
     await conn.rollback();
+
+    if (error.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({
+        message: 'Esse nome de utilizador (username) já está em uso.',
+      });
+    }
+
     console.error('Erro ao atualizar perfil do jogador:', error);
     return res.status(500).json({ message: 'Erro interno ao atualizar perfil.' });
   } finally {

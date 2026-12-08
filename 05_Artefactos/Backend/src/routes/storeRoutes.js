@@ -19,6 +19,6 @@ router.post('/claim', auth, storeController.claimStore);
 router.put('/me', auth, storeController.updateMyStore);
 
 // GET /api/stores/country - Lista lojas de um país
-router.get('/country', storeController.getStoresByCountry);
+//router.get('/country', storeController.getStoresByCountry);
 
 module.exports = router;
