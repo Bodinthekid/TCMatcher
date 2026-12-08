@@ -5,6 +5,7 @@ import '../widgets/auth/login_form_body.dart';
 import 'account_type_screen.dart';
 import 'main_shell.dart';
 import 'store_shell_screen.dart';
+import '../widgets/tutorial/tutorial_entry_card.dart';
 
 class LoginScreen extends StatefulWidget {
   const LoginScreen({super.key});
@@ -86,16 +87,22 @@ class _LoginScreenState extends State<LoginScreen> {
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 24),
-          child: LoginFormBody(
-            formKey: _formKey,
-            emailController: _emailController,
-            passwordController: _passwordController,
-            isSubmitting: _isSubmitting,
-            onLoginTap: _onLoginPressed,
-            onRegisterTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const AccountTypeScreen()),
-            ),
+          child: Column(
+            children: [
+              LoginFormBody(
+                formKey: _formKey,
+                emailController: _emailController,
+                passwordController: _passwordController,
+                isSubmitting: _isSubmitting,
+                onLoginTap: _onLoginPressed,
+                onRegisterTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AccountTypeScreen()),
+                ),
+              ),
+              const SizedBox(height: 32),
+              const TutorialEntryCard(),
+            ],
           ),
         ),
       ),
