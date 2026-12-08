@@ -1,6 +1,7 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const path = require('path');
 
 // Inicializar a aplicação Express
 const app = express();
@@ -9,6 +10,9 @@ const PORT = process.env.PORT || 3000;
 // Middlewares essenciais
 app.use(express.json()); // Permite receber dados em formato JSON no body das requisições
 app.use(cors());         // Permite requisições do frontend (Flutter)
+
+// Servir ficheiros estáticos da pasta `uploads` (ex.: fotos de perfil em /uploads/avatars/...)
+app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
 
 // Importar rotas
 const userRoutes = require('./src/routes/userRoutes');

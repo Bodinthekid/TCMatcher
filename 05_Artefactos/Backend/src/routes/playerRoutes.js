@@ -14,15 +14,16 @@ const playersLimiter = rateLimit({
   message: { message: 'Demasiados pedidos. Tenta novamente dentro de instantes.' },
 });
 
+// Todas as rotas abaixo exigem token JWT válido (req.user.id)
 router.use(auth, playersLimiter);
 
-// Atualiza (ou cria) a localização aproximada do utilizador autenticado
+// --- Perfil do jogador autenticado ---
+router.get('/me/profile', playerController.getMyProfile);
+router.put('/me/profile', playerController.updateMyProfile);
+
+// --- Localização e proximidade (já existentes) ---
 router.put('/me/location', playerController.updateMyLocation);
-
-// Remove imediatamente a localização quando o utilizador desativa a partilha
 router.delete('/me/location', playerController.stopSharing);
-
-// Lista jogadores disponíveis por perto (exige que o próprio também esteja ativo)
 router.get('/nearby', playerController.getNearbyPlayers);
 
 module.exports = router;
