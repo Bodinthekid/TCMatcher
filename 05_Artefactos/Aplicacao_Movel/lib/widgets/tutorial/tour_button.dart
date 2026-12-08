@@ -15,7 +15,7 @@ class TourButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.outline = false,
-    this.width = 120,
+    this.width = 112,
     this.height = 44,
   });
 

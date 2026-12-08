@@ -62,7 +62,7 @@ class TutorialStage extends StatelessWidget {
                 onSkip: onSkip,
                 onBack: onBack,
                 onNext: onNext,
-                nextLabel: step == total - 1 ? 'Concluir' : 'Seguinte',
+                nextLabel: step == total - 1 ? 'Finish' : 'Next',
               ),
             ),
           ],

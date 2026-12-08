@@ -185,7 +185,7 @@ Widget mockSearchBar(double top, String hint) => Stack(
   ],
 );
 
-/// Filtros de jogo (os [CircularGameIcon] da app) seguidos do botão "Todos".
+/// Filtros de jogo (os [CircularGameIcon] da app) seguidos do botão "All".
 Widget mockGameFilters(double top) {
   const games = <(IconData, Color)>[
     (Icons.catching_pokemon, AppColors.pokemonGold),
@@ -210,7 +210,7 @@ Widget mockGameFilters(double top) {
       mockText(
         244,
         top + 13,
-        'Todos',
+        'All',
         17,
         AppColors.textPrimary,
         weight: FontWeight.w500,

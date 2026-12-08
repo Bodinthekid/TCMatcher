@@ -12,40 +12,40 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('mostra o primeiro passo com o texto de Descobrir', (
+  testWidgets('shows the first step with the Discover text', (
     tester,
   ) async {
     await pumpTutorial(tester);
 
     expect(find.text(tutorialSteps.first.title), findsOneWidget);
-    expect(find.text('Seguinte'), findsOneWidget);
+    expect(find.text('Next'), findsOneWidget);
   });
 
-  testWidgets('percorre todos os passos e chega a "Tudo pronto!"', (
+  testWidgets('goes through all steps and reaches the final screen', (
     tester,
   ) async {
     await pumpTutorial(tester);
 
     for (var i = 0; i < tutorialSteps.length - 1; i++) {
-      await tester.tap(find.text('Seguinte'));
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(find.text(tutorialSteps[i + 1].title), findsOneWidget);
     }
 
-    expect(find.text('Concluir'), findsOneWidget);
-    await tester.tap(find.text('Concluir'));
+    expect(find.text('Finish'), findsOneWidget);
+    await tester.tap(find.text('Finish'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Tudo pronto!'), findsOneWidget);
-    expect(find.text('Criar conta'), findsOneWidget);
+    expect(find.text("You're all set!"), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
   });
 
-  testWidgets('"Voltar" regressa ao passo anterior', (tester) async {
+  testWidgets('Back returns to the previous step', (tester) async {
     await pumpTutorial(tester);
 
-    await tester.tap(find.text('Seguinte'));
+    await tester.tap(find.text('Next'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Voltar'));
+    await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
 
     expect(find.text(tutorialSteps.first.title), findsOneWidget);

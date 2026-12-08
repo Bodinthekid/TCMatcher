@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../screens/tutorial_screen.dart';
 import '../../theme/app_colors.dart';
 
-/// Cartão "Novo no TCMatcher?" que abre o tutorial a partir do login.
+/// Cartão "New to TCMatcher?" que abre o tutorial a partir do login.
 class TutorialEntryCard extends StatelessWidget {
   const TutorialEntryCard({super.key});
 
@@ -43,7 +43,7 @@ class TutorialEntryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Novo no TCMatcher?',
+                      'New to TCMatcher?',
                       style: TextStyle(
                         color: AppColors.textPrimary,
                         fontSize: 16,
@@ -54,7 +54,7 @@ class TutorialEntryCard extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
-                        'Vê como funciona em 1 minuto',
+                        'See how it works in 1 minute',
                         maxLines: 1,
                         style: TextStyle(
                           color: AppColors.textSecondary,

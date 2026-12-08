@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'mock_helpers.dart';
 
-/// Ecrã de demonstração "Perfil" (histórico e fair play).
+/// Ecrã de demonstração "Profile" (histórico e fair play).
 class ProfileMock extends StatelessWidget {
   const ProfileMock({super.key});
 
@@ -29,7 +29,7 @@ class ProfileMock extends StatelessWidget {
         mockText(
           42,
           top + 12,
-          win ? 'V' : 'D',
+          win ? 'W' : 'L',
           18,
           color,
           weight: FontWeight.w700,
@@ -74,7 +74,7 @@ class ProfileMock extends StatelessWidget {
       mockText(
         42,
         86,
-        'HISTÓRICO DE PARTIDAS',
+        'MATCH HISTORY',
         13,
         AppColors.accentCyan,
         weight: FontWeight.w700,
@@ -83,7 +83,7 @@ class ProfileMock extends StatelessWidget {
       mockText(
         42,
         108,
-        'Este mês · 8–3',
+        'This month · 8–3',
         24,
         AppColors.textPrimary,
         weight: FontWeight.w700,
@@ -97,18 +97,11 @@ class ProfileMock extends StatelessWidget {
         weight: FontWeight.w700,
         right: 42,
       ),
-      mockText(
-        0,
-        124,
-        'taxa de vitórias',
-        15,
-        AppColors.textSecondary,
-        right: 42,
-      ),
+      mockText(0, 124, 'win rate', 15, AppColors.textSecondary, right: 42),
       mockDivider(42, 160, 309),
-      _match(177, true, 'vs. Eli R.', 'Magic · Commander', '2–1', 'Hoje'),
+      _match(177, true, 'vs. Eli R.', 'Magic · Commander', '2–1', 'Today'),
       mockDivider(42, 240, 309),
-      _match(257, false, 'vs. Nico S.', 'Pokémon · Standard', '1–2', 'Qua'),
+      _match(257, false, 'vs. Nico S.', 'Pokémon · Standard', '1–2', 'Wed'),
       mockDivider(42, 320, 309),
       _match(
         337,
@@ -116,7 +109,7 @@ class ProfileMock extends StatelessWidget {
         'vs. Avery K.',
         'One Piece · Constructed',
         '2–0',
-        '2 out',
+        'Oct 2',
       ),
       mockDivider(42, 400, 309),
       mockText(42, 432, 'Fair play', 17, AppColors.textSecondary),

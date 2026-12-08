@@ -4,7 +4,7 @@ import '../../theme/app_colors.dart';
 import 'tour_button.dart';
 import 'tour_progress_dots.dart';
 
-/// Cartão de cada passo: separador, título, texto, progresso e botões.
+/// Cartão de cada passo: aba, título, texto, progresso e botões.
 class TourCard extends StatelessWidget {
   final String tab;
   final String title;
@@ -76,7 +76,7 @@ class TourCard extends StatelessWidget {
                 child: const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 4, vertical: 6),
                   child: Text(
-                    'Saltar',
+                    'Skip',
                     style: TextStyle(
                       color: AppColors.accentCyan,
                       fontSize: 15,
@@ -113,7 +113,7 @@ class TourCard extends StatelessWidget {
               TourProgressDots(step: step, total: total),
               Row(
                 children: [
-                  TourButton(label: 'Voltar', onTap: onBack, outline: true),
+                  TourButton(label: 'Back', onTap: onBack, outline: true),
                   const SizedBox(width: 8),
                   TourButton(label: nextLabel, onTap: onNext),
                 ],

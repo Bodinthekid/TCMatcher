@@ -21,12 +21,12 @@ class TutorialDoneView extends StatelessWidget {
   Widget build(BuildContext context) {
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 32, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
         child: Column(
           children: [
             Container(
-              width: 88,
-              height: 88,
+              width: 72,
+              height: 72,
               decoration: const BoxDecoration(
                 color: AppColors.accentCyanDark,
                 shape: BoxShape.circle,
@@ -34,12 +34,12 @@ class TutorialDoneView extends StatelessWidget {
               child: const Icon(
                 Icons.check,
                 color: AppColors.accentCyan,
-                size: 44,
+                size: 36,
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             const Text(
-              'Tudo pronto!',
+              "You're all set!",
               style: TextStyle(
                 color: AppColors.textPrimary,
                 fontSize: 30,
@@ -50,7 +50,7 @@ class TutorialDoneView extends StatelessWidget {
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 8),
               child: Text(
-                'Cria a tua conta, escolhe os teus jogos e começa a encontrar adversários perto de ti.',
+                'Create your account, pick your games and start finding opponents near you.',
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   color: AppColors.textPrimary.withValues(alpha: 0.85),
@@ -78,14 +78,14 @@ class TutorialDoneView extends StatelessWidget {
             ),
             const SizedBox(height: 28),
             TourButton(
-              label: 'Criar conta',
+              label: 'Create account',
               onTap: onCreateAccount,
               width: double.infinity,
               height: 54,
             ),
             const SizedBox(height: 12),
             TourButton(
-              label: 'Já tenho conta',
+              label: 'I already have an account',
               onTap: onHaveAccount,
               outline: true,
               width: double.infinity,

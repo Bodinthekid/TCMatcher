@@ -12,7 +12,7 @@ class TutorialSummaryRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.all(15),
+      padding: const EdgeInsets.all(11),
       child: Row(
         children: [
           Container(

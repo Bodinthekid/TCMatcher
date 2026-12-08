@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'mock_helpers.dart';
 
-/// Ecrã de demonstração "Partidas" (marcar um jogo).
+/// Ecrã de demonstração "Matches" (marcar um jogo).
 class MatchesMock extends StatelessWidget {
   const MatchesMock({super.key});
 
@@ -31,7 +31,7 @@ class MatchesMock extends StatelessWidget {
       mockText(
         20,
         58,
-        'PARTIDAS',
+        'MATCHES',
         13,
         AppColors.accentCyan,
         weight: FontWeight.w700,
@@ -40,7 +40,7 @@ class MatchesMock extends StatelessWidget {
       mockText(
         20,
         76,
-        'Encontra uma partida',
+        'Find a match',
         32,
         AppColors.textPrimary,
         weight: FontWeight.w700,
@@ -74,7 +74,7 @@ class MatchesMock extends StatelessWidget {
               Icon(Icons.circle, size: 8, color: AppColors.statusAvailable),
               SizedBox(width: 8),
               Text(
-                'Disponível para jogar',
+                'Available to play',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 15,
@@ -96,7 +96,7 @@ class MatchesMock extends StatelessWidget {
       mockText(
         301,
         157,
-        '12 perto',
+        '12 nearby',
         15,
         AppColors.textPrimary,
         weight: FontWeight.w500,
@@ -136,11 +136,11 @@ class MatchesMock extends StatelessWidget {
         border: AppColors.cardBorder,
         radius: 20,
       ),
-      _row(301, Icons.location_on_outlined, 'Distância', 'Até 8 km'),
+      _row(301, Icons.location_on_outlined, 'Distance', 'Up to 8 km'),
       mockDivider(20, 358, 353),
-      _row(373, Icons.access_time, 'Hora de início', 'Agora'),
+      _row(373, Icons.access_time, 'Start time', 'Now'),
       mockDivider(20, 430, 353),
-      _row(445, Icons.people_outline, 'Estilo de jogo', 'Casual'),
+      _row(445, Icons.people_outline, 'Play style', 'Casual'),
       mockBox(
         20,
         518,
@@ -153,7 +153,7 @@ class MatchesMock extends StatelessWidget {
       mockText(
         36,
         536,
-        'MUITO COMPATÍVEL',
+        'TOP MATCH',
         13,
         AppColors.accentCyan,
         weight: FontWeight.w700,
@@ -162,7 +162,7 @@ class MatchesMock extends StatelessWidget {
       mockText(
         0,
         535,
-        '92% compatível',
+        '92% match',
         15,
         AppColors.winGreen,
         weight: FontWeight.w700,
@@ -177,12 +177,12 @@ class MatchesMock extends StatelessWidget {
         AppColors.textPrimary,
         weight: FontWeight.w600,
       ),
-      mockText(100, 596, '2,3 km · 4,9 fair play', 14, AppColors.textSecondary),
+      mockText(100, 596, '2.3 km · 4.9 fair play', 14, AppColors.textSecondary),
       mockIcon(316, 582, Icons.star_border, 20, AppColors.pokemonGold),
       mockText(
         342,
         583,
-        '4,9',
+        '4.9',
         16,
         AppColors.textPrimary,
         weight: FontWeight.w700,
@@ -202,7 +202,7 @@ class MatchesMock extends StatelessWidget {
               Icon(Icons.bolt, size: 22, color: AppColors.textPrimary),
               SizedBox(width: 10),
               Text(
-                'Procurar jogo',
+                'Find match',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 18,
@@ -216,7 +216,7 @@ class MatchesMock extends StatelessWidget {
       mockText(
         36,
         720,
-        'Só partilhamos as tuas preferências de jogo e a distância aproximada.',
+        'We only share your game preferences and approximate distance.',
         13,
         AppColors.textSecondary,
         width: 320,

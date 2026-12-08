@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'mock_helpers.dart';
 
-/// Ecrã de demonstração "Descobrir" (jogadores prontos perto de ti).
+/// Ecrã de demonstração "Discover" (jogadores prontos perto de ti).
 class DiscoverMock extends StatelessWidget {
   const DiscoverMock({super.key});
 
@@ -13,7 +13,7 @@ class DiscoverMock extends StatelessWidget {
       mockText(
         20,
         58,
-        'LISBOA · 3 JOGADORES PERTO',
+        'LISBON · 3 PLAYERS NEARBY',
         13,
         AppColors.accentCyan,
         weight: FontWeight.w700,
@@ -22,13 +22,13 @@ class DiscoverMock extends StatelessWidget {
       mockText(
         20,
         76,
-        'Descobrir',
+        'Discover',
         32,
         AppColors.textPrimary,
         weight: FontWeight.w700,
       ),
       mockHeaderButton(65, Icons.notifications_none),
-      mockSearchBar(134, 'Jogadores, jogos ou lojas'),
+      mockSearchBar(134, 'Find players or stores'),
       mockGameFilters(202),
       mockImage(
         20,
@@ -57,7 +57,7 @@ class DiscoverMock extends StatelessWidget {
               ),
               SizedBox(width: 6),
               Text(
-                'Lisboa • Mapa em direto',
+                'Lisbon • Live map',
                 style: TextStyle(
                   color: AppColors.textPrimary,
                   fontSize: 15,
@@ -71,7 +71,7 @@ class DiscoverMock extends StatelessWidget {
       mockText(
         20,
         434,
-        'Prontos perto de ti',
+        'Ready near you',
         21,
         AppColors.textPrimary,
         weight: FontWeight.w700,
@@ -79,7 +79,7 @@ class DiscoverMock extends StatelessWidget {
       mockText(
         0,
         437,
-        'Ver todos',
+        'See all',
         16,
         AppColors.accentCyan,
         weight: FontWeight.w500,
@@ -104,7 +104,7 @@ class DiscoverMock extends StatelessWidget {
         AppColors.textPrimary,
         weight: FontWeight.w600,
       ),
-      mockText(104, 512, '1,3 km · Competitivo', 15, AppColors.textSecondary),
+      mockText(104, 512, '1.3 km · Competitive', 15, AppColors.textSecondary),
       mockBox(
         315,
         487,
@@ -134,7 +134,7 @@ class DiscoverMock extends StatelessWidget {
         AppColors.textPrimary,
         weight: FontWeight.w600,
       ),
-      mockText(104, 602, '3,4 km · Casual', 15, AppColors.textSecondary),
+      mockText(104, 602, '3.4 km · Casual', 15, AppColors.textSecondary),
       mockBox(
         315,
         577,
@@ -166,7 +166,7 @@ class DiscoverMock extends StatelessWidget {
       mockText(
         148,
         664,
-        'MAGIC · HOJE',
+        'MAGIC · TODAY',
         12,
         AppColors.magicOrange,
         weight: FontWeight.w700,
@@ -176,20 +176,20 @@ class DiscoverMock extends StatelessWidget {
       mockText(
         148,
         686,
-        'Commander de sexta à noite',
+        'Friday night Commander',
         19,
         AppColors.textPrimary,
         weight: FontWeight.w700,
         width: 205,
         height: 23 / 19,
       ),
-      mockText(148, 738, 'Por Twenty Sided Store', 13, AppColors.textSecondary),
+      mockText(148, 738, 'By Twenty Sided Store', 13, AppColors.textSecondary),
       mockIcon(148, 758, Icons.location_on_outlined, 13, AppColors.magicOrange),
       mockText(165, 756, '19:00', 13, AppColors.textSecondary),
       mockText(
         148,
         778,
-        'Restam 6 lugares',
+        '6 spots left',
         14,
         AppColors.winGreen,
         weight: FontWeight.w700,

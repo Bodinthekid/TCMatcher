@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'mock_helpers.dart';
 
-/// Ecrã de demonstração "Eventos" (torneios das lojas).
+/// Ecrã de demonstração "Events" (torneios das lojas).
 class EventsMock extends StatelessWidget {
   const EventsMock({super.key});
 
@@ -115,43 +115,43 @@ class EventsMock extends StatelessWidget {
       mockText(
         20,
         58,
-        'EVENTOS DE LOJA E CASUAIS',
+        'STORE AND CASUAL EVENTS',
         13,
         AppColors.accentCyan,
         weight: FontWeight.w700,
         spacing: 1.3,
       ),
-      mockSearchBar(86, 'Pesquisa por torneio ou criador...'),
-      _tab(20, 'Todos', true),
-      _tab(141, 'Públicos', false),
-      _tab(262, 'Privados', false),
+      mockSearchBar(86, 'Search by tournament or creator...'),
+      _tab(20, 'All', true),
+      _tab(141, 'Public', false),
+      _tab(262, 'Private', false),
       mockGameFilters(210),
       _event(
         274,
         'ev_magic.png',
         'MAGIC: THE GATHERING · 16/11 · 18:30',
-        'Torneio do bodin',
-        'Por Bodin',
+        "Bodin's tournament",
+        'By Bodin',
         'Mercadia',
-        '8 vagas máx.',
+        '8 spots max',
       ),
       _event(
         440,
         'ev_pokemon.png',
         'POKÉMON · 16/11 · 18:30',
-        'Torneio de Pokémon',
-        'Por Samuel',
+        'Pokémon Cup',
+        'By Samuel',
         'versus',
-        '24 vagas máx.',
+        '24 spots max',
       ),
       _event(
         606,
         null,
         'ONE PIECE · 21/11 · 17:00',
         'One Piece casual',
-        'Por Henrique',
+        'By Henrique',
         'Arena TCG',
-        '12 vagas máx.',
+        '12 spots max',
       ),
       mockBox(
         313,

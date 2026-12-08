@@ -3,22 +3,23 @@ import 'package:flutter/material.dart';
 import '../models/tutorial_step.dart';
 
 /// Passos do tutorial de onboarding (Figma: "TCMatcher · Tutorial de
-/// onboarding (Login)"). O índice de cada passo coincide com o ecrã de
-/// demonstração correspondente (Descobrir, Partidas, Eventos, Perfil).
+/// onboarding (Login)"). Seguem a ordem das abas da app (Discover, Matches,
+/// Community, Events, Profile) e o índice de cada passo coincide com o ecrã de
+/// demonstração correspondente. O texto está em inglês, como o resto da app.
 const List<TutorialStep> tutorialSteps = [
   TutorialStep(
-    tab: 'Descobrir',
-    title: 'Encontra jogadores perto de ti',
-    body: 'Filtra pelo teu jogo e vê no mapa quem está pronto para jogar à tua volta, com a distância e o nível de cada um.',
+    tab: 'Discover',
+    title: 'Find players near you',
+    body: 'Filter by your game and see on the map who is ready to play around you, with distance and skill level.',
     highlights: [Rect.fromLTWH(12, 194, 369, 362)],
     highlightRadii: [22],
     cardTop: 592,
     cardAtBottom: true,
   ),
   TutorialStep(
-    tab: 'Partidas',
-    title: 'Marca um jogo em segundos',
-    body: 'Fica disponível, escolhe o jogo, a distância, a hora e o estilo, e toca em Procurar jogo para veres quem encaixa contigo.',
+    tab: 'Matches',
+    title: 'Set up a match in seconds',
+    body: 'Go available, pick the game, distance, time and style, then tap Find match to see who fits you.',
     highlights: [
       Rect.fromLTWH(12, 126, 369, 152),
       Rect.fromLTWH(12, 648, 369, 70),
@@ -27,9 +28,21 @@ const List<TutorialStep> tutorialSteps = [
     cardTop: 340,
   ),
   TutorialStep(
-    tab: 'Eventos',
-    title: 'Joga nos torneios das lojas',
-    body: 'Vê os torneios e jogos casuais perto de ti e inscreve-te num toque. Com o + crias o teu próprio evento.',
+    tab: 'Community',
+    title: 'Chat with your community',
+    body: 'Join your favourite stores for channels and news, and message players directly to arrange a game.',
+    highlights: [
+      Rect.fromLTWH(2, 66, 66, 372),
+      Rect.fromLTWH(74, 262, 307, 196),
+    ],
+    highlightRadii: [22, 20],
+    cardTop: 592,
+    cardAtBottom: true,
+  ),
+  TutorialStep(
+    tab: 'Events',
+    title: 'Play in store tournaments',
+    body: 'Browse tournaments and casual games near you and join in one tap. Use + to create your own event.',
     highlights: [
       Rect.fromLTWH(12, 432, 369, 166),
       Rect.fromLTWH(305, 684, 76, 76),
@@ -38,9 +51,9 @@ const List<TutorialStep> tutorialSteps = [
     cardTop: 56,
   ),
   TutorialStep(
-    tab: 'Perfil',
-    title: 'Acompanha a tua evolução',
-    body: 'Depois de cada partida regista o resultado. No perfil ficam o teu histórico, a taxa de vitórias e o fair play.',
+    tab: 'Profile',
+    title: 'Track your progress',
+    body: 'After each match, log the result. Your profile keeps your history, win rate and fair play.',
     highlights: [Rect.fromLTWH(12, 52, 369, 448)],
     highlightRadii: [28],
     cardTop: 592,
@@ -48,26 +61,31 @@ const List<TutorialStep> tutorialSteps = [
   ),
 ];
 
-/// Resumo do ecrã "Tudo pronto!".
+/// Resumo do ecrã final ("You're all set!").
 const List<TutorialSummaryItem> tutorialSummaryItems = [
   TutorialSummaryItem(
     icon: Icons.people_outline,
-    title: 'Descobrir',
-    subtitle: 'Jogadores prontos perto de ti',
+    title: 'Discover',
+    subtitle: 'Players ready near you',
   ),
   TutorialSummaryItem(
     icon: Icons.bolt,
-    title: 'Partidas',
-    subtitle: 'Marcar um jogo à tua medida',
+    title: 'Matches',
+    subtitle: 'Set up a game your way',
+  ),
+  TutorialSummaryItem(
+    icon: Icons.forum_outlined,
+    title: 'Community',
+    subtitle: 'Store channels and direct messages',
   ),
   TutorialSummaryItem(
     icon: Icons.calendar_today_outlined,
-    title: 'Eventos',
-    subtitle: 'Torneios e jogos das lojas',
+    title: 'Events',
+    subtitle: 'Store tournaments and casual games',
   ),
   TutorialSummaryItem(
     icon: Icons.person_outline,
-    title: 'Perfil',
-    subtitle: 'Resultados e estatísticas',
+    title: 'Profile',
+    subtitle: 'Results and stats',
   ),
 ];
