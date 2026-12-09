@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import '../../../models/player/connection_models.dart';
 import '../../../models/player/player_profile_data.dart';
 import 'profile_favorite_games.dart';
 import 'profile_header_card.dart';
 import 'profile_match_log_card.dart';
 
+/// Corpo rolável do ecrã de perfil que liga o cabeçalho (`ProfileHeaderCard`),
+/// os jogos favoritos e o histórico de partidas.
 class ProfileScreenBody extends StatelessWidget {
   final String displayName;
   final String displayHandle;
@@ -15,6 +18,14 @@ class ProfileScreenBody extends StatelessWidget {
   final Set<String>? mockFavoriteGameIds;
   final bool isEditable;
   final Future<void> Function() onRefresh;
+
+  // Dados e callbacks vindos do fluxo de `Connections`.
+  final int connectionsCount;
+  final VoidCallback? onConnectionsTap;
+  final VoidCallback? onConnect;
+  final VoidCallback? onMessage;
+  final ConnectionRelationStatus relationStatus;
+  final bool isConnectionSubmitting;
 
   const ProfileScreenBody({
     super.key,
@@ -28,6 +39,12 @@ class ProfileScreenBody extends StatelessWidget {
     required this.mockFavoriteGameIds,
     required this.isEditable,
     required this.onRefresh,
+    this.connectionsCount = 0,
+    this.onConnectionsTap,
+    this.onConnect,
+    this.onMessage,
+    this.relationStatus = ConnectionRelationStatus.none,
+    this.isConnectionSubmitting = false,
   });
 
   @override
@@ -41,6 +58,7 @@ class ProfileScreenBody extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // Cartão superior do perfil com contagem e ações de conexão.
               ProfileHeaderCard(
                 name: displayName,
                 handleAndLocation: displayHandle,
@@ -48,14 +66,23 @@ class ProfileScreenBody extends StatelessWidget {
                 statusLabel: displayStatusLabel,
                 statusColor: displayStatusColor,
                 bio: displayBio,
-                followers: profileData.followers,
-                following: profileData.following,
+                connectionsCount: connectionsCount,
                 isEditable: isEditable,
                 onProfileUpdated: onRefresh,
+                onConnectionsTap: onConnectionsTap,
+                onConnect: onConnect,
+                onMessage: onMessage,
+                relationStatus: relationStatus,
+                isConnectionSubmitting: isConnectionSubmitting,
               ),
               const SizedBox(height: 22),
-              ProfileFavoriteGames(isEditable: isEditable, gameIds: mockFavoriteGameIds),
+              // Jogos favoritos do jogador.
+              ProfileFavoriteGames(
+                isEditable: isEditable,
+                gameIds: mockFavoriteGameIds,
+              ),
               const SizedBox(height: 20),
+              // Resumo de partidas e histórico.
               ProfileMatchLogCard(profileData: profileData),
             ],
           ),
