@@ -53,8 +53,8 @@ const List<TutorialStep> tutorialSteps = [
   TutorialStep(
     tab: 'Profile',
     title: 'Track your progress',
-    body: 'After each match, log the result. Your profile keeps your history, win rate and fair play.',
-    highlights: [Rect.fromLTWH(12, 52, 369, 448)],
+    body: 'After each match, log the result. Your profile keeps your weekly stats and full match history.',
+    highlights: [Rect.fromLTWH(12, 104, 369, 460)],
     highlightRadii: [28],
     cardTop: 592,
     cardAtBottom: true,
