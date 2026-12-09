@@ -1,14 +1,18 @@
 import 'package:flutter/material.dart';
-
+import '../../../models/player/connection_models.dart';
 import '../../../theme/app_colors.dart';
 
+/// Botões de ação exibidos abaixo da bio no perfil:
+/// - Quando `isEditable == true`: editar perfil e alterar estado de disponibilidade.
+/// - Quando `isEditable == false`: conectar/gerir ligação e enviar mensagem.
 class ProfileActionButtons extends StatelessWidget {
   final bool isEditable;
-
   final VoidCallback onEditProfile;
   final VoidCallback onChangeStatus;
   final VoidCallback onConnect;
   final VoidCallback onMessage;
+  final ConnectionRelationStatus relationStatus;
+  final bool isSubmitting;
 
   const ProfileActionButtons({
     super.key,
@@ -17,75 +21,117 @@ class ProfileActionButtons extends StatelessWidget {
     required this.onChangeStatus,
     required this.onConnect,
     required this.onMessage,
+    this.relationStatus = ConnectionRelationStatus.none,
+    this.isSubmitting = false,
   });
 
-  Widget _buildButton({
-    required String label,
-    required VoidCallback onTap,
-    bool isPrimary = false,
-  }) {
-    return Expanded(
-      child: SizedBox(
-        height: 36,
-        child: ElevatedButton(
-          onPressed: onTap,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: isPrimary
-                ? AppColors.primaryPurple
-                : AppColors.surfaceLight,
-            foregroundColor: Colors.white,
-            elevation: 0,
-            padding: EdgeInsets.zero,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: BorderSide(
-                color: isPrimary
-                    ? AppColors.primaryPurple
-                    : AppColors.cardBorder,
-              ),
-            ),
-          ),
-          child: Text(
-            label,
-            style: const TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ),
-      ),
-    );
+  // Define o texto do botão de conexão conforme o estado atual da relação.
+  String get _connectLabel {
+    switch (relationStatus) {
+      case ConnectionRelationStatus.accepted:
+        return 'Connected';
+      case ConnectionRelationStatus.pendingSent:
+        return 'Pending';
+      case ConnectionRelationStatus.pendingReceived:
+        return 'Respond';
+      case ConnectionRelationStatus.none:
+        return 'Connect';
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    // Modo do próprio perfil: edição e estado.
     if (isEditable) {
       return Row(
         children: [
-          _buildButton(
-            label: 'Edit profile',
-            onTap: onEditProfile,
+          Expanded(
+            child: OutlinedButton(
+              onPressed: onEditProfile,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: Colors.white,
+                side: const BorderSide(color: AppColors.cardBorder),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Edit Profile',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
-          const SizedBox(width: 8),
-          _buildButton(
-            label: 'Change status',
-            onTap: onChangeStatus,
+          const SizedBox(width: 10),
+          Expanded(
+            child: OutlinedButton(
+              onPressed: onChangeStatus,
+              style: OutlinedButton.styleFrom(
+                foregroundColor: AppColors.accentCyan,
+                side: const BorderSide(color: AppColors.cardBorder),
+                padding: const EdgeInsets.symmetric(vertical: 11),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(10),
+                ),
+              ),
+              child: const Text(
+                'Status',
+                style: TextStyle(fontWeight: FontWeight.w600),
+              ),
+            ),
           ),
         ],
       );
     }
 
+    // Modo de visualização do perfil de outro jogador: ligar e mensagem.
     return Row(
       children: [
-        _buildButton(
-          label: 'Connect',
-          onTap: onConnect,
-          isPrimary: true,
+        Expanded(
+          child: ElevatedButton(
+            // Bloqueia múltiplos toques enquanto o pedido está em curso.
+            onPressed: isSubmitting ? null : onConnect,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: relationStatus == ConnectionRelationStatus.accepted
+                  ? const Color(0xFF282254)
+                  : AppColors.accentCyan,
+              foregroundColor: relationStatus == ConnectionRelationStatus.accepted
+                  ? Colors.white
+                  : Colors.black,
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: isSubmitting
+                ? const SizedBox(
+                    width: 18,
+                    height: 18,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : Text(
+                    _connectLabel,
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
+          ),
         ),
-        const SizedBox(width: 8),
-        _buildButton(
-          label: 'Message',
-          onTap: onMessage,
+        const SizedBox(width: 10),
+        Expanded(
+          child: OutlinedButton(
+            onPressed: onMessage,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: Colors.white,
+              side: const BorderSide(color: AppColors.cardBorder),
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+            child: const Text(
+              'Message',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
+          ),
         ),
       ],
     );

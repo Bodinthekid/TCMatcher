@@ -40,6 +40,18 @@ CREATE TABLE IF NOT EXISTS tournament_types (
     requires_store TINYINT(1) NOT NULL DEFAULT 0
 ) ENGINE=InnoDB;
 
+-- 0.4 Estados de conexão
+CREATE TABLE IF NOT EXISTS connection_statuses (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO connection_statuses (id, code, name) VALUES
+    (1, 'PENDING',  'Pendente'),
+    (2, 'ACCEPTED', 'Aceite'),
+    (3, 'DECLINED', 'Recusado');
+
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
 -- ----------------------------------------------------------------------------
@@ -245,3 +257,25 @@ CREATE TABLE IF NOT EXISTS player_locations (
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_player_locations_updated ON player_locations(updated_at);
+
+-- ----------------------------------------------------------------------------
+-- 12. AUTO-RELACIONAMENTO / CONEXÕES: user_connections
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS user_connections (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    requester_id INT NOT NULL,
+    addressee_id INT NOT NULL,
+    status_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- 1 = PENDING
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT chk_different_connection_users CHECK (requester_id <> addressee_id),
+    FOREIGN KEY (requester_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (addressee_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (status_id) REFERENCES connection_statuses(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_user_connections_requester ON user_connections(requester_id, status_id);
+CREATE INDEX idx_user_connections_addressee ON user_connections(addressee_id, status_id);
