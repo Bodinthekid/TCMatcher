@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:scaled_app/scaled_app.dart';
-import 'controllers/auth_controller.dart';
-import 'screens/splash_screen.dart';
+import 'controllers/shared/auth_controller.dart';
+import 'screens/shared/splash_screen.dart';
 import 'theme/app_colors.dart';
 import 'utils/app_scale_config.dart';
 

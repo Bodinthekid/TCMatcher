@@ -9,7 +9,7 @@ class StoreEventsHeader extends StatelessWidget {
 
   const StoreEventsHeader({
     super.key,
-    this.subtitle = 'MANA VAULT GAMES · 3 SCHEDULED',
+    this.subtitle = 'MANA VAULT GAMES Â· 3 SCHEDULED',
     this.title = 'Store Events',
     required this.onCalendarTap,
   });

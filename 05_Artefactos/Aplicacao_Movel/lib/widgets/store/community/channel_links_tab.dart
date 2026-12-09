@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../models/store_community_models.dart';
+import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';
 import 'channel_empty_state.dart';
 
@@ -69,7 +69,7 @@ class ChannelLinksTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Shared by ${m.author} · ${m.timestamp}',
+                      'Shared by ${m.author} Â· ${m.timestamp}',
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 11.5,

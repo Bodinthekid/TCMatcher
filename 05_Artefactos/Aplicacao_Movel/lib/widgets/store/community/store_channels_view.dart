@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../models/store_community_models.dart';
+import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';
-import '../../community/community_channel_tile.dart';
+import '../../player/community/community_channel_category_section.dart';
 import 'store_channels_header.dart';
 
 class StoreChannelsView extends StatefulWidget {
@@ -41,15 +41,13 @@ class _StoreChannelsViewState extends State<StoreChannelsView> {
   @override
   Widget build(BuildContext context) {
     final query = _searchController.text.trim().toLowerCase();
-    final filtered = widget.channels.where((c) {
-      if (query.isEmpty) return true;
-      return c.name.toLowerCase().contains(query) ||
-          c.topic.toLowerCase().contains(query);
-    }).toList();
-
     final Map<String, List<CommunityChannel>> grouped = {};
-    for (final channel in filtered) {
-      grouped.putIfAbsent(channel.category, () => []).add(channel);
+    for (final c in widget.channels) {
+      if (query.isEmpty ||
+          c.name.toLowerCase().contains(query) ||
+          c.topic.toLowerCase().contains(query)) {
+        grouped.putIfAbsent(c.category, () => []).add(c);
+      }
     }
 
     return Container(
@@ -70,54 +68,17 @@ class _StoreChannelsViewState extends State<StoreChannelsView> {
             child: ListView(
               padding: const EdgeInsets.symmetric(vertical: 12),
               children: grouped.entries.map((entry) {
-                final category = entry.key;
-                final collapsed = _collapsedCategories.contains(category);
-
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    InkWell(
-                      onTap: () {
-                        setState(() {
-                          collapsed
-                              ? _collapsedCategories.remove(category)
-                              : _collapsedCategories.add(category);
-                        });
-                      },
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-                        child: Row(
-                          children: [
-                            Icon(
-                              collapsed
-                                  ? Icons.keyboard_arrow_right_rounded
-                                  : Icons.keyboard_arrow_down_rounded,
-                              color: AppColors.textMuted,
-                              size: 18,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              category,
-                              style: const TextStyle(
-                                color: AppColors.textMuted,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                letterSpacing: 0.7,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    if (!collapsed)
-                      ...entry.value.map(
-                        (c) => CommunityChannelTile(
-                          channel: c,
-                          isSelected: c.id == widget.selectedChannelId,
-                          onTap: () => widget.onChannelSelected(c),
-                        ),
-                      ),
-                  ],
+                final collapsed = _collapsedCategories.contains(entry.key);
+                return CommunityChannelCategorySection(
+                  category: entry.key,
+                  channels: entry.value,
+                  selectedChannelId: widget.selectedChannelId,
+                  isCollapsed: collapsed,
+                  horizontalPadding: 18,
+                  onToggleCollapse: () => setState(() => collapsed
+                      ? _collapsedCategories.remove(entry.key)
+                      : _collapsedCategories.add(entry.key)),
+                  onChannelSelected: widget.onChannelSelected,
                 );
               }).toList(),
             ),

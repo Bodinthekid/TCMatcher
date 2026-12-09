@@ -6,11 +6,7 @@ class AppBottomNavItem {
   final String label;
   final double iconSize;
 
-  const AppBottomNavItem({
-    required this.icon,
-    required this.label,
-    this.iconSize = 22,
-  });
+  const AppBottomNavItem({required this.icon, required this.label, this.iconSize = 22});
 }
 
 class AppBottomNavBar extends StatelessWidget {
@@ -38,28 +34,19 @@ class AppBottomNavBar extends StatelessWidget {
     return Material(
       color: AppColors.surface,
       child: Container(
-        decoration: const BoxDecoration(
-          border: Border(
-            top: BorderSide(
-              color: AppColors.cardBorder,
-              width: 1,
-            ),
-          ),
-        ),
+        decoration: const BoxDecoration(border: Border(top: BorderSide(color: AppColors.cardBorder, width: 1))),
         child: SafeArea(
           top: false,
           child: SizedBox(
             height: 62,
             child: Row(
-              children: List.generate(items.length, (index) {
-                final item = items[index];
-                final isSelected = index == currentIndex;
-                final color =
-                    isSelected ? selectedColor : AppColors.textSecondary;
-
+              children: List.generate(items.length, (i) {
+                final item = items[i];
+                final selected = i == currentIndex;
+                final color = selected ? selectedColor : AppColors.textSecondary;
                 return Expanded(
                   child: InkResponse(
-                    onTap: () => onTap(index),
+                    onTap: () => onTap(i),
                     radius: splashRadius,
                     containedInkWell: false,
                     highlightShape: BoxShape.circle,
@@ -70,11 +57,7 @@ class AppBottomNavBar extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(
-                            item.icon,
-                            size: item.iconSize,
-                            color: color,
-                          ),
+                          Icon(item.icon, size: item.iconSize, color: color),
                           const SizedBox(height: 4),
                           Text(
                             item.label,
@@ -83,9 +66,7 @@ class AppBottomNavBar extends StatelessWidget {
                             style: TextStyle(
                               color: color,
                               fontSize: labelFontSize,
-                              fontWeight: isSelected
-                                  ? selectedFontWeight
-                                  : FontWeight.w500,
+                              fontWeight: selected ? selectedFontWeight : FontWeight.w500,
                             ),
                           ),
                         ],

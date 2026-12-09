@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
-import '../../../models/store_profile_data.dart';
-import '../../../screens/edit_store_profile_screen.dart';
+import '../../../models/store/store_profile_data.dart';
+import '../../../screens/store/edit_store_profile_screen.dart';
 import '../../../theme/app_colors.dart';
 import 'store_profile_banner.dart';
 
@@ -27,18 +27,13 @@ class StoreProfileHeaderCard extends StatelessWidget {
       context,
       MaterialPageRoute(
         builder: (_) => EditStoreProfileScreen(
-          initialName: storeData.name,
-          initialUsername: storeData.username,
-          initialBio: storeData.bio,
-          initialAddress: storeData.address,
-          initialOpeningHours: storeData.openingHours,
-          initialPhone: storeData.phone,
-          initialAvatarUrl: storeData.avatarUrl,
-          initialBannerUrl: storeData.bannerUrl,
+          initialName: storeData.name, initialUsername: storeData.username,
+          initialBio: storeData.bio, initialAddress: storeData.address,
+          initialOpeningHours: storeData.openingHours, initialPhone: storeData.phone,
+          initialAvatarUrl: storeData.avatarUrl, initialBannerUrl: storeData.bannerUrl,
         ),
       ),
     );
-
     if (result != null) onStoreEdited(result);
   }
 
@@ -54,9 +49,7 @@ class StoreProfileHeaderCard extends StatelessWidget {
           showBackButton: showBackButton,
           onMenuTap: onMenuTap,
           onAvatarTap: () => _openEditStore(context),
-          onActionTap: isEditable
-              ? () => _openEditStore(context)
-              : (onMessageTap ?? () {}),
+          onActionTap: isEditable ? () => _openEditStore(context) : (onMessageTap ?? () {}),
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 0),
@@ -69,40 +62,18 @@ class StoreProfileHeaderCard extends StatelessWidget {
                     child: Text(
                       storeData.name,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                      ),
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800),
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Icon(
-                    Icons.verified_rounded,
-                    color: AppColors.accentCyan,
-                    size: 18,
-                  ),
+                  const Icon(Icons.verified_rounded, color: AppColors.accentCyan, size: 18),
                 ],
               ),
               const SizedBox(height: 3),
-              Text(
-                '@${storeData.username}',
-                style: const TextStyle(
-                  color: AppColors.accentCyan,
-                  fontSize: 13,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
+              Text('@${storeData.username}', style: const TextStyle(color: AppColors.accentCyan, fontSize: 13, fontWeight: FontWeight.w600)),
               if (storeData.bio.isNotEmpty) ...[
                 const SizedBox(height: 10),
-                Text(
-                  storeData.bio,
-                  style: const TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 13.5,
-                    height: 1.35,
-                  ),
-                ),
+                Text(storeData.bio, style: const TextStyle(color: AppColors.textSecondary, fontSize: 13.5, height: 1.35)),
               ],
             ],
           ),

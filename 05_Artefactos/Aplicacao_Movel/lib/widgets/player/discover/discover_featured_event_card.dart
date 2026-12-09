@@ -1,0 +1,98 @@
+import 'package:flutter/material.dart';
+import '../../../theme/app_colors.dart';
+
+class DiscoverFeaturedEventCard extends StatelessWidget {
+  final String tag;
+  final String title;
+  final String storeDetails;
+  final String seatsLeft;
+  final dynamic gameId;
+  final String? customImageUrl;
+
+  const DiscoverFeaturedEventCard({
+    super.key,
+    required this.tag,
+    required this.title,
+    required this.storeDetails,
+    required this.seatsLeft,
+    this.gameId,
+    this.customImageUrl,
+  });
+
+  String _getGameLogoAsset() {
+    final parsedId = gameId is int ? gameId : int.tryParse(gameId?.toString() ?? '');
+    return switch (parsedId) {
+      2 => 'assets/images/logo_games/pkm_logo.png',
+      3 => 'assets/images/logo_games/opg_logo.png',
+      4 => 'assets/images/logo_games/ygo_logo.png',
+      _ => 'assets/images/logo_games/mtg_logo.png',
+    };
+  }
+
+  Widget _fallback() => Container(
+        color: AppColors.surfaceLight,
+        child: const Icon(Icons.casino, color: AppColors.textMuted, size: 40),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    final imagePath = customImageUrl ?? _getGameLogoAsset();
+    final isNet = imagePath.startsWith('http');
+
+    return Container(
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(
+              width: 125,
+              child: isNet
+                  ? Image.network(imagePath, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallback())
+                  : Image.asset(imagePath, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallback()),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      tag,
+                      style: const TextStyle(
+                        color: AppColors.magicOrange,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.6,
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      title,
+                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.15),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      storeDetails,
+                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.3),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      seatsLeft,
+                      style: const TextStyle(color: AppColors.statusOnline, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

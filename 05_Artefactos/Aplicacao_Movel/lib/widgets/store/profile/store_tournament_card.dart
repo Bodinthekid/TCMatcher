@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../../models/store_profile_data.dart';
+import '../../../models/store/store_profile_data.dart';
 import '../../../theme/app_colors.dart';
 
 class StoreTournamentCard extends StatelessWidget {
@@ -50,7 +50,7 @@ class StoreTournamentCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${tournament.game} · ${tournament.date}',
+                  '${tournament.game} Â· ${tournament.date}',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 11.5,
