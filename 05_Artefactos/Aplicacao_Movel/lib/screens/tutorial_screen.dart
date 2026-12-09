@@ -14,11 +14,15 @@ class TutorialScreen extends StatefulWidget {
 }
 
 class _TutorialScreenState extends State<TutorialScreen> {
-  int _step = 0;
-  bool _finished = false;
+  int _step = 0; // em que passo do tutorial estamos
+  bool _finished = false; // true quando o tutorial acabou
 
-  void _close() => Navigator.of(context).pop();
+  // Fecha o tutorial e volta ao login
+  void _close() {
+    Navigator.of(context).pop();
+  }
 
+  // Avança um passo; se era o último, mostra o ecrã final
   void _next() {
     setState(() {
       if (_step == tutorialSteps.length - 1) {
@@ -29,14 +33,18 @@ class _TutorialScreenState extends State<TutorialScreen> {
     });
   }
 
+  // Recua um passo; se estamos no primeiro, fecha
   void _back() {
     if (_step == 0) {
       _close();
     } else {
-      setState(() => _step--);
+      setState(() {
+        _step--;
+      });
     }
   }
 
+  // Vai para a criação de conta
   void _createAccount() {
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(builder: (_) => const AccountTypeScreen()),
@@ -45,26 +53,27 @@ class _TutorialScreenState extends State<TutorialScreen> {
 
   @override
   Widget build(BuildContext context) {
+    Widget content;
+
+    if (_finished) {
+      content = TutorialDoneView(
+        onCreateAccount: _createAccount,
+        onHaveAccount: _close,
+      );
+    } else {
+      content = TutorialStage(
+        data: tutorialSteps[_step],
+        step: _step,
+        total: tutorialSteps.length,
+        onSkip: _close,
+        onBack: _back,
+        onNext: _next,
+      );
+    }
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      body: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 250),
-        child: _finished
-            ? TutorialDoneView(
-                key: const ValueKey('done'),
-                onCreateAccount: _createAccount,
-                onHaveAccount: _close,
-              )
-            : TutorialStage(
-                key: ValueKey(_step),
-                data: tutorialSteps[_step],
-                step: _step,
-                total: tutorialSteps.length,
-                onSkip: _close,
-                onBack: _back,
-                onNext: _next,
-              ),
-      ),
+      body: content,
     );
   }
 }
