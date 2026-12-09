@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
-import '../../profile/edit_profile_field.dart';
+import '../../player/profile/edit_profile_field.dart';
 
 class EditStoreFieldsSection extends StatelessWidget {
   final TextEditingController nameController;

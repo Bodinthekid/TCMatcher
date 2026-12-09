@@ -44,11 +44,7 @@ class DetailedStoreEventCard extends StatelessWidget {
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => Container(
                   color: AppColors.surfaceLight,
-                  child: const Icon(
-                    Icons.event,
-                    color: AppColors.textMuted,
-                    size: 36,
-                  ),
+                  child: const Icon(Icons.event, color: AppColors.textMuted, size: 36),
                 ),
               ),
             ),
@@ -58,58 +54,27 @@ class DetailedStoreEventCard extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    GamePillChip(
-                      label: gameName,
-                      icon: gameIcon,
-                      color: gameColor,
-                    ),
+                    GamePillChip(label: gameName, icon: gameIcon, color: gameColor),
                     const SizedBox(height: 10),
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                      ),
-                    ),
+                    Text(title, style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 4),
-                    Text(
-                      storeLocation,
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 12.5,
-                      ),
-                    ),
+                    Text(storeLocation, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5)),
                     const SizedBox(height: 14),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Row(
                           children: [
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              color: AppColors.accentCyan,
-                              size: 13,
-                            ),
+                            const Icon(Icons.calendar_today_outlined, color: AppColors.accentCyan, size: 13),
                             const SizedBox(width: 5),
-                            Text(
-                              dateTime,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w600,
-                              ),
-                            ),
+                            Text(dateTime, style: const TextStyle(color: Colors.white, fontSize: 11.5, fontWeight: FontWeight.w600)),
                           ],
                         ),
                         Flexible(
                           child: Text(
                             spotsInfo,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: 11.5,
-                            ),
+                            style: const TextStyle(color: AppColors.textSecondary, fontSize: 11.5),
                           ),
                         ),
                       ],

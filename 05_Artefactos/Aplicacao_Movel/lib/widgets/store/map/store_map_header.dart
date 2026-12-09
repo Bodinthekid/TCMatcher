@@ -9,7 +9,7 @@ class StoreMapHeader extends StatelessWidget {
 
   const StoreMapHeader({
     super.key,
-    this.subtitle = 'PORTLAND · 14 PLAYERS NEARBY',
+    this.subtitle = 'PORTLAND Â· 14 PLAYERS NEARBY',
     this.title = 'Store Map',
     required this.onNotificationTap,
   });

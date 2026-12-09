@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import '../../../models/store_community_models.dart';
+import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';
-import '../../shared_widgets.dart';
+import '../../shared/shared_widgets.dart';
 
 class ChannelMemberRow extends StatelessWidget {
   final CommunityMember member;

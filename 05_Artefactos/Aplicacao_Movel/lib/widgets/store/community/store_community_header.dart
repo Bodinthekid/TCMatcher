@@ -11,7 +11,7 @@ class StoreCommunityHeader extends StatelessWidget {
   const StoreCommunityHeader({
     super.key,
     this.serverName = 'Mana Vault Server',
-    this.membersSubtitle = '248 members · 34 online',
+    this.membersSubtitle = '248 members Â· 34 online',
     required this.onMembersTap,
   });
 

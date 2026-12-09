@@ -36,28 +36,16 @@ class StoreChannelsHeader extends StatelessWidget {
                       child: Text(
                         storeName,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 21,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
+                        style: const TextStyle(color: Colors.white, fontSize: 21, fontWeight: FontWeight.w800, letterSpacing: -0.3),
                       ),
                     ),
                     const SizedBox(width: 6),
-                    const Icon(
-                      Icons.verified_rounded,
-                      color: AppColors.accentCyan,
-                      size: 18,
-                    ),
+                    const Icon(Icons.verified_rounded, color: AppColors.accentCyan, size: 18),
                   ],
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 4,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
@@ -66,23 +54,9 @@ class StoreChannelsHeader extends StatelessWidget {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 7,
-                      height: 7,
-                      decoration: const BoxDecoration(
-                        color: AppColors.statusOnline,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    Container(width: 7, height: 7, decoration: const BoxDecoration(color: AppColors.statusOnline, shape: BoxShape.circle)),
                     const SizedBox(width: 6),
-                    Text(
-                      '$onlineCount/$totalMembers',
-                      style: const TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                    Text('$onlineCount/$totalMembers', style: const TextStyle(color: AppColors.textSecondary, fontSize: 11.5, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),
