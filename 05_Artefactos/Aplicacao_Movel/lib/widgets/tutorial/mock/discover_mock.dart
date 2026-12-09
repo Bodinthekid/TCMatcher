@@ -1,199 +1,74 @@
 import 'package:flutter/material.dart';
 
+import '../../../data/tutorial_mock_data.dart';
 import '../../../theme/app_colors.dart';
-import 'mock_helpers.dart';
+import '../../discover/discover_nearby_players_sheet.dart';
+import '../../discover/discover_top_panel.dart';
 
-/// Ecrã de demonstração "Discover" (jogadores prontos perto de ti).
-class DiscoverMock extends StatelessWidget {
+/// Ecrã de demonstração "Discover": a mesma composição do [DiscoverScreen]
+/// (mapa, painel de pesquisa e folha "Nearby Players"), mas com o mapa numa
+/// imagem fixa em vez do Google Maps, para funcionar sem localização nem API.
+class DiscoverMock extends StatefulWidget {
   const DiscoverMock({super.key});
 
   @override
-  Widget build(BuildContext context) => Stack(
-    children: [
-      mockText(
-        20,
-        58,
-        'LISBON · 3 PLAYERS NEARBY',
-        13,
-        AppColors.accentCyan,
-        weight: FontWeight.w700,
-        spacing: 1.3,
-      ),
-      mockText(
-        20,
-        76,
-        'Discover',
-        32,
-        AppColors.textPrimary,
-        weight: FontWeight.w700,
-      ),
-      mockHeaderButton(65, Icons.notifications_none),
-      mockSearchBar(134, 'Find players or stores'),
-      mockGameFilters(202),
-      mockImage(
-        20,
-        264,
-        353,
-        150,
-        'map.png',
-        radius: BorderRadius.circular(18),
-      ),
-      mockBox(
-        32,
-        276,
-        228,
-        34,
-        color: AppColors.surfaceLight,
-        radius: 10,
-        child: const FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                Icons.location_on_outlined,
-                size: 18,
-                color: AppColors.accentCyan,
-              ),
-              SizedBox(width: 6),
-              Text(
-                'Lisbon • Live map',
-                style: TextStyle(
-                  color: AppColors.textPrimary,
-                  fontSize: 15,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
+  State<DiscoverMock> createState() => _DiscoverMockState();
+}
+
+class _DiscoverMockState extends State<DiscoverMock> {
+  // Mesmos tamanhos da folha no DiscoverScreen.
+  static const double _collapsedSize = 0.13;
+  static const double _initialSize = 0.42;
+
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
+  final FocusNode _searchFocusNode = FocusNode();
+
+  @override
+  void dispose() {
+    _sheetController.dispose();
+    _searchFocusNode.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      resizeToAvoidBottomInset: false,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/tutorial/map_dark.jpg',
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+            ),
           ),
-        ),
+          DiscoverTopPanel(
+            searchFocusNode: _searchFocusNode,
+            isTopExpanded: false,
+            selectedGameFilters: const {},
+            availableToPlay: true,
+            onToggleTopPanel: () {},
+            onFilterSelected: (_) {},
+            onAvailableToPlayChanged: (_) {},
+          ),
+          DiscoverNearbyPlayersSheet(
+            controller: _sheetController,
+            initialChildSize: _initialSize,
+            minChildSize: _collapsedSize,
+            maxChildSize: _initialSize,
+            snapSizes: const [_collapsedSize, _initialSize],
+            isSheetExpanded: true,
+            paddingBottom: MediaQuery.of(context).padding.bottom,
+            onToggleSheet: () {},
+            players: tutorialNearbyPlayers,
+            isLoading: false,
+          ),
+        ],
       ),
-      mockText(
-        20,
-        434,
-        'Ready near you',
-        21,
-        AppColors.textPrimary,
-        weight: FontWeight.w700,
-      ),
-      mockText(
-        0,
-        437,
-        'See all',
-        16,
-        AppColors.accentCyan,
-        weight: FontWeight.w500,
-        right: 20,
-      ),
-      mockBox(
-        20,
-        468,
-        353,
-        80,
-        color: AppColors.surface,
-        border: AppColors.primaryPurpleDark,
-        borderWidth: 1.5,
-        radius: 18,
-      ),
-      mockAvatar(36, 482, 52, 'av_maya.png', AppColors.statusAvailable),
-      mockText(
-        104,
-        485,
-        'Maya Chen',
-        18,
-        AppColors.textPrimary,
-        weight: FontWeight.w600,
-      ),
-      mockText(104, 512, '1.3 km · Competitive', 15, AppColors.textSecondary),
-      mockBox(
-        315,
-        487,
-        42,
-        42,
-        shape: BoxShape.circle,
-        color: AppColors.pokemonGold.withValues(alpha: 0.16),
-        border: AppColors.pokemonGold,
-        borderWidth: 1.5,
-      ),
-      mockIcon(326, 498, Icons.catching_pokemon, 20, AppColors.pokemonGold),
-      mockBox(
-        20,
-        558,
-        353,
-        80,
-        color: AppColors.surface,
-        border: AppColors.cardBorder,
-        radius: 18,
-      ),
-      mockAvatar(36, 572, 52, 'av_jordan.png', AppColors.statusOnline),
-      mockText(
-        104,
-        575,
-        'Jordan Brooks',
-        18,
-        AppColors.textPrimary,
-        weight: FontWeight.w600,
-      ),
-      mockText(104, 602, '3.4 km · Casual', 15, AppColors.textSecondary),
-      mockBox(
-        315,
-        577,
-        42,
-        42,
-        shape: BoxShape.circle,
-        color: AppColors.onePieceBlue.withValues(alpha: 0.16),
-        border: AppColors.onePieceBlue,
-        borderWidth: 1.5,
-      ),
-      mockIcon(326, 588, Icons.anchor, 20, AppColors.onePieceBlue),
-      mockBox(
-        20,
-        648,
-        353,
-        150,
-        color: AppColors.surface,
-        border: AppColors.cardBorder,
-        radius: 18,
-      ),
-      mockImage(
-        20,
-        648,
-        112,
-        150,
-        'ev_magic.png',
-        radius: const BorderRadius.horizontal(left: Radius.circular(18)),
-      ),
-      mockText(
-        148,
-        664,
-        'MAGIC · TODAY',
-        12,
-        AppColors.magicOrange,
-        weight: FontWeight.w700,
-        spacing: 0.6,
-        width: 205,
-      ),
-      mockText(
-        148,
-        686,
-        'Friday night Commander',
-        19,
-        AppColors.textPrimary,
-        weight: FontWeight.w700,
-        width: 205,
-        height: 23 / 19,
-      ),
-      mockText(148, 738, 'By Twenty Sided Store', 13, AppColors.textSecondary),
-      mockIcon(148, 758, Icons.location_on_outlined, 13, AppColors.magicOrange),
-      mockText(165, 756, '19:00', 13, AppColors.textSecondary),
-      mockText(
-        148,
-        778,
-        '6 spots left',
-        14,
-        AppColors.winGreen,
-        weight: FontWeight.w700,
-      ),
-    ],
-  );
+    );
+  }
 }
