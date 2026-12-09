@@ -6,9 +6,6 @@ import '../widgets/tutorial/tutorial_done_view.dart';
 import '../widgets/tutorial/tutorial_stage.dart';
 import 'account_type_screen.dart';
 
-/// Tutorial de onboarding, aberto a partir do login. Percorre os passos de
-/// [tutorialSteps] sobre ecrãs de demonstração (dados fictícios, por isso
-/// funciona antes de existir conta) e termina no ecrã "Tudo pronto!".
 class TutorialScreen extends StatefulWidget {
   const TutorialScreen({super.key});
 
