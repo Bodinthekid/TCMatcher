@@ -3,6 +3,7 @@ const db = require('../config/data_base');
 const PlayerLocation = {
   // Insere ou atualiza a posição já aproximada e renova o updated_at
   async upsert({ user_id, lat, lon }) {
+    console.warn("inserting loc for user id " + user_id);
     await db.query(
       `INSERT INTO player_locations (user_id, lat, lon)
        VALUES (?, ?, ?)
@@ -16,6 +17,7 @@ const PlayerLocation = {
 
   // Remove imediatamente quando o jogador desativa a disponibilidade
   async remove(user_id) {
+    console.warn("deleting loc for user id " + user_id);
     await db.query(
       'DELETE FROM player_locations WHERE user_id = ?',
       [user_id]
@@ -41,7 +43,7 @@ const PlayerLocation = {
     const dLon = radius / (111320 * (Math.abs(cosLat) < 1e-6 ? 1e-6 : cosLat));
 
     const [rows] = await db.query(
-      `SELECT pl.user_id, pl.lat, pl.lon, pl.updated_at, u.name, u.avatar
+      `SELECT pl.user_id, pl.lat, pl.lon, pl.updated_at, u.name, u.avatar_url
        FROM player_locations pl
        JOIN users u ON u.id = pl.user_id
        WHERE pl.user_id <> ?

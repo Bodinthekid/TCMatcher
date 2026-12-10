@@ -1,46 +1,34 @@
 import 'package:flutter/material.dart';
 import '../../../models/player/nearby_player_model.dart';
 import '../../../theme/app_colors.dart';
-import '../../shared/shared_widgets.dart';
 
 class NearbyPlayersSliverList extends StatelessWidget {
   final List<NearbyPlayerModel> players;
   final bool isLoading;
+  final ValueChanged<NearbyPlayerModel>? onPlayerTap;
 
   const NearbyPlayersSliverList({
     super.key,
     required this.players,
     required this.isLoading,
+    this.onPlayerTap,
   });
-
-  static ({IconData icon, Color color}) _gameStyle(String game) => switch (game) {
-        'pokemon' => (icon: Icons.catching_pokemon, color: AppColors.pokemonGold),
-        'magic' => (icon: Icons.local_fire_department_outlined, color: AppColors.magicOrange),
-        'yugioh' => (icon: Icons.change_history_rounded, color: AppColors.yugiohPurple),
-        _ => (icon: Icons.style, color: AppColors.accentCyan),
-      };
 
   @override
   Widget build(BuildContext context) {
-    if (isLoading) {
-      return const SliverToBoxAdapter(
+    if (players.isEmpty) {
+      return SliverToBoxAdapter(
         child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Center(
-            child: SizedBox(
-              width: 24, height: 24,
-              child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentCyan),
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          child: Text(
+            isLoading
+                ? 'Searching nearby players...'
+                : 'No active players nearby right now.',
+            style: const TextStyle(
+              color: AppColors.textSecondary,
+              fontSize: 13,
             ),
           ),
-        ),
-      );
-    }
-
-    if (players.isEmpty) {
-      return const SliverToBoxAdapter(
-        child: Padding(
-          padding: EdgeInsets.symmetric(vertical: 24),
-          child: Center(child: Text('Sem jogadores por perto.', style: TextStyle(color: Colors.white54))),
         ),
       );
     }
@@ -48,17 +36,100 @@ class NearbyPlayersSliverList extends StatelessWidget {
     return SliverList.separated(
       itemCount: players.length,
       separatorBuilder: (_, _) => const SizedBox(height: 10),
-      itemBuilder: (_, i) {
-        final p = players[i];
-        final style = _gameStyle(p.game);
-        return CompactPlayerCard(
-          name: p.name,
-          subtitle: '${p.distanceLabel} away · ${p.isReady ? 'READY' : 'BUSY'}',
-          avatarUrl: p.avatarUrl ?? 'https://i.pravatar.cc/150?u=${p.id}',
-          statusColor: p.isReady ? AppColors.statusAvailable : Colors.white38,
-          gameIcon: style.icon,
-          gameColor: style.color,
-          isHighlighted: i == 0,
+      itemBuilder: (context, index) {
+        final player = players[index];
+        final avatarUrl = player.avatarUrl?.trim();
+        final hasAvatar = avatarUrl != null &&
+            avatarUrl.isNotEmpty &&
+            (avatarUrl.startsWith('http://') ||
+                avatarUrl.startsWith('https://'));
+
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => onPlayerTap?.call(player),
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: AppColors.surfaceLight,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.cardBorder),
+              ),
+              child: Row(
+                children: [
+                  // Foto circular com fallback seguro caso não exista ou falhe o download
+                  ClipOval(
+                    child: Container(
+                      width: 44,
+                      height: 44,
+                      color: AppColors.surface,
+                      child: hasAvatar
+                          ? Image.network(
+                              avatarUrl,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => Center(
+                                child: Text(
+                                  player.name.isNotEmpty
+                                      ? player.name[0].toUpperCase()
+                                      : 'P',
+                                  style: const TextStyle(
+                                    color: AppColors.textPrimary,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                              ),
+                            )
+                          : Center(
+                              child: Text(
+                                player.name.isNotEmpty
+                                    ? player.name[0].toUpperCase()
+                                    : 'P',
+                                style: const TextStyle(
+                                  color: AppColors.textPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          player.name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textPrimary,
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '~${player.distanceLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: AppColors.textSecondary,
+                            fontSize: 12,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Icon(
+                    Icons.chevron_right_rounded,
+                    color: AppColors.textSecondary,
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );
