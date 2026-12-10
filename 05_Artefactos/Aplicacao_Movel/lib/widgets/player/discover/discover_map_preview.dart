@@ -1,13 +1,28 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+
 import '../../../controllers/player/discover_map_controller.dart';
+import '../../../models/player/nearby_player_model.dart';
 import '../../../theme/app_colors.dart';
 import 'discover_store_info_dialog.dart';
+import 'nearby_player_map_icon_helper.dart';
 
+/// Pré-visualização do mapa na aba Discover (`google_maps_flutter`).
+/// Delega a gestão do mapa/localização ao [DiscoverMapController] e a geração/cache
+/// dos ícones e camadas de jogadores ao [NearbyPlayerMapIconHelper].
 class DiscoverMapPreview extends StatefulWidget {
-  const DiscoverMapPreview({super.key});
+  final List<NearbyPlayerModel> nearbyPlayers;
+  final ValueChanged<NearbyPlayerModel>? onPlayerSelected;
+
+  const DiscoverMapPreview({
+    super.key,
+    this.nearbyPlayers = const [],
+    this.onPlayerSelected,
+  });
 
   @override
   State<DiscoverMapPreview> createState() => _DiscoverMapPreviewState();
@@ -15,11 +30,77 @@ class DiscoverMapPreview extends StatefulWidget {
 
 class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
   final _controller = DiscoverMapController();
+  final _playerIconHelper = NearbyPlayerMapIconHelper();
+  GoogleMapController? _googleMapController;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _syncPlayerIcons();
+    });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _syncPlayerIcons();
+  }
+
+  @override
+  void didUpdateWidget(covariant DiscoverMapPreview oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.nearbyPlayers, widget.nearbyPlayers)) {
+      _syncPlayerIcons();
+    }
+  }
 
   @override
   void dispose() {
+    _googleMapController?.dispose();
+    _playerIconHelper.clearCache();
     _controller.dispose();
     super.dispose();
+  }
+
+  double get _pixelRatio =>
+      MediaQuery.maybeDevicePixelRatioOf(context) ?? 2.0;
+
+  void _syncPlayerIcons() {
+    _playerIconHelper.precacheAvatars(
+      players: widget.nearbyPlayers,
+      pixelRatio: _pixelRatio,
+      isMounted: () => mounted,
+      onIconUpdated: () => setState(() {}),
+    );
+  }
+
+  Set<Marker> _buildStoreMarkers() {
+    return _controller.stores
+        .map(
+          (s) => Marker(
+            markerId: MarkerId('google_store_${s.id}'),
+            position: LatLng(s.lat, s.lon),
+            infoWindow: InfoWindow(
+              title: s.name,
+              snippet: s.address,
+              onTap: () => showDiscoverStoreDialog(context, s),
+            ),
+            icon: _controller.storeIcon ??
+                BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet),
+          ),
+        )
+        .toSet();
+  }
+
+  Set<Marker> _buildAllMarkers() {
+    final playerMarkers = _playerIconHelper.buildPlayerMarkers(
+      players: widget.nearbyPlayers,
+      pixelRatio: _pixelRatio,
+      onPlayerSelected: widget.onPlayerSelected,
+    );
+    return <Marker>{..._buildStoreMarkers(), ...playerMarkers};
   }
 
   @override
@@ -27,20 +108,6 @@ class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (_, _) {
-        final markers = _controller.stores
-            .map((s) => Marker(
-                  markerId: MarkerId('google_store_${s.id}'),
-                  position: LatLng(s.lat, s.lon),
-                  infoWindow: InfoWindow(
-                    title: s.name,
-                    snippet: s.address,
-                    onTap: () => showDiscoverStoreDialog(context, s),
-                  ),
-                  icon: _controller.storeIcon ??
-                      BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet),
-                ))
-            .toSet();
-
         return Stack(
           children: [
             Positioned.fill(
@@ -49,8 +116,15 @@ class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
                   target: DiscoverMapController.portugalCenter,
                   zoom: 13.0,
                 ),
+                onMapCreated: (mapController) {
+                  _googleMapController = mapController;
+                  unawaited(_controller.centerOnUserLocation(mapController));
+                },
                 style: _controller.darkMapStyle,
-                markers: markers,
+                markers: _buildAllMarkers(),
+                circles: _playerIconHelper.buildPlayerCircles(
+                  widget.nearbyPlayers,
+                ),
                 myLocationEnabled: true,
                 myLocationButtonEnabled: false,
                 zoomControlsEnabled: false,
@@ -59,7 +133,9 @@ class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
                   Factory<PanGestureRecognizer>(() => PanGestureRecognizer()),
                   Factory<ScaleGestureRecognizer>(() => ScaleGestureRecognizer()),
                   Factory<TapGestureRecognizer>(() => TapGestureRecognizer()),
-                  Factory<VerticalDragGestureRecognizer>(() => VerticalDragGestureRecognizer()),
+                  Factory<VerticalDragGestureRecognizer>(
+                    () => VerticalDragGestureRecognizer(),
+                  ),
                 },
                 onCameraMove: (pos) => _controller.currentCenter = pos.target,
                 onCameraIdle: () => _controller.loadStoresForLocation(
@@ -81,8 +157,12 @@ class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
                       border: Border.all(color: AppColors.cardBorder),
                     ),
                     child: const SizedBox(
-                      width: 16, height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2, color: AppColors.accentCyan),
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.accentCyan,
+                      ),
                     ),
                   ),
                 ),

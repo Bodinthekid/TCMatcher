@@ -154,3 +154,32 @@ exports.joinTournament = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Erro interno ao processar inscrição.', error: error.message });
   }
 };
+
+// 👥 Listar participantes inscritos num torneio
+exports.getTournamentParticipants = async (req, res) => {
+  try {
+    const { id } = req.params; // tournament ID
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        message: 'ID do torneio é obrigatório.'
+      });
+    }
+
+    const participants = await Tournament.findParticipants(id);
+
+    return res.status(200).json({
+      success: true,
+      count: participants.length,
+      participants
+    });
+  } catch (error) {
+    console.error('Erro ao buscar participantes do torneio:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Erro interno ao buscar participantes do torneio.',
+      error: error.message
+    });
+  }
+};

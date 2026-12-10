@@ -1,8 +1,7 @@
 import '../../services/shared/tournament_service.dart';
 
 class TournamentController {
-  
-  // LÃ³gica para criar um torneio casual
+  // Lógica para criar um torneio casual
   static Future<bool> createCasualTournament({
     required int organizerId,
     required int gameId,
@@ -30,17 +29,44 @@ class TournamentController {
     return response != null && response['success'] == true;
   }
 
-  // LÃ³gica para carregar a lista de torneios
+  // Lógica para carregar a lista de torneios
   static Future<List<dynamic>> getTournamentsList() async {
     return await TournamentService.fetchTournaments();
   }
 
   // Participar num torneio
   static Future<bool> joinTournament(int tournamentId, int userId) async {
-    final response = await TournamentService.post('/tournaments/$tournamentId/join', {
-      'user_id': userId,
-    });
+    final response = await TournamentService.post(
+      '/tournaments/$tournamentId/join',
+      {'user_id': userId},
+    );
     return response != null && response['success'] == true;
+  }
+
+  // Buscar participantes inscritos num torneio específico
+  static Future<List<Map<String, dynamic>>> getTournamentParticipants(
+    int tournamentId,
+  ) async {
+    try {
+      final response = await TournamentService.get(
+        '/tournaments/$tournamentId/participants',
+      );
+
+      if (response == null) return [];
+
+      final dynamic rawList = response is Map<String, dynamic>
+          ? (response['participants'] ?? response['data'] ?? const [])
+          : response;
+
+      if (rawList is! List) return [];
+
+      return rawList
+          .whereType<Map>()
+          .map((item) => Map<String, dynamic>.from(item))
+          .toList();
+    } catch (_) {
+      return [];
+    }
   }
 
   // Atualizar um torneio (modo criador)
@@ -50,11 +76,14 @@ class TournamentController {
     required String? description,
     required String locationName,
   }) async {
-    final response = await TournamentService.put('/tournaments/$tournamentId', {
-      'title': title,
-      'description': description,
-      'location_name': locationName,
-    });
+    final response = await TournamentService.put(
+      '/tournaments/$tournamentId',
+      {
+        'title': title,
+        'description': description,
+        'location_name': locationName,
+      },
+    );
     return response != null && response['success'] == true;
   }
 
@@ -63,5 +92,4 @@ class TournamentController {
     final response = await TournamentService.delete('/tournaments/$tournamentId');
     return response != null && response['success'] == true;
   }
-
 }

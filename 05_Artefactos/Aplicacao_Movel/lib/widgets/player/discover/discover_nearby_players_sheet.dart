@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
+
 import '../../../models/player/nearby_player_model.dart';
 import '../../../theme/app_colors.dart';
 import 'nearby_players_sheet_header.dart';
 import 'nearby_players_sliver_list.dart';
 
+/// Sheet deslizável inferior da aba Discover que apresenta o cabeçalho com
+/// a contagem real de jogadores próximos e a lista rolável de jogadores.
 class DiscoverNearbyPlayersSheet extends StatelessWidget {
   final DraggableScrollableController controller;
   final double initialChildSize;
@@ -16,6 +19,7 @@ class DiscoverNearbyPlayersSheet extends StatelessWidget {
   final VoidCallback onToggleSheet;
   final List<NearbyPlayerModel> players;
   final bool isLoading;
+  final ValueChanged<NearbyPlayerModel>? onPlayerTap;
 
   static const double _headerHeight = 76;
 
@@ -31,6 +35,7 @@ class DiscoverNearbyPlayersSheet extends StatelessWidget {
     required this.onToggleSheet,
     this.players = const [],
     this.isLoading = false,
+    this.onPlayerTap,
   });
 
   @override
@@ -54,14 +59,20 @@ class DiscoverNearbyPlayersSheet extends StatelessWidget {
                 right: BorderSide(color: AppColors.cardBorder),
               ),
               boxShadow: [
-                BoxShadow(color: Colors.black.withValues(alpha: 0.4), blurRadius: 16, offset: const Offset(0, -4)),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.4),
+                  blurRadius: 16,
+                  offset: const Offset(0, -4),
+                ),
               ],
             ),
             child: ClipRRect(
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
               child: CustomScrollView(
                 controller: scrollController,
-                physics: const AlwaysScrollableScrollPhysics(parent: ClampingScrollPhysics()),
+                physics: const AlwaysScrollableScrollPhysics(
+                  parent: ClampingScrollPhysics(),
+                ),
                 slivers: [
                   SliverPersistentHeader(
                     pinned: true,
@@ -79,8 +90,17 @@ class DiscoverNearbyPlayersSheet extends StatelessWidget {
                     sliver: SliverIgnorePointer(
                       ignoring: !isSheetExpanded,
                       sliver: SliverPadding(
-                        padding: EdgeInsets.fromLTRB(20, 2, 20, 20 + paddingBottom),
-                        sliver: NearbyPlayersSliverList(players: players, isLoading: isLoading),
+                        padding: EdgeInsets.fromLTRB(
+                          20,
+                          2,
+                          20,
+                          20 + paddingBottom,
+                        ),
+                        sliver: NearbyPlayersSliverList(
+                          players: players,
+                          isLoading: isLoading,
+                          onPlayerTap: onPlayerTap,
+                        ),
                       ),
                     ),
                   ),

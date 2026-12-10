@@ -114,7 +114,6 @@ class Tournament {
 
   // 🤝 Juntar-se a um torneio (Inscrever um utilizador)
   static async join(tournamentId, userId) {
-    // Exemplo básico: insere na tabela de participantes (ajusta o nome da tabela se diferir na tua BD)
     const sql = `
       INSERT IGNORE INTO tournament_participants (tournament_id, user_id)
       VALUES (?, ?)
@@ -122,6 +121,59 @@ class Tournament {
     const [result] = await db.execute(sql, [tournamentId, userId]);
     return result.affectedRows > 0;
   }
+
+  // 👥 Listar todos os participantes inscritos num torneio
+  static async findParticipants(tournamentId) {
+    // Faz JOIN com `users` e `account_types` (e LEFT JOIN com `player_profiles`
+    // caso o utilizador tenha bio/nível) para retornar os inscritos ordenados
+    // pela data de entrada no torneio.
+    const sql = `
+      SELECT
+        tp.id AS registration_id,
+        tp.tournament_id,
+        tp.user_id,
+        tp.joined_at,
+        u.name,
+        u.username,
+        u.avatar_url,
+        u.account_type_id,
+        at.code AS account_type_code,
+        pp.experience_level_id,
+        el.code AS experience_level_code,
+        pp.bio
+      FROM tournament_participants tp
+      JOIN users u ON tp.user_id = u.id
+      LEFT JOIN account_types at ON u.account_type_id = at.id
+      LEFT JOIN player_profiles pp ON pp.user_id = u.id
+      LEFT JOIN experience_levels el ON pp.experience_level_id = el.id
+      WHERE tp.tournament_id = ?
+      ORDER BY tp.joined_at ASC, u.name ASC
+    `;
+    const [rows] = await db.execute(sql, [tournamentId]);
+    return rows;
+  }
+
+  // Buscar todos os torneios (públicos e privados) com contagem de inscritos
+  static async findAll() {
+    const sql = `
+      SELECT
+        t.*,
+        u.name AS organizer_name,
+        tg.name AS game_name,
+        tt.code AS type_code,
+        COUNT(tp.user_id) AS registered_count
+      FROM tournaments t
+      JOIN users u ON t.organizer_id = u.id
+      JOIN tcg_games tg ON t.game_id = tg.id
+      JOIN tournament_types tt ON t.type_id = tt.id
+      LEFT JOIN tournament_participants tp ON tp.tournament_id = t.id
+      GROUP BY t.id
+      ORDER BY t.start_time ASC
+    `;
+    const [rows] = await db.execute(sql);
+    return rows;
+  }
+
 }
 
 module.exports = Tournament;
