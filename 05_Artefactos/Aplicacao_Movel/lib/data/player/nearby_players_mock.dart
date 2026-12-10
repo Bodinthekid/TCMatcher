@@ -1,42 +1,7 @@
 import '../../models/player/nearby_player_model.dart';
 
+/// Fonte de dados mock desativada para garantir que apenas jogadores reais
+/// vindos de `GET /api/players/nearby` sejam exibidos na aplicação.
 class NearbyPlayersMock {
-  static const List<NearbyPlayerModel> players = [
-    NearbyPlayerModel(
-      id: '1', name: 'MikaCards', avatarUrl: 'https://i.pravatar.cc/150?img=47',
-      distanceMeters: 300, isReady: true, game: 'pokemon',
-    ),
-    NearbyPlayerModel(
-      id: '2', name: 'DragonTamer', avatarUrl: 'https://i.pravatar.cc/150?img=12',
-      distanceMeters: 450, isReady: true, game: 'magic',
-    ),
-    NearbyPlayerModel(
-      id: '3', name: 'LunaDeck', avatarUrl: 'https://i.pravatar.cc/150?img=32',
-      distanceMeters: 620, isReady: false, game: 'pokemon',
-    ),
-    NearbyPlayerModel(
-      id: '4', name: 'ShadowDuelist', avatarUrl: 'https://i.pravatar.cc/150?img=15',
-      distanceMeters: 880, isReady: true, game: 'yugioh',
-    ),
-    NearbyPlayerModel(
-      id: '5', name: 'PikaMaster', avatarUrl: 'https://i.pravatar.cc/150?img=5',
-      distanceMeters: 1200, isReady: false, game: 'pokemon',
-    ),
-    NearbyPlayerModel(
-      id: '6', name: 'ManaBurn', avatarUrl: 'https://i.pravatar.cc/150?img=68',
-      distanceMeters: 1500, isReady: true, game: 'magic',
-    ),
-    NearbyPlayerModel(
-      id: '7', name: 'CardNinja', avatarUrl: 'https://i.pravatar.cc/150?img=22',
-      distanceMeters: 2100, isReady: true, game: 'yugioh',
-    ),
-    NearbyPlayerModel(
-      id: '8', name: 'FoilHunter', avatarUrl: 'https://i.pravatar.cc/150?img=53',
-      distanceMeters: 2800, isReady: false, game: 'magic',
-    ),
-    NearbyPlayerModel(
-      id: '9', name: 'TrainerRed', avatarUrl: 'https://i.pravatar.cc/150?img=60',
-      distanceMeters: 3400, isReady: true, game: 'pokemon',
-    ),
-  ];
+  static const List<NearbyPlayerModel> players = [];
 }
