@@ -15,6 +15,11 @@ class StoreShellScreen extends StatefulWidget {
 class _StoreShellScreenState extends State<StoreShellScreen> {
   int _currentIndex = 0;
 
+  final List<GlobalKey<NavigatorState>> _navigatorKeys = List.generate(
+    3,
+    (_) => GlobalKey<NavigatorState>(),
+  );
+
   static const List<Widget> _screens = [
     StoreCommunityScreen(),
     StoreEventsScreen(),
@@ -27,23 +32,48 @@ class _StoreShellScreenState extends State<StoreShellScreen> {
     AppBottomNavItem(icon: Icons.person_outline, label: 'Profile', iconSize: 22),
   ];
 
+  void _onTabTap(int index) {
+    if (index == _currentIndex) {
+      _navigatorKeys[index].currentState?.popUntil((route) => route.isFirst);
+      return;
+    }
+    setState(() => _currentIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final safeIndex = _currentIndex.clamp(0, _screens.length - 1);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: SafeArea(
-        child: _screens[safeIndex],
-      ),
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: safeIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: _navItems,
-        selectedColor: AppColors.primaryPurple,
-        labelFontSize: 11,
-        selectedFontWeight: FontWeight.w700,
-        splashRadius: 28,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final nav = _navigatorKeys[safeIndex].currentState;
+        if (nav != null && nav.canPop()) nav.pop();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: SafeArea(
+          child: IndexedStack(
+            index: safeIndex,
+            children: List.generate(
+              _screens.length,
+              (i) => Navigator(
+                key: _navigatorKeys[i],
+                onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _screens[i]),
+              ),
+            ),
+          ),
+        ),
+        bottomNavigationBar: AppBottomNavBar(
+          currentIndex: safeIndex,
+          onTap: _onTabTap,
+          items: _navItems,
+          selectedColor: AppColors.primaryPurple,
+          labelFontSize: 11,
+          selectedFontWeight: FontWeight.w700,
+          splashRadius: 28,
+        ),
       ),
     );
   }

@@ -15,6 +15,9 @@ class EventsController extends ChangeNotifier {
 
   EventsController({this.includeCurrentUserFilter = false});
 
+  int get activeFilterCount =>
+      (selectedCategory != 'All' ? 1 : 0) + selectedGameFilterIndexes.length;
+
   Future<void> loadTournaments() async {
     isLoading = true;
     notifyListeners();
@@ -49,6 +52,12 @@ class EventsController extends ChangeNotifier {
     selectedGameFilterIndexes.contains(index)
         ? selectedGameFilterIndexes.remove(index)
         : selectedGameFilterIndexes.add(index);
+    _applyFilters(notify: true);
+  }
+
+  void clearFilters() {
+    selectedCategory = 'All';
+    selectedGameFilterIndexes.clear();
     _applyFilters(notify: true);
   }
 

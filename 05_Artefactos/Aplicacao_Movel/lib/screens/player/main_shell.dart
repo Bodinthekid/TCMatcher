@@ -17,6 +17,11 @@ class MainShell extends StatefulWidget {
 class _MainShellState extends State<MainShell> {
   int _currentIndex = 0;
 
+  final List<GlobalKey<NavigatorState>> _navigatorKeys = List.generate(
+    5,
+    (_) => GlobalKey<NavigatorState>(),
+  );
+
   static const List<Widget> _screens = [
     DiscoverScreen(),
     MatchmakingScreen(),
@@ -33,21 +38,46 @@ class _MainShellState extends State<MainShell> {
     AppBottomNavItem(icon: Icons.person_outline, label: 'Profile', iconSize: 22),
   ];
 
+  void _onTabTap(int index) {
+    if (index == _currentIndex) {
+      _navigatorKeys[index].currentState?.popUntil((route) => route.isFirst);
+      return;
+    }
+    setState(() => _currentIndex = index);
+  }
+
   @override
   Widget build(BuildContext context) {
     final safeIndex = _currentIndex.clamp(0, _screens.length - 1);
 
-    return Scaffold(
-      backgroundColor: AppColors.background,
-      body: _screens[safeIndex],
-      bottomNavigationBar: AppBottomNavBar(
-        currentIndex: safeIndex,
-        onTap: (index) => setState(() => _currentIndex = index),
-        items: _navItems,
-        selectedColor: AppColors.primaryPurple,
-        labelFontSize: 10.5,
-        selectedFontWeight: FontWeight.w600,
-        splashRadius: 26,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (didPop) return;
+        final nav = _navigatorKeys[safeIndex].currentState;
+        if (nav != null && nav.canPop()) nav.pop();
+      },
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        body: IndexedStack(
+          index: safeIndex,
+          children: List.generate(
+            _screens.length,
+            (i) => Navigator(
+              key: _navigatorKeys[i],
+              onGenerateRoute: (_) => MaterialPageRoute(builder: (_) => _screens[i]),
+            ),
+          ),
+        ),
+        bottomNavigationBar: AppBottomNavBar(
+          currentIndex: safeIndex,
+          onTap: _onTabTap,
+          items: _navItems,
+          selectedColor: AppColors.primaryPurple,
+          labelFontSize: 10.5,
+          selectedFontWeight: FontWeight.w600,
+          splashRadius: 26,
+        ),
       ),
     );
   }

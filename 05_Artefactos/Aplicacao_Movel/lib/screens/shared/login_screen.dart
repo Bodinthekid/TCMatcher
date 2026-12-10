@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import '../../controllers/shared/auth_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/auth/login_form_body.dart';
-import 'account_type_screen.dart';
 import '../player/main_shell.dart';
+import '../player/register_player_screen.dart';
 import '../store/store_shell_screen.dart';
 
 class LoginScreen extends StatefulWidget {
@@ -27,8 +27,9 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  void _showError(String message) => ScaffoldMessenger.of(context)
-      .showSnackBar(SnackBar(content: Text(message), backgroundColor: Colors.red));
+  void _showError(String message) => ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message), backgroundColor: Colors.red),
+      );
 
   Future<void> _onLoginPressed() async {
     if (_authController.isLoading || !_formKey.currentState!.validate()) return;
@@ -68,7 +69,7 @@ class _LoginScreenState extends State<LoginScreen> {
               onLoginTap: _onLoginPressed,
               onRegisterTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const AccountTypeScreen()),
+                MaterialPageRoute(builder: (_) => const RegisterPlayerScreen()),
               ),
             ),
           ),

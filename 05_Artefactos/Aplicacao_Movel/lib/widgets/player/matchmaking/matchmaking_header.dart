@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/shared_widgets.dart';
 
-/// Isola o cabeÃ§alho do ecrÃ£ de matchmaking (tÃ­tulo, categoria e botÃ£o de histÃ³rico).
 class MatchmakingHeader extends StatelessWidget {
-  final VoidCallback onHistoryTap;
+  final VoidCallback onSettingsTap;
 
-  const MatchmakingHeader({super.key, required this.onHistoryTap});
+  const MatchmakingHeader({super.key, required this.onSettingsTap});
 
   @override
   Widget build(BuildContext context) {
@@ -32,8 +31,7 @@ class MatchmakingHeader extends StatelessWidget {
             ),
           ],
         ),
-        // Atalho para consultar o histÃ³rico de partidas anteriores
-        HeaderIconButton(icon: Icons.history_rounded, onTap: onHistoryTap),
+        HeaderIconButton(icon: Icons.settings_outlined, onTap: onSettingsTap),
       ],
     );
   }

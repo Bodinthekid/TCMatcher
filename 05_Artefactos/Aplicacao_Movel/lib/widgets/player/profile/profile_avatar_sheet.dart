@@ -1,92 +1,87 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
-/// Abre o modal para escolher uma foto da galeria ou remover a foto atual.
 void showProfileAvatarSheet({
   required BuildContext context,
   required String currentUrl,
-  required void Function(String value) onSelect,
+  required ValueChanged<String> onSelect,
+  String title = 'Profile Picture',
+  String gallerySubtitle = 'Upload an image from your device to your profile',
+  String removeTitle = 'Remove photo',
+  String removeSubtitle = 'Revert to the default profile icon',
 }) {
-  final hasAvatar = currentUrl.trim().isNotEmpty;
-
   showModalBottomSheet<void>(
     context: context,
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
     ),
-    builder: (sheetContext) {
-      return SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const Text(
-                'Foto de perfil',
-                textAlign: TextAlign.center,
+    builder: (ctx) => SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 20, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 16),
+            ListTile(
+              leading: const Icon(
+                Icons.photo_library_outlined,
+                color: AppColors.accentCyan,
+              ),
+              title: const Text(
+                'Choose from gallery',
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: 16,
                   fontWeight: FontWeight.w700,
                 ),
               ),
-              const SizedBox(height: 16),
-              ListTile(
-                leading: const Icon(
-                  Icons.photo_library_outlined,
-                  color: AppColors.accentCyan,
+              subtitle: Text(
+                gallerySubtitle,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
                 ),
-                title: const Text(
-                  'Escolher da galeria',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                subtitle: const Text(
-                  'Envia uma imagem do dispositivo para o perfil',
-                  style: TextStyle(
-                    color: AppColors.textSecondary,
-                    fontSize: 12.5,
-                  ),
-                ),
-                onTap: () {
-                  Navigator.pop(sheetContext);
-                  onSelect('__PICK_GALLERY__');
-                },
               ),
-              if (hasAvatar)
-                ListTile(
-                  leading: const Icon(
-                    Icons.delete_outline_rounded,
-                    color: Colors.redAccent,
-                  ),
-                  title: const Text(
-                    'Remover foto',
-                    style: TextStyle(
-                      color: Colors.redAccent,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  subtitle: const Text(
-                    'Voltar ao Ã­cone de perfil genÃ©rico',
-                    style: TextStyle(
-                      color: AppColors.textSecondary,
-                      fontSize: 12.5,
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.pop(sheetContext);
-                    onSelect('');
-                  },
+              onTap: () {
+                Navigator.pop(ctx);
+                onSelect('__PICK_GALLERY__');
+              },
+            ),
+            ListTile(
+              leading: const Icon(
+                Icons.delete_outline,
+                color: AppColors.errorRed,
+              ),
+              title: Text(
+                removeTitle,
+                style: const TextStyle(
+                  color: AppColors.errorRed,
+                  fontWeight: FontWeight.w700,
                 ),
-              const SizedBox(height: 4),
-            ],
-          ),
+              ),
+              subtitle: Text(
+                removeSubtitle,
+                style: const TextStyle(
+                  color: AppColors.textSecondary,
+                  fontSize: 12.5,
+                ),
+              ),
+              onTap: () {
+                Navigator.pop(ctx);
+                onSelect('');
+              },
+            ),
+          ],
         ),
-      );
-    },
+      ),
+    ),
   );
 }

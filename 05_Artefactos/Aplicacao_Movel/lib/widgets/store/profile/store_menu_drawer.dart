@@ -1,51 +1,76 @@
 import 'package:flutter/material.dart';
 import '../../../screens/shared/login_screen.dart';
+import '../../../screens/store/store_help_support_screen.dart';
+import '../../../screens/store/store_privacy_security_screen.dart';
+import '../../../screens/store/store_settings_screen.dart';
 import '../../../services/shared/auth_services.dart';
 import '../../../theme/app_colors.dart';
-import '../../shared/drawer_menu_item.dart';
-import 'store_drawer_header.dart';
 
 class StoreMenuDrawer extends StatelessWidget {
   final String storeName;
   final String avatarUrl;
 
-  const StoreMenuDrawer({super.key, required this.storeName, required this.avatarUrl});
+  const StoreMenuDrawer({
+    super.key,
+    required this.storeName,
+    required this.avatarUrl,
+  });
 
-  Future<void> _handleLogout(BuildContext context) async {
+  void _open(BuildContext context, Widget screen) {
+    Navigator.pop(context);
+    Navigator.of(context, rootNavigator: true).push(
+      MaterialPageRoute(builder: (_) => screen),
+    );
+  }
+
+  Future<void> _logout(BuildContext context) async {
+    Navigator.pop(context);
     await AuthService.clearSession();
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
-      (route) => false,
+      (_) => false,
+    );
+  }
+
+  Widget _item(IconData icon, String label, VoidCallback onTap, {Color color = Colors.white}) {
+    return ListTile(
+      leading: Icon(icon, color: color == Colors.white ? AppColors.accentCyan : color),
+      title: Text(label, style: TextStyle(color: color, fontSize: 14.5, fontWeight: FontWeight.w600)),
+      onTap: onTap,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final email = AuthService.currentUserEmail ?? '@${storeName.toLowerCase().replaceAll(' ', '')}';
+    final email = AuthService.currentUserEmail ?? '';
+    final hasAvatar = avatarUrl.trim().isNotEmpty;
+
     return Drawer(
       backgroundColor: AppColors.surface,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.horizontal(left: Radius.circular(24))),
       child: SafeArea(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            StoreDrawerHeader(storeName: storeName, email: email, avatarUrl: avatarUrl),
+            ListTile(
+              contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              leading: CircleAvatar(
+                backgroundColor: AppColors.primaryPurpleDark,
+                backgroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
+                child: hasAvatar ? null : const Icon(Icons.storefront_rounded, color: AppColors.accentCyan),
+              ),
+              title: Text(storeName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+              subtitle: email.isEmpty
+                  ? null
+                  : Text(email, style: const TextStyle(color: AppColors.textSecondary, fontSize: 12)),
+            ),
             const Divider(color: AppColors.cardBorder, height: 1),
-            const SizedBox(height: 8),
-            const DrawerMenuItem(icon: Icons.settings_outlined, label: 'Store Settings'),
-            const DrawerMenuItem(icon: Icons.notifications_none_rounded, label: 'Notifications'),
-            const DrawerMenuItem(icon: Icons.verified_user_outlined, label: 'Store Verification'),
-            const DrawerMenuItem(icon: Icons.help_outline_rounded, label: 'Help & Support'),
+            _item(Icons.settings_outlined, 'Settings', () => _open(context, const StoreSettingsScreen())),
+            _item(Icons.shield_outlined, 'Privacy & Security', () => _open(context, const StorePrivacySecurityScreen())),
+            _item(Icons.help_outline_rounded, 'Help & Support', () => _open(context, const StoreHelpSupportScreen())),
             const Spacer(),
             const Divider(color: AppColors.cardBorder, height: 1),
-            DrawerMenuItem(
-              icon: Icons.logout_rounded,
-              label: 'Log Out',
-              color: AppColors.errorRed,
-              onTap: () => _handleLogout(context),
-            ),
-            const SizedBox(height: 12),
+            _item(Icons.logout_rounded, 'Log Out', () => _logout(context), color: AppColors.errorRed),
+            const SizedBox(height: 8),
           ],
         ),
       ),

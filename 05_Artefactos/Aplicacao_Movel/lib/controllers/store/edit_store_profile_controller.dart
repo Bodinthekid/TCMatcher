@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/store/edit_store_profile_result.dart';
+import '../../utils/avatar_picker_helper.dart';
 
 class EditStoreProfileController extends ChangeNotifier {
   final TextEditingController nameController;
@@ -39,15 +40,30 @@ class EditStoreProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> pickAvatarFromGallery() async {
+    final file = await AvatarPickerHelper.pickAndCropAvatar();
+    if (file != null) setAvatarUrl(file.path);
+  }
+
+  Future<void> pickBannerFromGallery() async {
+    final file = await AvatarPickerHelper.pickAndCropBanner();
+    if (file != null) setBannerUrl(file.path);
+  }
+
   EditStoreProfileResult? buildResult() {
     final name = nameController.text.trim();
     final username = usernameController.text.trim().replaceAll(' ', '').replaceFirst('@', '');
     if (name.isEmpty || username.isEmpty) return null;
 
     return EditStoreProfileResult(
-      name: name, username: username, bio: bioController.text.trim(),
-      address: addressController.text.trim(), openingHours: hoursController.text.trim(),
-      phone: phoneController.text.trim(), avatarUrl: avatarUrl, bannerUrl: bannerUrl,
+      name: name,
+      username: username,
+      bio: bioController.text.trim(),
+      address: addressController.text.trim(),
+      openingHours: hoursController.text.trim(),
+      phone: phoneController.text.trim(),
+      avatarUrl: avatarUrl,
+      bannerUrl: bannerUrl,
     );
   }
 

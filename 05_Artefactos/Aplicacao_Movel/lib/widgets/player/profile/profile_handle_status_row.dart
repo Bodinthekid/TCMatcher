@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
-import '../../shared/shared_widgets.dart';
 
 class ProfileHandleStatusRow extends StatelessWidget {
   final String handle;
@@ -8,7 +7,7 @@ class ProfileHandleStatusRow extends StatelessWidget {
   final Color statusColor;
   final Color statusBackground;
   final bool isEditable;
-  final VoidCallback onStatusTap;
+  final VoidCallback? onStatusTap;
 
   const ProfileHandleStatusRow({
     super.key,
@@ -16,27 +15,19 @@ class ProfileHandleStatusRow extends StatelessWidget {
     required this.statusLabel,
     required this.statusColor,
     required this.statusBackground,
-    required this.isEditable,
-    required this.onStatusTap,
+    this.isEditable = false,
+    this.onStatusTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Flexible(
-          child: Text(
-            handle,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: AppColors.accentCyan, fontSize: 13, fontWeight: FontWeight.w600),
-          ),
-        ),
-        const SizedBox(width: 10),
-        GestureDetector(
-          onTap: isEditable ? onStatusTap : null,
-          child: StatusBadge(label: statusLabel, dotColor: statusColor, backgroundColor: statusBackground),
-        ),
-      ],
+    return Text(
+      handle,
+      style: const TextStyle(
+        color: AppColors.accentCyan,
+        fontSize: 14,
+        fontWeight: FontWeight.w700,
+      ),
     );
   }
 }

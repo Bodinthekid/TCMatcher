@@ -6,7 +6,7 @@
 
     <application
         android:usesCleartextTraffic="true"
-        android:label="tc_matcher"
+        android:label="TCMatcher"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         

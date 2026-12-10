@@ -75,10 +75,18 @@ class _EditStoreProfileScreenState extends State<EditStoreProfileScreen> {
                 bannerUrl: _controller.bannerUrl,
                 avatarUrl: _controller.avatarUrl,
                 onEditBanner: () => showStoreBannerSheet(
-                  context: context, currentUrl: _controller.bannerUrl, onSelect: _controller.setBannerUrl,
+                  context: context,
+                  currentUrl: _controller.bannerUrl,
+                  onSelect: (url) => url == '__PICK_GALLERY__'
+                      ? _controller.pickBannerFromGallery()
+                      : _controller.setBannerUrl(url),
                 ),
                 onEditAvatar: () => showProfileAvatarSheet(
-                  context: context, currentUrl: _controller.avatarUrl, onSelect: _controller.setAvatarUrl,
+                  context: context,
+                  currentUrl: _controller.avatarUrl,
+                  onSelect: (url) => url == '__PICK_GALLERY__'
+                      ? _controller.pickAvatarFromGallery()
+                      : _controller.setAvatarUrl(url),
                 ),
               ),
               EditStoreFieldsSection(

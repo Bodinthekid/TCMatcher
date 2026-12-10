@@ -3,6 +3,7 @@ import '../../controllers/shared/auth_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/auth/register_player_form.dart';
 import '../shared/login_screen.dart';
+import '../store/register_store_screen.dart';
 
 class RegisterPlayerScreen extends StatefulWidget {
   const RegisterPlayerScreen({super.key});
@@ -31,13 +32,11 @@ class _RegisterPlayerScreenState extends State<RegisterPlayerScreen> {
 
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
-
     final success = await _authController.registerPlayer(
       name: _nameController.text.trim(),
       email: _emailController.text.trim(),
       password: _passwordController.text.trim(),
     );
-
     if (!mounted) return;
 
     if (success) {
@@ -80,6 +79,10 @@ class _RegisterPlayerScreenState extends State<RegisterPlayerScreen> {
             authController: _authController,
             onRegister: _handleRegister,
             onBack: () => Navigator.pop(context),
+            onRegisterStore: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const RegisterStoreScreen()),
+            ),
           ),
         ),
       ),

@@ -1,15 +1,18 @@
 import 'package:flutter/material.dart';
 import '../../controllers/player/connection_controller.dart';
+import '../../data/player/mock_player_profiles.dart';
 import '../../models/player/connection_models.dart';
+import '../../services/player/dm_thread_service.dart';
 import '../../services/player/player_service.dart';
 import '../../services/shared/auth_services.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/player/profile/connections_list_sheet.dart';
+import '../../widgets/player/profile/profile_content_tabs.dart';
 import '../../widgets/player/profile/profile_favorite_games.dart';
 import '../../widgets/player/profile/profile_header_card.dart';
 import '../../widgets/player/profile/profile_menu_drawer.dart';
+import 'direct_message_screen.dart';
 
-/// Ecrã de perfil do jogador (próprio perfil ou visualização de outro jogador).
 class ProfileScreen extends StatefulWidget {
   final int? userId;
   final String? name;
@@ -28,8 +31,7 @@ class ProfileScreen extends StatefulWidget {
     this.avatarUrl = 'https://i.pravatar.cc/150?img=47',
     this.statusLabel = 'Available to Play',
     this.statusColor = AppColors.statusAvailable,
-    this.bio =
-        'Competitive Standard player & casual Commander enthusiast. Always down for local matches!',
+    this.bio = 'Competitive Standard player & casual Commander enthusiast. Always down for local matches!',
     this.showBackButton = false,
   });
 
@@ -38,34 +40,20 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
-  // Controlador dedicado ao estado e ações de conexões deste perfil.
-  final ConnectionController _connectionController = ConnectionController();
+  final _connectionController = ConnectionController();
 
-  // Campos locais do perfil carregados do backend e preservados entre reconstruções.
   late String _displayName;
   late String _displayHandle;
   late String _displayAvatarUrl;
   late String _displayBio;
 
-  // Verdadeiro quando o ecrã representa o perfil do utilizador autenticado.
   bool get _isOwnProfile => !widget.showBackButton;
+  int? get _targetUserId => _isOwnProfile ? AuthService.currentUserId : widget.userId;
 
-  // Resolve o ID do utilizador cujo perfil está a ser exibido.
-  int? get _targetUserId {
-    if (_isOwnProfile) {
-      return AuthService.currentUserId;
-    }
-    return widget.userId;
-  }
-
-  // Inicializa os valores exibidos a partir dos parâmetros recebidos.
-  void _syncProfileFieldsFromWidget() {
-    final resolvedName =
-        widget.name ?? AuthService.currentUserName ?? 'Player';
-    final cleanHandle = resolvedName.toLowerCase().replaceAll(' ', '');
-
+  void _syncFromWidget() {
+    final resolvedName = widget.name ?? AuthService.currentUserName ?? 'Player';
     _displayName = resolvedName;
-    _displayHandle = widget.handleAndLocation ?? '@$cleanHandle';
+    _displayHandle = widget.handleAndLocation ?? '@${resolvedName.toLowerCase().replaceAll(' ', '')}';
     _displayAvatarUrl = widget.avatarUrl;
     _displayBio = widget.bio;
   }
@@ -73,20 +61,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void initState() {
     super.initState();
-    _syncProfileFieldsFromWidget();
-    // Escuta alterações do controlador de conexões para atualizar a UI.
+    _syncFromWidget();
     _connectionController.addListener(_onConnectionsChanged);
-    _refreshAllProfileData();
+    _refreshAll();
   }
 
   @override
   void didUpdateWidget(covariant ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Atualiza os campos base apenas se o utilizador alvo ou modo do ecrã mudar.
-    if (oldWidget.userId != widget.userId ||
-        oldWidget.showBackButton != widget.showBackButton) {
-      _syncProfileFieldsFromWidget();
-      _refreshAllProfileData();
+    if (oldWidget.userId != widget.userId || oldWidget.showBackButton != widget.showBackButton) {
+      _syncFromWidget();
+      _refreshAll();
     }
   }
 
@@ -97,144 +82,95 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.dispose();
   }
 
-  // Reconstrói apenas quando o estado de conexões muda.
   void _onConnectionsChanged() {
-    if (mounted) {
-      setState(() {});
-    }
+    if (mounted) setState(() {});
   }
 
-  // Busca os dados reais do perfil no backend para não voltar aos valores default.
   Future<void> _loadProfileDetails() async {
-    final targetId = _targetUserId;
-    if (targetId == null || targetId <= 0) return;
-
+    if (!_isOwnProfile) return;
     try {
-      final Map<String, dynamic>? profileMap = await _fetchProfileMapFromBackend(
-        userId: targetId,
-        isOwnProfile: _isOwnProfile,
-      );
-
-      if (profileMap == null || !mounted) return;
-
-      final fetchedName = (profileMap['name'] as String?)?.trim();
-      final fetchedUsername = (profileMap['username'] as String?)?.trim();
-      final fetchedBio = profileMap['bio'] as String?;
-      final fetchedAvatar = (profileMap['avatar_url'] as String?)?.trim();
-
+      final profile = await PlayerService.getMyProfile();
+      if (!mounted) return;
+      final name = (profile['name'] as String?)?.trim();
+      final username = (profile['username'] as String?)?.trim();
+      final bio = profile['bio'] as String?;
+      final avatar = (profile['avatar_url'] as String?)?.trim();
       setState(() {
-        if (fetchedName != null && fetchedName.isNotEmpty) {
-          _displayName = fetchedName;
-          if (_isOwnProfile) {
-            AuthService.currentUserName = fetchedName;
-          }
+        if (name != null && name.isNotEmpty) {
+          _displayName = name;
+          AuthService.currentUserName = name;
         }
-
-        if (fetchedUsername != null && fetchedUsername.isNotEmpty) {
-          _displayHandle =
-              fetchedUsername.startsWith('@') ? fetchedUsername : '@$fetchedUsername';
-        } else if (fetchedName != null && fetchedName.isNotEmpty) {
-          _displayHandle = '@${fetchedName.toLowerCase().replaceAll(' ', '')}';
+        if (username != null && username.isNotEmpty) {
+          _displayHandle = username.startsWith('@') ? username : '@$username';
         }
-
-        if (fetchedBio != null) {
-          _displayBio = fetchedBio;
-        }
-
-        if (fetchedAvatar != null && fetchedAvatar.isNotEmpty) {
-          _displayAvatarUrl = fetchedAvatar;
-        }
+        if (bio != null) _displayBio = bio;
+        if (avatar != null && avatar.isNotEmpty) _displayAvatarUrl = avatar;
       });
-    } catch (_) {
-      // Mantém os valores atuais em memória caso ocorra falha de rede ou método ausente.
-    }
+    } catch (_) {}
   }
 
-  // Lê o perfil atual do backend quando é o próprio utilizador autenticado.
-  Future<Map<String, dynamic>?> _fetchProfileMapFromBackend({
-    required int userId,
-    required bool isOwnProfile,
-  }) async {
-    if (!isOwnProfile) return null;
-    try {
-      return await PlayerService.getMyProfile();
-    } catch (_) {
-      return null;
-    }
-  }
-
-  // Busca as conexões reais na API para o utilizador alvo (se houver ID válido).
-  Future<void> _loadConnections() async {
+  Future<void> _refreshAll() async {
     final targetId = _targetUserId;
-    if (targetId == null || targetId <= 0) return;
-
-    await _connectionController.loadConnectionsForUser(
-      targetId,
-      includePendingForCurrentUser: _isOwnProfile,
-    );
-  }
-
-  // Recarrega tanto os dados do perfil como as conexões.
-  Future<void> _refreshAllProfileData() async {
     await Future.wait([
       _loadProfileDetails(),
-      _loadConnections(),
+      if (targetId != null && targetId > 0)
+        _connectionController.loadConnectionsForUser(
+          targetId,
+          includePendingForCurrentUser: _isOwnProfile,
+        ),
     ]);
   }
 
-  // Chamado após editar o perfil para recarregar dados do backend e conexões.
-  Future<void> _handleProfileUpdated() async {
-    await _refreshAllProfileData();
-  }
+  void _showSnack(String msg) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
-  // Abre a bottom sheet com as conexões e, no perfil próprio, pedidos pendentes.
-  void _openConnectionsSheet(String displayName) {
-    showConnectionsListSheet(
-      context: context,
-      title: _isOwnProfile ? 'My Connections' : '$displayName · Connections',
-      connections: _connectionController.connections,
-      pendingRequests: _connectionController.pendingRequests,
-      controller: _connectionController,
-      showPendingSection: _isOwnProfile,
-    );
-  }
-
-  // Trata o clique no botão de conexão ao visualizar o perfil de outro jogador.
   Future<void> _handleConnectTap() async {
     final targetId = _targetUserId;
-    if (targetId == null || targetId <= 0) return;
+    if (targetId == null || targetId <= 0) {
+      _connectionController.toggleLocalRequest();
+      if (!mounted) return;
+      final sent = _connectionController.relationStatus == ConnectionRelationStatus.pendingSent;
+      _showSnack(sent ? 'Connection request sent!' : 'Request cancelled.');
+      return;
+    }
 
     final status = _connectionController.relationStatus;
     bool ok = false;
-
     if (status == ConnectionRelationStatus.none) {
-      // Envia um novo pedido de conexão.
       ok = await _connectionController.sendRequest(targetId);
     } else if (status == ConnectionRelationStatus.pendingReceived) {
-      // Aceita o pedido de conexão recebido pendente.
       final connId = _connectionController.relationConnectionId;
-      if (connId != null) {
-        ok = await _connectionController.respondToRequest(connId, accept: true);
-      }
+      if (connId != null) ok = await _connectionController.respondToRequest(connId, accept: true);
     } else {
-      // Remove conexão existente (`accepted`) ou cancela pedido enviado (`pendingSent`).
       ok = await _connectionController.removeConnection(targetId);
     }
 
     if (!mounted) return;
-
     if (!ok && _connectionController.errorMessage != null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(_connectionController.errorMessage!)),
-      );
+      _showSnack(_connectionController.errorMessage!);
+    } else if (ok && status == ConnectionRelationStatus.none) {
+      _showSnack('Connection request sent!');
     }
+  }
+
+  void _openDirectMessage() {
+    final thread = DmThreadService.findOrCreate(
+      playerName: _displayName,
+      handle: _displayHandle,
+      avatarUrl: _displayAvatarUrl,
+      statusLabel: widget.statusLabel,
+      statusColor: widget.statusColor,
+    );
+    Navigator.push(context, MaterialPageRoute(builder: (_) => DirectMessageScreen(thread: thread)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final profileData =
+        MockPlayerProfiles.byName(_displayName) ?? MockPlayerProfiles.currentUserFallback;
+
     return Scaffold(
       backgroundColor: AppColors.background,
-      // Drawer lateral disponível apenas no perfil próprio.
       endDrawer: _isOwnProfile ? const ProfileMenuDrawer() : null,
       appBar: AppBar(
         backgroundColor: AppColors.background,
@@ -245,11 +181,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (_isOwnProfile)
             Builder(
               builder: (ctx) => IconButton(
-                icon: const Icon(
-                  Icons.menu_rounded,
-                  color: Colors.white,
-                  size: 28,
-                ),
+                icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 28),
                 onPressed: () => Scaffold.of(ctx).openEndDrawer(),
               ),
             ),
@@ -258,7 +190,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ),
       body: SafeArea(
         child: RefreshIndicator(
-          onRefresh: _refreshAllProfileData,
+          onRefresh: _refreshAll,
           color: AppColors.accentCyan,
           backgroundColor: AppColors.surface,
           child: SingleChildScrollView(
@@ -267,7 +199,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                // Cabeçalho com estatística clicável de conexões e botão dinâmico.
                 ProfileHeaderCard(
                   name: _displayName,
                   handleAndLocation: _displayHandle,
@@ -277,20 +208,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   bio: _displayBio,
                   connectionsCount: _connectionController.connectionsCount,
                   isEditable: _isOwnProfile,
-                  onProfileUpdated: _handleProfileUpdated,
-                  onConnectionsTap: () => _openConnectionsSheet(_displayName),
+                  onProfileUpdated: _refreshAll,
+                  onConnectionsTap: () => showConnectionsListSheet(
+                    context: context,
+                    title: _isOwnProfile ? 'My Connections' : '$_displayName · Connections',
+                    connections: _connectionController.connections,
+                    pendingRequests: _connectionController.pendingRequests,
+                    controller: _connectionController,
+                    showPendingSection: _isOwnProfile,
+                  ),
                   onConnect: _handleConnectTap,
-                  onMessage: () {
-                    // TODO: ligar abertura de DM com este jogador se necessário.
-                  },
+                  onMessage: _openDirectMessage,
                   relationStatus: _connectionController.relationStatus,
                   isConnectionSubmitting: _connectionController.isSubmitting,
                 ),
                 const SizedBox(height: 22),
-                // Jogos favoritos do jogador.
-                ProfileFavoriteGames(
-                  isEditable: _isOwnProfile,
-                ),
+                ProfileFavoriteGames(isEditable: _isOwnProfile),
+                const SizedBox(height: 18),
+                ProfileContentTabs(profileData: profileData),
+                const SizedBox(height: 24),
               ],
             ),
           ),
