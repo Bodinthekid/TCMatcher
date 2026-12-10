@@ -3,8 +3,9 @@ import '../../models/player/match_preferences_model.dart';
 import '../../services/player/matchmaking_service.dart';
 
 class MatchmakingController extends ChangeNotifier {
-  final MatchmakingService _service;
+  static final MatchmakingController instance = MatchmakingController();
 
+  final MatchmakingService _service;
   MatchPreferencesModel _preferences = const MatchPreferencesModel();
   bool _isUpdating = false;
 

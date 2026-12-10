@@ -17,7 +17,23 @@ class AvatarPickerHelper {
     return picked == null ? null : File(picked.path);
   }
 
-  static Future<File?> pickAndCropAvatar() async {
+  static Future<File?> pickAndCropAvatar() => _pickAndCrop(
+        ratioX: 1,
+        ratioY: 1,
+        preset: CropAspectRatioPreset.square,
+      );
+
+  static Future<File?> pickAndCropBanner() => _pickAndCrop(
+        ratioX: 16,
+        ratioY: 9,
+        preset: CropAspectRatioPreset.ratio16x9,
+      );
+
+  static Future<File?> _pickAndCrop({
+    required double ratioX,
+    required double ratioY,
+    required CropAspectRatioPreset preset,
+  }) async {
     final picked = await _picker.pickImage(
       source: ImageSource.gallery,
       imageQuality: 90,
@@ -26,20 +42,20 @@ class AvatarPickerHelper {
 
     final cropped = await ImageCropper().cropImage(
       sourcePath: picked.path,
-      aspectRatio: const CropAspectRatio(ratioX: 1, ratioY: 1),
+      aspectRatio: CropAspectRatio(ratioX: ratioX, ratioY: ratioY),
       compressFormat: ImageCompressFormat.jpg,
       compressQuality: 85,
       uiSettings: [
         AndroidUiSettings(
-          toolbarTitle: 'Cortar foto',
+          toolbarTitle: 'Crop Photo',
           toolbarColor: AppColors.surface,
           toolbarWidgetColor: Colors.white,
           activeControlsWidgetColor: AppColors.accentCyan,
           lockAspectRatio: true,
-          initAspectRatio: CropAspectRatioPreset.square,
+          initAspectRatio: preset,
         ),
         IOSUiSettings(
-          title: 'Cortar foto',
+          title: 'Crop Photo',
           aspectRatioLockEnabled: true,
           resetAspectRatioEnabled: false,
         ),

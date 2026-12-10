@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../theme/app_colors.dart';
+import '../../shared/player_profile_avatar_link.dart';
 import '../../shared/shared_widgets.dart';
 
 class DmThreadTile extends StatelessWidget {
@@ -19,7 +20,18 @@ class DmThreadTile extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         child: Row(
           children: [
-            UserAvatar(imageUrl: thread.avatarUrl, size: 44, statusColor: thread.statusColor),
+            PlayerProfileAvatarLink(
+              name: thread.playerName,
+              handle: thread.username,
+              avatarUrl: thread.avatarUrl,
+              statusLabel: thread.statusLabel,
+              statusColor: thread.statusColor,
+              child: UserAvatar(
+                imageUrl: thread.avatarUrl,
+                size: 44,
+                statusColor: thread.statusColor,
+              ),
+            ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(

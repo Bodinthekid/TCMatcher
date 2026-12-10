@@ -3,7 +3,6 @@ import '../../../models/player/connection_models.dart';
 import '../../../theme/app_colors.dart';
 import 'profile_action_buttons.dart';
 import 'profile_avatar_status.dart';
-import 'profile_handle_status_row.dart';
 import 'profile_user_stats.dart';
 
 /// Corpo principal do cabeçalho do perfil: reúne avatar, estado, nome,
