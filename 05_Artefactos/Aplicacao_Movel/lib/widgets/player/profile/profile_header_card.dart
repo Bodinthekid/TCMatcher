@@ -8,18 +8,15 @@ import 'profile_favorite_games.dart';
 import 'profile_header_body.dart';
 import 'profile_status_sheet.dart';
 
+/// Cartão superior do perfil: os dados editáveis (nome, handle, bio e avatar)
+/// vivem no [ProfileHeaderController]; o status do jogador próprio vem do
+/// [PlayerPresenceController]. Os dados de conexões são repassados ao
+/// `ProfileHeaderBody`.
 class ProfileHeaderCard extends StatefulWidget {
+  // Lidos por outros widgets/controllers (comunidade, DMs) para obter o avatar
+  // e o status atuais do utilizador.
   static String get savedAvatar => ProfileHeaderController.savedAvatar;
   static StatusOption get savedStatus => ProfileHeaderController.savedStatus;
-/// Cartão superior do perfil: gere os estados locais editáveis (nome, handle,
-/// bio, avatar e status ligado ao [PlayerPresenceController]) e repassa os
-/// dados de conexões para o `ProfileHeaderBody`.
-class ProfileHeaderCard extends StatefulWidget {
-  // Mantido por compatibilidade caso algum widget externo ainda leia o avatar atual.
-  static String savedAvatar = 'https://i.pravatar.cc/150?img=47';
-  static StatusOption savedStatus = statusOptionForPresence(
-    PlayerPresenceController.instance.status,
-  );
 
   final String name;
   final String handleAndLocation;
@@ -69,17 +66,6 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
   final PlayerPresenceController _presenceController =
       PlayerPresenceController.instance;
 
-  late String _name = widget.name;
-  late String _handle = _extractHandle(widget.handleAndLocation);
-  late String _bio = widget.bio;
-  late String _avatar = widget.avatarUrl;
-
-  // Extrai apenas o `@handle` antes do separador ` · `, se existir.
-  static String _extractHandle(String rawHandle) {
-    final firstPart = rawHandle.split(' · ').first.trim();
-    return firstPart.isNotEmpty ? firstPart : '@player';
-  }
-
   StatusOption get _activeOwnStatus =>
       statusOptionForPresence(_presenceController.status);
 
@@ -96,8 +82,7 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
   void initState() {
     super.initState();
     if (widget.isEditable) {
-      ProfileHeaderCard.savedAvatar = _avatar;
-      ProfileHeaderCard.savedStatus = _activeOwnStatus;
+      ProfileHeaderController.savedStatus = _activeOwnStatus;
       _presenceController.ensureLifecycleObserver();
       _presenceController.addListener(_onPresenceChanged);
     }
@@ -115,41 +100,25 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
 
     if (oldWidget.isEditable != widget.isEditable) {
       if (widget.isEditable) {
+        ProfileHeaderController.savedStatus = _activeOwnStatus;
         _presenceController.ensureLifecycleObserver();
         _presenceController.addListener(_onPresenceChanged);
       } else {
         _presenceController.removeListener(_onPresenceChanged);
       }
     }
-
-    if (oldWidget.name != widget.name) {
-      _name = widget.name;
-    }
-    if (oldWidget.handleAndLocation != widget.handleAndLocation) {
-      _handle = _extractHandle(widget.handleAndLocation);
-    }
-    if (oldWidget.bio != widget.bio) {
-      _bio = widget.bio;
-    }
-    if (oldWidget.avatarUrl != widget.avatarUrl) {
-      _avatar = widget.avatarUrl;
-      if (widget.isEditable) {
-        ProfileHeaderCard.savedAvatar = _avatar;
-      }
-    }
   }
 
   @override
   void dispose() {
-    _controller.dispose();
-    super.dispose();
     _presenceController.removeListener(_onPresenceChanged);
+    _controller.dispose();
     super.dispose();
   }
 
   void _onPresenceChanged() {
     if (!mounted || !widget.isEditable) return;
-    ProfileHeaderCard.savedStatus = _activeOwnStatus;
+    ProfileHeaderController.savedStatus = _activeOwnStatus;
     setState(() {});
   }
 
@@ -180,12 +149,6 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
     );
   }
 
-  void _changeStatus() => showProfileStatusSheet(
-        context: context,
-        currentLabel: ProfileHeaderController.savedStatus.label,
-        onSelect: _controller.selectStatus,
-      );
-
   Future<void> _editProfile() async {
     final result = await Navigator.push<EditProfileResult>(
       context,
@@ -202,15 +165,6 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
     if (result == null || !mounted) return;
     _controller.applyEditResult(result);
 
-    ProfileFavoriteGames.selectedGameIds.value = {...result.favoriteGameIds};
-    setState(() {
-      _name = result.name;
-      _handle = '@${result.username}';
-      _bio = result.bio;
-      _avatar = result.avatarUrl;
-      ProfileHeaderCard.savedAvatar = result.avatarUrl;
-    });
-
     widget.onProfileUpdated?.call();
   }
 
@@ -219,7 +173,6 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (_, _) {
-        final status = ProfileHeaderController.savedStatus;
         return Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -232,9 +185,9 @@ class _ProfileHeaderCardState extends State<ProfileHeaderCard> {
             handle: _controller.handle,
             avatarUrl: _controller.avatar,
             bio: _controller.bio,
-            statusLabel: widget.isEditable ? status.label : widget.statusLabel,
-            statusColor: widget.isEditable ? status.color : widget.statusColor,
-            statusBg: widget.isEditable ? status.bg : const Color(0xFF282254),
+            statusLabel: _statusLabel,
+            statusColor: _statusColor,
+            statusBg: _statusBackground,
             connectionsCount: widget.connectionsCount,
             isEditable: widget.isEditable,
             onEditProfile: _editProfile,
