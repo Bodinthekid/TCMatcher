@@ -11,6 +11,33 @@ class EventListItem extends StatelessWidget {
     required this.onTap,
   });
 
+  int _parseInt(dynamic value, {required int fallback}) {
+    if (value is int) return value;
+    if (value == null) return fallback;
+    return int.tryParse(value.toString()) ?? fallback;
+  }
+
+  String _formatSlotsLeft() {
+    if (tournament is! Map) return '8 slots left';
+
+    final maxSlots = _parseInt(tournament['max_slots'], fallback: 8);
+    final registeredCount = _parseInt(
+      tournament['registered_count'] ?? tournament['participants_count'],
+      fallback: 0,
+    );
+
+    final remainingSlots =
+        (maxSlots - registeredCount) < 0 ? 0 : (maxSlots - registeredCount);
+
+    if (remainingSlots == 0) {
+      return 'Full ($registeredCount/$maxSlots)';
+    }
+    if (remainingSlots == 1) {
+      return '1 slot left ($registeredCount/$maxSlots)';
+    }
+    return '$remainingSlots slots left ($registeredCount/$maxSlots)';
+  }
+
   String _formatDateLabel(bool isPrivate) {
     final rawStartTime = tournament['start_time'];
     if (rawStartTime == null) {
@@ -21,7 +48,7 @@ class EventListItem extends StatelessWidget {
       final dt = DateTime.parse(rawStartTime.toString()).toLocal();
       final formatted = '${dt.day.toString().padLeft(2, '0')}/'
           '${dt.month.toString().padLeft(2, '0')}'
-          ' â€¢ '
+          ' • '
           '${dt.hour.toString().padLeft(2, '0')}:'
           '${dt.minute.toString().padLeft(2, '0')}';
 
@@ -46,10 +73,10 @@ class EventListItem extends StatelessWidget {
       child: GestureDetector(
         onTap: onTap,
         child: DiscoverFeaturedEventCard(
-          tag: '${gameName.toUpperCase()} â€¢ ${_formatDateLabel(isPrivate)}',
+          tag: '${gameName.toUpperCase()} • ${_formatDateLabel(isPrivate)}',
           title: (tournament['title'] ?? 'Tournament').toString(),
           storeDetails: 'By $organizerName\n$location',
-          seatsLeft: '${tournament['max_slots'] ?? 8} max slots',
+          seatsLeft: _formatSlotsLeft(),
           gameId: tournament['game_id'],
         ),
       ),

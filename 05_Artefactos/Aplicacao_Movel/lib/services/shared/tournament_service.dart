@@ -35,6 +35,19 @@ class TournamentService {
     }
   }
 
+  static Future<dynamic> get(String endpoint) async {
+    try {
+      final response = await http.get(
+        Uri.parse('$baseUrl$endpoint'),
+        headers: {'Content-Type': 'application/json'},
+      );
+      return jsonDecode(response.body);
+    } catch (e) {
+      debugPrint('Erro de rede: $e');
+      return null;
+    }
+  }
+
   static Future<dynamic> post(
     String endpoint,
     Map<String, dynamic> bodyData,
