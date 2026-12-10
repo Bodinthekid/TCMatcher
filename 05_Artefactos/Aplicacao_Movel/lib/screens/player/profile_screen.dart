@@ -31,7 +31,8 @@ class ProfileScreen extends StatefulWidget {
     this.avatarUrl = 'https://i.pravatar.cc/150?img=47',
     this.statusLabel = 'Available to Play',
     this.statusColor = AppColors.statusAvailable,
-    this.bio = 'Competitive Standard player & casual Commander enthusiast. Always down for local matches!',
+    this.bio =
+        'Competitive Standard player & casual Commander enthusiast. Always down for local matches!',
     this.showBackButton = false,
   });
 
@@ -48,12 +49,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late String _displayBio;
 
   bool get _isOwnProfile => !widget.showBackButton;
-  int? get _targetUserId => _isOwnProfile ? AuthService.currentUserId : widget.userId;
+  int? get _targetUserId =>
+      _isOwnProfile ? AuthService.currentUserId : widget.userId;
 
   void _syncFromWidget() {
     final resolvedName = widget.name ?? AuthService.currentUserName ?? 'Player';
     _displayName = resolvedName;
-    _displayHandle = widget.handleAndLocation ?? '@${resolvedName.toLowerCase().replaceAll(' ', '')}';
+    _displayHandle = widget.handleAndLocation ??
+        '@${resolvedName.toLowerCase().replaceAll(' ', '')}';
     _displayAvatarUrl = widget.avatarUrl;
     _displayBio = widget.bio;
   }
@@ -69,7 +72,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   void didUpdateWidget(covariant ProfileScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.userId != widget.userId || oldWidget.showBackButton != widget.showBackButton) {
+    if (oldWidget.userId != widget.userId ||
+        oldWidget.showBackButton != widget.showBackButton) {
       _syncFromWidget();
       _refreshAll();
     }
@@ -129,7 +133,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (targetId == null || targetId <= 0) {
       _connectionController.toggleLocalRequest();
       if (!mounted) return;
-      final sent = _connectionController.relationStatus == ConnectionRelationStatus.pendingSent;
+      final sent =
+          _connectionController.relationStatus == ConnectionRelationStatus.pendingSent;
       _showSnack(sent ? 'Connection request sent!' : 'Request cancelled.');
       return;
     }
@@ -140,7 +145,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ok = await _connectionController.sendRequest(targetId);
     } else if (status == ConnectionRelationStatus.pendingReceived) {
       final connId = _connectionController.relationConnectionId;
-      if (connId != null) ok = await _connectionController.respondToRequest(connId, accept: true);
+      if (connId != null) {
+        ok = await _connectionController.respondToRequest(connId, accept: true);
+      }
     } else {
       ok = await _connectionController.removeConnection(targetId);
     }
@@ -161,13 +168,27 @@ class _ProfileScreenState extends State<ProfileScreen> {
       statusLabel: widget.statusLabel,
       statusColor: widget.statusColor,
     );
-    Navigator.push(context, MaterialPageRoute(builder: (_) => DirectMessageScreen(thread: thread)));
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => DirectMessageScreen(thread: thread)),
+    );
+  }
+
+  void _handleConnectionsTap() {
+    showConnectionsListSheet(
+      context: context,
+      title: _isOwnProfile ? 'My Connections' : '$_displayName · Connections',
+      connections: _connectionController.connections,
+      pendingRequests: _connectionController.pendingRequests,
+      controller: _connectionController,
+      showPendingSection: _isOwnProfile,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final profileData =
-        MockPlayerProfiles.byName(_displayName) ?? MockPlayerProfiles.currentUserFallback;
+    final profileData = MockPlayerProfiles.byName(_displayName) ??
+        MockPlayerProfiles.currentUserFallback;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -181,7 +202,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           if (_isOwnProfile)
             Builder(
               builder: (ctx) => IconButton(
-                icon: const Icon(Icons.menu_rounded, color: Colors.white, size: 28),
+                icon: const Icon(
+                  Icons.menu_rounded,
+                  color: Colors.white,
+                  size: 28,
+                ),
                 onPressed: () => Scaffold.of(ctx).openEndDrawer(),
               ),
             ),
@@ -209,14 +234,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   connectionsCount: _connectionController.connectionsCount,
                   isEditable: _isOwnProfile,
                   onProfileUpdated: _refreshAll,
-                  onConnectionsTap: () => showConnectionsListSheet(
-                    context: context,
-                    title: _isOwnProfile ? 'My Connections' : '$_displayName · Connections',
-                    connections: _connectionController.connections,
-                    pendingRequests: _connectionController.pendingRequests,
-                    controller: _connectionController,
-                    showPendingSection: _isOwnProfile,
-                  ),
+                  onConnectionsTap: _handleConnectionsTap,
                   onConnect: _handleConnectTap,
                   onMessage: _openDirectMessage,
                   relationStatus: _connectionController.relationStatus,

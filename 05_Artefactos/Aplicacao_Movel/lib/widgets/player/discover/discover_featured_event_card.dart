@@ -34,10 +34,11 @@ class DiscoverFeaturedEventCard extends StatelessWidget {
         child: const Icon(Icons.casino, color: AppColors.textMuted, size: 40),
       );
 
+
   @override
   Widget build(BuildContext context) {
-    final imagePath = customImageUrl ?? _getGameLogoAsset();
-    final isNet = imagePath.startsWith('http');
+    final String imagePath = customImageUrl ?? _getGameLogoAsset();
+    final bool isNetworkImage = imagePath.startsWith('http');
 
     return Container(
       decoration: BoxDecoration(
@@ -52,9 +53,17 @@ class DiscoverFeaturedEventCard extends StatelessWidget {
           children: [
             SizedBox(
               width: 125,
-              child: isNet
-                  ? Image.network(imagePath, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallback())
-                  : Image.asset(imagePath, fit: BoxFit.cover, errorBuilder: (_, _, _) => _fallback()),
+              child: isNetworkImage
+                  ? Image.network(
+                      imagePath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _buildErrorFallback(),
+                    )
+                  : Image.asset(
+                      imagePath,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => _buildErrorFallback(),
+                    ),
             ),
             Expanded(
               child: Padding(
@@ -74,17 +83,30 @@ class DiscoverFeaturedEventCard extends StatelessWidget {
                     const SizedBox(height: 6),
                     Text(
                       title,
-                      style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800, height: 1.15),
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        height: 1.15,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       storeDetails,
-                      style: const TextStyle(color: AppColors.textSecondary, fontSize: 12, height: 1.3),
+                      style: const TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: 12,
+                        height: 1.3,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       seatsLeft,
-                      style: const TextStyle(color: AppColors.statusOnline, fontSize: 12, fontWeight: FontWeight.w700),
+                      style: const TextStyle(
+                        color: AppColors.statusOnline,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
                   ],
                 ),
@@ -92,6 +114,17 @@ class DiscoverFeaturedEventCard extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildErrorFallback() {
+    return Container(
+      color: AppColors.surfaceLight,
+      child: const Icon(
+        Icons.casino,
+        color: AppColors.textMuted,
+        size: 40,
       ),
     );
   }
