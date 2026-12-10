@@ -11,6 +11,10 @@ class TutorialStage extends StatelessWidget {
   static const double width = 393;
   static const double height = 852;
 
+  // Barra de navegação: 62 de altura mais 34 da barra de início do telemóvel.
+  static const double navHeight = 96;
+  static const double navTabWidth = width / 5;
+
   final TutorialStep data;
   final int step;
   final int total;
@@ -44,6 +48,18 @@ class TutorialStage extends StatelessWidget {
                   painter: SpotlightPainter(
                     holes: data.highlights,
                     radii: data.highlightRadii,
+                    navZone: const Rect.fromLTWH(
+                      0,
+                      height - navHeight,
+                      width,
+                      navHeight,
+                    ),
+                    navTab: Rect.fromLTWH(
+                      step * navTabWidth + 6,
+                      height - navHeight + 8,
+                      navTabWidth - 12,
+                      46,
+                    ),
                   ),
                 ),
               ),
@@ -51,7 +67,7 @@ class TutorialStage extends StatelessWidget {
             Positioned(
               left: 16,
               top: data.cardAtBottom ? null : data.cardTop,
-              bottom: data.cardAtBottom ? 16 : null,
+              bottom: data.cardAtBottom ? 16 + navHeight : null,
               width: 361,
               child: TourCard(
                 tab: data.tab,
