@@ -279,3 +279,101 @@ CREATE TABLE IF NOT EXISTS user_connections (
 
 CREATE INDEX idx_user_connections_requester ON user_connections(requester_id, status_id);
 CREATE INDEX idx_user_connections_addressee ON user_connections(addressee_id, status_id);
+
+-- ----------------------------------------------------------------------------
+-- 13. COMUNIDADES (criadas por qualquer utilizador autenticado: PLAYER ou STORE)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS communities (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    owner_id INT NOT NULL,
+    name VARCHAR(120) NOT NULL,
+    description TEXT NULL,
+    icon_url VARCHAR(255) NULL,              -- URL ou caminho da imagem/ícone da comunidade
+    game_id INT NULL,
+    is_private TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (owner_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (game_id) REFERENCES tcg_games(id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- Caso a tabela 'communities' já exista sem 'icon_url', este ALTER adiciona a coluna:
+-- ALTER TABLE communities ADD COLUMN icon_url VARCHAR(255) NULL AFTER description;
+
+CREATE INDEX idx_communities_owner ON communities(owner_id);
+CREATE INDEX idx_communities_game ON communities(game_id);
+
+-- ----------------------------------------------------------------------------
+-- 14. MEMBROS DA COMUNIDADE
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_members (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    community_id INT NOT NULL,
+    user_id INT NOT NULL,
+    role VARCHAR(20) NOT NULL DEFAULT 'MEMBER', -- 'OWNER' ou 'MEMBER'
+    joined_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_community_member UNIQUE (community_id, user_id),
+    FOREIGN KEY (community_id) REFERENCES communities(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_cm_user ON community_members(user_id);
+
+-- ----------------------------------------------------------------------------
+-- 14.1. PEDIDOS DE ENTRADA EM COMUNIDADES PRIVADAS (aprovação do criador)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_join_requests (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    community_id INT NOT NULL,
+    user_id INT NOT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'PENDING', -- 'PENDING', 'APPROVED', 'REJECTED'
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_community_join_request UNIQUE (community_id, user_id),
+    FOREIGN KEY (community_id) REFERENCES communities(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_cjr_community_status ON community_join_requests(community_id, status);
+CREATE INDEX idx_cjr_user ON community_join_requests(user_id);
+
+-- ----------------------------------------------------------------------------
+-- 15. CANAIS DA COMUNIDADE
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_channels (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    community_id INT NOT NULL,
+    name VARCHAR(80) NOT NULL,
+    category VARCHAR(80) NOT NULL DEFAULT 'General',
+    created_by INT NOT NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (community_id) REFERENCES communities(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_cc_community ON community_channels(community_id);
+
+-- ----------------------------------------------------------------------------
+-- 16. MENSAGENS DE CANAL
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_channel_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    channel_id INT NOT NULL,
+    sender_id INT NOT NULL,
+    content TEXT NOT NULL,
+    sent_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (channel_id) REFERENCES community_channels(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (sender_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_ccm_channel_sent ON community_channel_messages(channel_id, sent_at);

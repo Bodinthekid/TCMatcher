@@ -16,6 +16,7 @@ class PlayerCommunityHubView extends StatelessWidget {
   final VoidCallback onDiscoverStoresTap;
   final ValueChanged<DirectMessageThread> onThreadTap;
   final ValueChanged<CommunityChannel> onChannelSelected;
+  final ValueChanged<PlayerStoreCommunity>? onEditCommunityTap;
 
   const PlayerCommunityHubView({
     super.key,
@@ -29,6 +30,7 @@ class PlayerCommunityHubView extends StatelessWidget {
     required this.onDiscoverStoresTap,
     required this.onThreadTap,
     required this.onChannelSelected,
+    this.onEditCommunityTap,
   });
 
   @override
@@ -48,10 +50,48 @@ class PlayerCommunityHubView extends StatelessWidget {
         Expanded(
           child: selectedStore == null
               ? CommunityDmsPanel(threads: dmThreads, onThreadTap: onThreadTap)
-              : CommunityStorePanel(
-                  store: selectedStore!,
-                  selectedChannelId: activeChannelId,
-                  onChannelSelected: onChannelSelected,
+              : Column(
+                  children: [
+                    if (onEditCommunityTap != null)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Text(
+                                selectedStore!.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 15,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Editar comunidade',
+                              icon: const Icon(
+                                Icons.edit_outlined,
+                                color: Colors.white,
+                              ),
+                              onPressed: () =>
+                                  onEditCommunityTap!(selectedStore!),
+                            ),
+                          ],
+                        ),
+                      ),
+                    Expanded(
+                      child: CommunityStorePanel(
+                        store: selectedStore!,
+                        selectedChannelId: activeChannelId,
+                        onChannelSelected: onChannelSelected,
+                      ),
+                    ),
+                  ],
                 ),
         ),
       ],
