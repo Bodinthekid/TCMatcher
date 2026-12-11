@@ -9,7 +9,7 @@ class CommunityService {
   static Future<Map<String, String>> _authHeaders() async {
     final token = AuthService.currentToken;
     if (token == null || token.isEmpty) {
-      throw Exception('Sessão expirada. Inicia sessão novamente.');
+      throw Exception('Session expired. Please sign in again.');
     }
     return {
       'Content-Type': 'application/json',
@@ -18,6 +18,7 @@ class CommunityService {
   }
 
   static dynamic _tryDecode(String body) {
+    if (body.trim().isEmpty) return null;
     try {
       return jsonDecode(body);
     } catch (_) {
@@ -32,7 +33,7 @@ class CommunityService {
         return msg.toString();
       }
     }
-    return 'Erro na comunicação com o servidor (HTTP $statusCode).';
+    return 'Server communication error (HTTP $statusCode).';
   }
 
   static List<dynamic> _extractList(dynamic decoded, List<String> keys) {
@@ -179,6 +180,39 @@ class CommunityService {
     final headers = await _authHeaders();
     final response = await http.delete(
       Uri.parse('$baseUrl/communities/$communityId'),
+      headers: headers,
+    );
+    final decoded = _tryDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_extractErrorMessage(decoded, response.statusCode));
+    }
+  }
+
+  // --- MEMBROS ---
+
+  static Future<List<dynamic>> fetchCommunityMembers(int communityId) async {
+    final headers = await _authHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/communities/$communityId/members'),
+      headers: headers,
+    );
+    final decoded = _tryDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_extractErrorMessage(decoded, response.statusCode));
+    }
+
+    return _extractList(decoded, ['members', 'items', 'results']);
+  }
+
+  static Future<void> removeCommunityMember({
+    required int communityId,
+    required int memberId,
+  }) async {
+    final headers = await _authHeaders();
+    final response = await http.delete(
+      Uri.parse('$baseUrl/communities/$communityId/members/$memberId'),
       headers: headers,
     );
     final decoded = _tryDecode(response.body);

@@ -10,6 +10,7 @@ class CommunityController extends ChangeNotifier {
   List<dynamic> channels = [];
   List<dynamic> channelMessages = [];
   List<dynamic> directMessages = [];
+  List<dynamic> communityMembers = [];
 
   int? selectedCommunityId;
   int? selectedChannelId;
@@ -187,11 +188,63 @@ class CommunityController extends ChangeNotifier {
     }
   }
 
+  // --- MEMBROS ---
+
+  Future<List<dynamic>> fetchCommunityMembers(int communityId) async {
+    isLoading = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      final members = await CommunityService.fetchCommunityMembers(communityId);
+      communityMembers = members;
+      return members;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return const [];
+    } finally {
+      isLoading = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> loadCommunityMembers(int communityId) async {
+    await fetchCommunityMembers(communityId);
+  }
+
+  Future<bool> removeCommunityMember({
+    required int communityId,
+    required int memberId,
+  }) async {
+    isSubmitting = true;
+    errorMessage = null;
+    notifyListeners();
+
+    try {
+      await CommunityService.removeCommunityMember(
+        communityId: communityId,
+        memberId: memberId,
+      );
+      communityMembers = communityMembers
+          .where((m) => _parseId(m['user_id'] ?? m['id']) != memberId)
+          .toList();
+      await loadCommunities();
+      return true;
+    } catch (e) {
+      errorMessage = e.toString().replaceFirst('Exception: ', '');
+      return false;
+    } finally {
+      isSubmitting = false;
+      notifyListeners();
+    }
+  }
+
   // --- CANAIS ---
 
   Future<void> loadChannels(
-    int communityId, {
-    int? preferredChannelId,
+  int communityId, {
+  int? preferredChannelId,
+  bool loadMessages = true,
   }) async {
     selectedCommunityId = communityId;
     isLoading = true;
@@ -210,11 +263,10 @@ class CommunityController extends ChangeNotifier {
       final candidateId = preferredChannelId ?? selectedChannelId;
       final exists = channels.any((ch) => _parseId(ch['id']) == candidateId);
 
-      selectedChannelId = exists
-          ? candidateId
-          : _parseId(channels.first['id']);
+      selectedChannelId =
+          exists ? candidateId : _parseId(channels.first['id']);
 
-      if (selectedChannelId != null) {
+      if (selectedChannelId != null && loadMessages) {
         await loadChannelMessages(
           communityId: communityId,
           channelId: selectedChannelId!,

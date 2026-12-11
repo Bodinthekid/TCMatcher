@@ -1,25 +1,39 @@
 const db = require('../config/data_base');
 
 class Community {
-  // Lista comunidades (todas ou apenas as que o utilizador participa),
-  // incluindo contagem de membros e se o utilizador atual é membro.
   static async findAll({ currentUserId = null, onlyMember = false } = {}) {
+    const uid = currentUserId ?? 0;
+
     let sql = `
       SELECT
         c.*,
         COUNT(DISTINCT cm_all.user_id) AS member_count,
-        CASE
-          WHEN cm_me.user_id IS NOT NULL THEN 1
-          ELSE 0
-        END AS is_member,
-        cm_me.role AS member_role
+        CASE WHEN cm_me.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_member,
+        cm_me.role AS member_role,
+        MAX(ccm.sent_at) AS last_message_at,
+        COUNT(
+          DISTINCT CASE
+            WHEN cm_me.user_id IS NOT NULL
+             AND ccm.id IS NOT NULL
+             AND ccm.sender_id <> ?
+             AND (ccr.last_read_at IS NULL OR ccm.sent_at > ccr.last_read_at)
+            THEN ccm.id
+          END
+        ) AS unread_count
       FROM communities c
-      LEFT JOIN community_members cm_all ON cm_all.community_id = c.id
+      LEFT JOIN community_members cm_all
+        ON cm_all.community_id = c.id
       LEFT JOIN community_members cm_me
         ON cm_me.community_id = c.id AND cm_me.user_id = ?
+      LEFT JOIN community_channels cc
+        ON cc.community_id = c.id
+      LEFT JOIN community_channel_messages ccm
+        ON ccm.channel_id = cc.id
+      LEFT JOIN community_channel_reads ccr
+        ON ccr.channel_id = cc.id AND ccr.user_id = ?
     `;
 
-    const params = [currentUserId ?? 0];
+    const params = [uid, uid, uid];
 
     if (onlyMember) {
       sql += ` WHERE cm_me.user_id IS NOT NULL `;
@@ -27,28 +41,27 @@ class Community {
 
     sql += `
       GROUP BY c.id, cm_me.user_id, cm_me.role
-      ORDER BY c.created_at DESC, c.id DESC
+      ORDER BY
+        (MAX(ccm.sent_at) IS NULL) ASC,
+        MAX(ccm.sent_at) DESC,
+        c.created_at DESC,
+        c.id DESC
     `;
 
     const [rows] = await db.execute(sql, params);
     return rows;
   }
 
-  // Busca uma comunidade específica pelo ID, com contagem de membros e papel/participação.
   static async findById(communityId, currentUserId = null) {
     const sql = `
       SELECT
         c.*,
         COUNT(DISTINCT cm_all.user_id) AS member_count,
-        CASE
-          WHEN cm_me.user_id IS NOT NULL THEN 1
-          ELSE 0
-        END AS is_member,
+        CASE WHEN cm_me.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_member,
         cm_me.role AS member_role
       FROM communities c
       LEFT JOIN community_members cm_all ON cm_all.community_id = c.id
-      LEFT JOIN community_members cm_me
-        ON cm_me.community_id = c.id AND cm_me.user_id = ?
+      LEFT JOIN community_members cm_me ON cm_me.community_id = c.id AND cm_me.user_id = ?
       WHERE c.id = ?
       GROUP BY c.id, cm_me.user_id, cm_me.role
       LIMIT 1
@@ -57,7 +70,6 @@ class Community {
     return rows[0] || null;
   }
 
-  // Lista os membros da comunidade com os dados básicos do utilizador.
   static async findMembers(communityId) {
     const sql = `
       SELECT
@@ -78,12 +90,10 @@ class Community {
     return rows;
   }
 
-  // Cria a comunidade numa transação, adiciona o criador como OWNER e cria o canal #general.
   static async create({
     owner_id,
     name,
     description = null,
-    icon_url = null,
     game_id = null,
     is_private = 0,
   }) {
@@ -91,17 +101,15 @@ class Community {
     try {
       await conn.beginTransaction();
 
-      // Insere a comunidade já com suporte a `icon_url` (null quando não informado).
       const [result] = await conn.execute(
         `
-        INSERT INTO communities (owner_id, name, description, icon_url, game_id, is_private)
-        VALUES (?, ?, ?, ?, ?, ?)
+        INSERT INTO communities (owner_id, name, description, game_id, is_private)
+        VALUES (?, ?, ?, ?, ?)
         `,
         [
           owner_id,
           name.trim(),
           description && description.trim().length > 0 ? description.trim() : null,
-          icon_url && icon_url.trim().length > 0 ? icon_url.trim() : null,
           game_id ?? null,
           is_private ? 1 : 0,
         ]
@@ -109,7 +117,6 @@ class Community {
 
       const communityId = result.insertId;
 
-      // Regista o criador como membro com papel OWNER.
       await conn.execute(
         `
         INSERT IGNORE INTO community_members (community_id, user_id, role)
@@ -118,7 +125,6 @@ class Community {
         [communityId, owner_id]
       );
 
-      // Cria o canal inicial padrão da comunidade.
       await conn.execute(
         `
         INSERT INTO community_channels (community_id, name, category, created_by)
@@ -137,7 +143,6 @@ class Community {
     }
   }
 
-  // Adiciona um membro à comunidade (ignora duplicados pela constraint única).
   static async addMember(communityId, userId, role = 'MEMBER') {
     const [result] = await db.execute(
       `
@@ -149,7 +154,6 @@ class Community {
     return result.affectedRows;
   }
 
-  // Remove um membro da comunidade.
   static async removeMember(communityId, userId) {
     const [result] = await db.execute(
       `
@@ -161,57 +165,24 @@ class Community {
     return result.affectedRows;
   }
 
-  // Atualiza os dados da comunidade; só mexe em `icon_url` quando o campo é fornecido (`!== undefined`),
-  // evitando apagar uma imagem existente durante edições de texto/privacidade.
-  static async update(
-    communityId,
-    { name, description = null, icon_url, game_id = null, is_private = 0 }
-  ) {
-    const shouldUpdateIcon = icon_url !== undefined;
-
-    const sql = shouldUpdateIcon
-      ? `
-        UPDATE communities
-        SET
-          name = ?,
-          description = ?,
-          icon_url = ?,
-          game_id = ?,
-          is_private = ?
-        WHERE id = ?
-        `
-      : `
-        UPDATE communities
-        SET
-          name = ?,
-          description = ?,
-          game_id = ?,
-          is_private = ?
-        WHERE id = ?
-        `;
-
-    const params = shouldUpdateIcon
-      ? [
-          name.trim(),
-          description && description.trim().length > 0 ? description.trim() : null,
-          icon_url && icon_url.trim().length > 0 ? icon_url.trim() : null,
-          game_id ?? null,
-          is_private ? 1 : 0,
-          communityId,
-        ]
-      : [
-          name.trim(),
-          description && description.trim().length > 0 ? description.trim() : null,
-          game_id ?? null,
-          is_private ? 1 : 0,
-          communityId,
-        ];
-
-    const [result] = await db.execute(sql, params);
+  static async update(communityId, { name, description = null, game_id = null, is_private = 0 }) {
+    const [result] = await db.execute(
+      `
+      UPDATE communities
+      SET name = ?, description = ?, game_id = ?, is_private = ?
+      WHERE id = ?
+      `,
+      [
+        name.trim(),
+        description && description.trim().length > 0 ? description.trim() : null,
+        game_id ?? null,
+        is_private ? 1 : 0,
+        communityId,
+      ]
+    );
     return result.affectedRows;
   }
 
-  // Apaga a comunidade pelo ID (cascata remove relações dependentes configuradas no schema).
   static async delete(communityId) {
     const [result] = await db.execute(
       `

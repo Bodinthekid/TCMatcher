@@ -29,6 +29,11 @@ exports.getChannelMessages = async (req, res) => {
       return res.status(404).json({ message: 'Canal não encontrado nesta comunidade.' });
     }
 
+    // Marca o canal como lido para o utilizador atual antes de retornar as mensagens.
+    if (typeof Message.markChannelAsRead === 'function') {
+      await Message.markChannelAsRead(channelId, userId);
+    }
+
     const messages = await Message.findChannelMessages(channelId, req.query.limit);
     return res.status(200).json({
       success: true,

@@ -3,9 +3,11 @@ import '../../controllers/player/player_community_controller.dart';
 import '../../controllers/shared/community_controller.dart';
 import '../../models/player/player_community_api_mapper.dart';
 import '../../models/player/player_community_models.dart';
+import '../../services/shared/auth_services.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/player/community/community_join_store_sheet.dart';
 import '../../widgets/player/community/player_community_active_view.dart';
+import '../shared/community_management_screen.dart';
 
 class PlayerCommunityScreen extends StatefulWidget {
   const PlayerCommunityScreen({super.key});
@@ -118,7 +120,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
             builder: (ctx, setModalState) => AlertDialog(
               backgroundColor: AppColors.surface,
               title: const Text(
-                'Nova comunidade',
+                'New community',
                 style: TextStyle(color: Colors.white),
               ),
               content: SingleChildScrollView(
@@ -130,20 +132,20 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
                       autofocus: true,
                       style: const TextStyle(color: Colors.white),
                       decoration: const InputDecoration(
-                        labelText: 'Nome da comunidade',
+                        labelText: 'Community name',
                       ),
                     ),
                     TextField(
                       controller: descCtrl,
                       style: const TextStyle(color: Colors.white),
                       decoration: const InputDecoration(
-                        labelText: 'Descrição (opcional)',
+                        labelText: 'Description (optional)',
                       ),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       title: const Text(
-                        'Comunidade privada',
+                        'Private community',
                         style: TextStyle(color: Colors.white),
                       ),
                       value: isPrivate,
@@ -155,7 +157,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancelar'),
+                  child: const Text('Cancel'),
                 ),
                 ElevatedButton(
                   onPressed: () async {
@@ -168,7 +170,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
                       Navigator.pop(ctx, true);
                     }
                   },
-                  child: const Text('Criar'),
+                  child: const Text('Create'),
                 ),
               ],
             ),
@@ -187,7 +189,9 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
     await _refreshCommunities(preferredStoreId: newId);
   }
 
-  Future<void> _handleEditCommunity(PlayerStoreCommunity store) async {
+  Future<void> _handleOpenCommunityManagement(
+    PlayerStoreCommunity store,
+  ) async {
     if (!mounted || _isDisposing) return;
 
     final communityId = PlayerCommunityApiMapper.parseId(store.id);
@@ -211,82 +215,67 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
         rawPrivate?.toString() == '1' ||
         store.isPrivate;
 
-    final nameCtrl = TextEditingController(text: store.name);
-    final descCtrl = TextEditingController(text: initialDescription);
-    bool isPrivate = initialIsPrivate;
+    final currentUserId = AuthService.currentUserId;
+    final ownerId = PlayerCommunityApiMapper.parseId(
+      rawMap?['owner_id'] ?? rawMap?['ownerId'],
+    );
+    final memberRole = (rawMap?['member_role'] ?? '').toString().toUpperCase();
+    final isOwner = memberRole == 'OWNER' ||
+        (currentUserId != null && ownerId != null && currentUserId == ownerId);
 
-    final updated = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => StatefulBuilder(
-            builder: (ctx, setModalState) => AlertDialog(
-              backgroundColor: AppColors.surface,
-              title: const Text(
-                'Editar comunidade',
-                style: TextStyle(color: Colors.white),
-              ),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    TextField(
-                      controller: nameCtrl,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: 'Nome da comunidade',
-                      ),
-                    ),
-                    TextField(
-                      controller: descCtrl,
-                      style: const TextStyle(color: Colors.white),
-                      decoration: const InputDecoration(
-                        labelText: 'Descrição',
-                      ),
-                    ),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text(
-                        'Comunidade privada',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                      value: isPrivate,
-                      onChanged: (v) => setModalState(() => isPrivate = v),
-                    ),
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx, false),
-                  child: const Text('Cancelar'),
-                ),
-                ElevatedButton(
-                  onPressed: () async {
-                    final ok = await _sharedCommunityController.updateCommunity(
-                      communityId: communityId,
-                      name: nameCtrl.text,
-                      description: descCtrl.text,
-                      isPrivate: isPrivate,
-                    );
-                    if (ok && ctx.mounted) {
-                      Navigator.pop(ctx, true);
-                    }
-                  },
-                  child: const Text('Guardar'),
-                ),
-              ],
-            ),
-          ),
-        ) ??
-        false;
+    final initialMembers =
+        await _sharedCommunityController.fetchCommunityMembers(communityId);
+    if (!mounted || _isDisposing) return;
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      nameCtrl.dispose();
-      descCtrl.dispose();
-    });
+    final actionResult = await Navigator.push<String>(
+      context,
+      MaterialPageRoute(
+        builder: (_) => CommunityManagementScreen(
+          communityId: communityId,
+          initialName: store.name,
+          initialDescription: initialDescription,
+          initialIsPrivate: initialIsPrivate,
+          isOwner: isOwner,
+          currentUserId: currentUserId,
+          initialMembers: initialMembers,
+          onSaveDetails: (name, description, isPrivate) async {
+            return _sharedCommunityController.updateCommunity(
+              communityId: communityId,
+              name: name,
+              description: description,
+              isPrivate: isPrivate,
+            );
+          },
+          onReloadMembers: () async {
+            return _sharedCommunityController.fetchCommunityMembers(communityId);
+          },
+          onRemoveMember: (memberId) async {
+            return _sharedCommunityController.removeCommunityMember(
+              communityId: communityId,
+              memberId: memberId,
+            );
+          },
+          onDeleteCommunity: () async {
+            return _sharedCommunityController.deleteCommunity(communityId);
+          },
+          onLeaveCommunity: () async {
+            return _sharedCommunityController.leaveCommunity(communityId);
+          },
+        ),
+      ),
+    );
 
-    if (!updated || !mounted || _isDisposing) return;
+    if (!mounted || _isDisposing || actionResult == null) return;
 
-    await _refreshCommunities(preferredStoreId: store.id);
+    if (actionResult == 'deleted' || actionResult == 'left') {
+      if (_controller.selectedStoreId == store.id) {
+        _controller.selectedStoreId = null;
+        _controller.activeChannelId = null;
+      }
+      await _refreshCommunities();
+    } else if (actionResult == 'updated') {
+      await _refreshCommunities(preferredStoreId: store.id);
+    }
   }
 
   @override
@@ -305,7 +294,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
                   backgroundColor: AppColors.primaryPurple,
                   foregroundColor: Colors.white,
                   icon: const Icon(Icons.add),
-                  label: const Text('Nova comunidade'),
+                  label: const Text('New community'),
                 )
               : null,
           body: SafeArea(
@@ -337,7 +326,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
               onChannelSelected: (channel) {
                 _controller.selectChannel(channel);
               },
-              onEditCommunityTap: _handleEditCommunity,
+              onOpenCommunityManagementTap: _handleOpenCommunityManagement,
             ),
           ),
         );

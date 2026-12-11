@@ -5,6 +5,7 @@ import 'community_dms_panel.dart';
 import 'community_server_rail.dart';
 import 'community_store_panel.dart';
 
+/// Hub principal de comunidades do jogador com acesso ao ecrã de gestão/detalhes.
 class PlayerCommunityHubView extends StatelessWidget {
   final List<PlayerStoreCommunity> stores;
   final List<DirectMessageThread> dmThreads;
@@ -16,7 +17,8 @@ class PlayerCommunityHubView extends StatelessWidget {
   final VoidCallback onDiscoverStoresTap;
   final ValueChanged<DirectMessageThread> onThreadTap;
   final ValueChanged<CommunityChannel> onChannelSelected;
-  final ValueChanged<PlayerStoreCommunity>? onEditCommunityTap;
+  // Callback que abre o ecrã dedicado de gestão/detalhes da comunidade.
+  final ValueChanged<PlayerStoreCommunity>? onOpenCommunityManagementTap;
 
   const PlayerCommunityHubView({
     super.key,
@@ -30,12 +32,13 @@ class PlayerCommunityHubView extends StatelessWidget {
     required this.onDiscoverStoresTap,
     required this.onThreadTap,
     required this.onChannelSelected,
-    this.onEditCommunityTap,
+    this.onOpenCommunityManagementTap,
   });
 
   @override
   Widget build(BuildContext context) {
     final unreadDms = dmThreads.fold<int>(0, (sum, t) => sum + t.unreadCount);
+    final store = selectedStore;
 
     return Row(
       children: [
@@ -48,45 +51,46 @@ class PlayerCommunityHubView extends StatelessWidget {
           onDiscoverStoresTap: onDiscoverStoresTap,
         ),
         Expanded(
-          child: selectedStore == null
+          child: store == null
               ? CommunityDmsPanel(threads: dmThreads, onThreadTap: onThreadTap)
               : Column(
                   children: [
-                    if (onEditCommunityTap != null)
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Text(
-                                selectedStore!.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 15,
-                                ),
+                    // Cabeçalho da comunidade com botão para o ecrã dedicado.
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              store.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w700,
+                                fontSize: 15,
                               ),
                             ),
+                          ),
+                          if (onOpenCommunityManagementTap != null)
                             IconButton(
-                              tooltip: 'Editar comunidade',
+                              tooltip: 'Gerir / Detalhes da comunidade',
                               icon: const Icon(
-                                Icons.edit_outlined,
+                                Icons.settings_outlined,
                                 color: Colors.white,
                               ),
                               onPressed: () =>
-                                  onEditCommunityTap!(selectedStore!),
+                                  onOpenCommunityManagementTap!(store),
                             ),
-                          ],
-                        ),
+                        ],
                       ),
+                    ),
                     Expanded(
                       child: CommunityStorePanel(
-                        store: selectedStore!,
+                        store: store,
                         selectedChannelId: activeChannelId,
                         onChannelSelected: onChannelSelected,
                       ),

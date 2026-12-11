@@ -291,3 +291,81 @@ exports.deleteCommunity = async (req, res) => {
     return res.status(500).json({ message: 'Erro interno ao apagar comunidade.' });
   }
 };
+
+// GET /api/communities/:id/members
+exports.getCommunityMembers = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const communityId = Number(req.params.id);
+
+    if (!Number.isInteger(communityId) || communityId <= 0) {
+      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+    }
+
+    const community = await Community.findById(communityId, userId);
+    if (!community) {
+      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+    }
+
+    const members = await Community.findMembers(communityId);
+
+    return res.status(200).json({
+      success: true,
+      members,
+    });
+  } catch (error) {
+    console.error('Erro ao listar membros da comunidade:', error);
+    return res
+      .status(500)
+      .json({ message: 'Erro interno ao listar membros.' });
+  }
+};
+
+// DELETE /api/communities/:id/members/:memberId (apenas o criador)
+exports.removeCommunityMember = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const communityId = Number(req.params.id);
+    const memberId = Number(req.params.memberId);
+
+    if (!Number.isInteger(communityId) || communityId <= 0) {
+      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+    }
+    if (!Number.isInteger(memberId) || memberId <= 0) {
+      return res.status(400).json({ message: 'ID de membro inválido.' });
+    }
+
+    const community = await Community.findById(communityId, userId);
+    if (!community) {
+      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+    }
+
+    if (Number(community.owner_id) !== userId) {
+      return res.status(403).json({
+        message: 'Apenas o criador pode retirar membros desta comunidade.',
+      });
+    }
+
+    if (memberId === userId) {
+      return res.status(400).json({
+        message: 'O criador não pode ser retirado da própria comunidade.',
+      });
+    }
+
+    await Community.removeMember(communityId, memberId);
+    const members = await Community.findMembers(communityId);
+    const updated = await Community.findById(communityId, userId);
+
+    return res.status(200).json({
+      success: true,
+      removed_user_id: memberId,
+      members,
+      community: updated,
+    });
+  } catch (error) {
+    console.error('Erro ao retirar membro da comunidade:', error);
+    return res
+      .status(500)
+      .json({ message: 'Erro interno ao retirar membro da comunidade.' });
+  }
+};

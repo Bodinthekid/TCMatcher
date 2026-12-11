@@ -15,6 +15,16 @@ class Message {
     return rows.length > 0;
   }
 
+  // Regista ou atualiza quando o utilizador leu o canal pela última vez
+  static async markChannelAsRead(channelId, userId) {
+    await db.query(
+      `INSERT INTO community_channel_reads (channel_id, user_id, last_read_at)
+       VALUES (?, ?, NOW())
+       ON DUPLICATE KEY UPDATE last_read_at = NOW()`,
+      [channelId, userId]
+    );
+  }
+
   // Lista mensagens de um canal com dados básicos do remetente
   static async findChannelMessages(channelId, limit = 100) {
     const safeLimit = Math.min(Math.max(Number(limit) || 100, 1), 300);

@@ -14,6 +14,8 @@ router.post('/:id/leave', auth, communityController.leaveCommunity);
 router.put('/:id', auth, communityController.updateCommunity);
 router.delete('/:id', auth, communityController.deleteCommunity);
 router.post('/:id/icon',auth,uploadCommunityIconMiddleware,communityController.uploadCommunityIcon);
+router.get('/:id/members', auth, communityController.getCommunityMembers);
+router.delete('/:id/members/:memberId',auth,communityController.removeCommunityMember);
 
 
 // Rotas aninhadas de canais dentro de uma comunidade:
