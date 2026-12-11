@@ -17,6 +17,8 @@ class RailItemButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final showRedDot = hasUnread && !isSelected;
+
     return GestureDetector(
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
@@ -45,12 +47,36 @@ class RailItemButton extends StatelessWidget {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
               builder: (_, radius, innerChild) {
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(radius),
-                  child: SizedBox(
-                    width: 46,
-                    height: 46,
-                    child: innerChild,
+                return SizedBox(
+                  width: 46,
+                  height: 46,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(radius),
+                          child: innerChild,
+                        ),
+                      ),
+                      if (showRedDot)
+                        Positioned(
+                          top: -1,
+                          right: -1,
+                          child: Container(
+                            width: 10,
+                            height: 10,
+                            decoration: BoxDecoration(
+                              color: AppColors.errorRed,
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: AppColors.background,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 );
               },

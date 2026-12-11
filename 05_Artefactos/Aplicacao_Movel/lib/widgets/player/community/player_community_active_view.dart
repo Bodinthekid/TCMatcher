@@ -6,6 +6,7 @@ import 'community_channel_chat_view.dart';
 import 'community_dm_chat_view.dart';
 import 'player_community_hub_view.dart';
 
+/// Roteador visual da área de comunidades do jogador.
 class PlayerCommunityActiveView extends StatelessWidget {
   final List<PlayerStoreCommunity> stores;
   final List<DirectMessageThread> dmThreads;
@@ -24,6 +25,10 @@ class PlayerCommunityActiveView extends StatelessWidget {
   final VoidCallback onDiscoverStoresTap;
   final ValueChanged<DirectMessageThread> onThreadTap;
   final ValueChanged<CommunityChannel> onChannelSelected;
+  // Abre o ecrã dedicado de gestão/detalhes da comunidade selecionada.
+  final ValueChanged<PlayerStoreCommunity>? onOpenCommunityManagementTap;
+  // Reordena as comunidades no rail (long-press de 3s + arrastar).
+  final void Function(int oldIndex, int newIndex)? onReorderStores;
 
   const PlayerCommunityActiveView({
     super.key,
@@ -44,6 +49,8 @@ class PlayerCommunityActiveView extends StatelessWidget {
     required this.onDiscoverStoresTap,
     required this.onThreadTap,
     required this.onChannelSelected,
+    this.onOpenCommunityManagementTap,
+    this.onReorderStores,
   });
 
   @override
@@ -94,6 +101,7 @@ class PlayerCommunityActiveView extends StatelessWidget {
       onDiscoverStoresTap: onDiscoverStoresTap,
       onThreadTap: onThreadTap,
       onChannelSelected: onChannelSelected,
+      onOpenCommunityManagementTap: onOpenCommunityManagementTap,
     );
   }
 }
