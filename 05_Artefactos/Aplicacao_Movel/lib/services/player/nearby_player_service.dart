@@ -1,10 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 
 import '../../models/player/nearby_player_model.dart';
+import '../shared/api_http_client.dart';
 import '../shared/auth_services.dart';
 
 /// Camada de serviço responsável por obter a localização atual do dispositivo
@@ -16,10 +16,7 @@ import '../shared/auth_services.dart';
 class NearbyPlayerService {
   /// Lê o URL base da API a partir do `.env` (ex.: `http://192.168.1.68:3000/api`)
   /// e remove barras finais duplicadas caso existam.
-  static String get _baseUrl {
-    final rawUrl = dotenv.env['API_BASE_URL'] ?? 'http://10.0.2.2:3000/api';
-    return rawUrl.replaceAll(RegExp(r'/+$'), '');
-  }
+  static String get _baseUrl => ApiHttpClient.baseUrl;
 
   /// Monta os cabeçalhos HTTP autenticados com o token JWT da sessão atual.
   /// Garante que o token existe antes de fazer qualquer pedido protegido.
@@ -140,9 +137,15 @@ class NearbyPlayerService {
   /// devolve lista vazia.
   static Future<List<NearbyPlayerModel>> fetchNearbyPlayers({
     int radiusMeters = 5000,
+    String? game,
   }) async {
     final clampedRadius = radiusMeters.clamp(500, 10000);
-    final uri = Uri.parse('$_baseUrl/players/nearby?radius=$clampedRadius');
+    final queryParams = <String, String>{
+      'radius': '$clampedRadius',
+      if (game != null && game.trim().isNotEmpty) 'game': game.trim(),
+    };
+    final uri = Uri.parse('$_baseUrl/players/nearby')
+        .replace(queryParameters: queryParams);
 
     try {
       final response = await http

@@ -2,7 +2,6 @@ const axios = require('axios');
 const db = require('../config/data_base');
 const Store = require('../models/Store');
 
-// Padrões de nomes comerciais a excluir dos resultados de lojas TCG
 const BLOCKED_NAME_PATTERNS = [
   /\bfnac\b/,
   /\bcontinente\b/,
@@ -10,14 +9,10 @@ const BLOCKED_NAME_PATTERNS = [
   /books/,
 ];
 
-// Cache simples em memória para pesquisas de lojas próximas (TTL de 5 minutos)
 const NEARBY_CACHE_TTL_MS = 5 * 60 * 1000;
+const MAX_CACHE_ENTRIES = 200;
 const nearbyStoresCache = new Map();
 
-/**
- * Normaliza o nome da loja (remove acentos e passa para minúsculas)
- * e verifica se corresponde a grandes superfícies ou livrarias bloqueadas.
- */
 function isBlockedStoreName(name = '') {
   const normalized = String(name)
     .normalize('NFD')
@@ -27,24 +22,22 @@ function isBlockedStoreName(name = '') {
   return BLOCKED_NAME_PATTERNS.some((regex) => regex.test(normalized));
 }
 
-/**
- * Gera uma chave de cache arredondando latitude e longitude a 2 casas decimais (~1 km)
- * para reutilizar resultados em coordenadas muito próximas.
- */
 function getCacheKey(lat, lon) {
   const rLat = Number(lat).toFixed(2);
   const rLon = Number(lon).toFixed(2);
   return `${rLat}:${rLon}`;
 }
 
-// ============================================================================
-// CONSULTA E PESQUISA DE LOJAS
-// ============================================================================
+function pruneCache() {
+  if (nearbyStoresCache.size <= MAX_CACHE_ENTRIES) return;
+  const now = Date.now();
+  for (const [key, entry] of nearbyStoresCache.entries()) {
+    if (entry.expiresAt <= now) {
+      nearbyStoresCache.delete(key);
+    }
+  }
+}
 
-/**
- * GET /api/stores
- * Lista todas as lojas parceiras registadas na base de dados.
- */
 exports.getAllStores = async (req, res) => {
   try {
     const stores = await Store.findAll();
@@ -58,15 +51,14 @@ exports.getAllStores = async (req, res) => {
   }
 };
 
-/**
- * GET /api/stores/user/:userId
- * Busca os dados da loja associada a um utilizador específico.
- */
 exports.getStoreByUserId = async (req, res) => {
   try {
-    const { userId } = req.params;
-    const store = await Store.findByUserId(userId);
+    const userId = Number(req.params.userId);
+    if (!Number.isInteger(userId) || userId <= 0) {
+      return res.status(400).json({ message: 'ID de utilizador inválido.' });
+    }
 
+    const store = await Store.findByUserId(userId);
     if (!store) {
       return res.status(404).json({
         message: 'Loja não encontrada para este utilizador.',
@@ -83,11 +75,6 @@ exports.getStoreByUserId = async (req, res) => {
   }
 };
 
-/**
- * GET /api/stores/nearby
- * Pesquisa lojas TCG próximas utilizando a Google Places API (New) com cache
- * em memória e deduplicação por place.id.
- */
 exports.getNearbyStores = async (req, res) => {
   try {
     const { lat, lon } = req.query;
@@ -95,7 +82,12 @@ exports.getNearbyStores = async (req, res) => {
     const parsedLat = parseFloat(lat);
     const parsedLon = parseFloat(lon);
 
-    if (Number.isNaN(parsedLat) || Number.isNaN(parsedLon)) {
+    if (
+      Number.isNaN(parsedLat) ||
+      Number.isNaN(parsedLon) ||
+      Math.abs(parsedLat) > 90 ||
+      Math.abs(parsedLon) > 180
+    ) {
       return res.status(400).json({
         message: 'Latitude e longitude válidas são obrigatórias.',
       });
@@ -108,7 +100,6 @@ exports.getNearbyStores = async (req, res) => {
       });
     }
 
-    // Devolve resposta em cache caso exista e ainda não tenha expirado
     const cacheKey = getCacheKey(parsedLat, parsedLon);
     const cached = nearbyStoresCache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) {
@@ -120,7 +111,6 @@ exports.getNearbyStores = async (req, res) => {
       });
     }
 
-    // Consultas direcionadas a lojas de cartas/TCG num raio de 15 km
     const searchQueries = [
       'lojas tcg',
       'card game store',
@@ -161,7 +151,6 @@ exports.getNearbyStores = async (req, res) => {
     const results = await Promise.allSettled(requests);
     const uniqueStoresMap = new Map();
 
-    // Processa resultados válidos, ignora bloqueados e remove duplicados por ID
     results.forEach((result, index) => {
       if (result.status === 'rejected') {
         const err = result.reason;
@@ -179,12 +168,16 @@ exports.getNearbyStores = async (req, res) => {
         if (!place?.id) continue;
         if (isBlockedStoreName(place.displayName?.text)) continue;
 
+        const pLat = place.location?.latitude;
+        const pLon = place.location?.longitude;
+        if (typeof pLat !== 'number' || typeof pLon !== 'number') continue;
+
         if (!uniqueStoresMap.has(place.id)) {
           uniqueStoresMap.set(place.id, {
             id: place.id,
             name: place.displayName?.text || 'Loja TCG',
-            lat: place.location?.latitude,
-            lon: place.location?.longitude,
+            lat: pLat,
+            lon: pLon,
             address: place.formattedAddress || 'Morada comercial',
             rating: place.rating || 0.0,
             is_verified: false,
@@ -195,7 +188,7 @@ exports.getNearbyStores = async (req, res) => {
 
     const stores = Array.from(uniqueStoresMap.values());
 
-    // Guarda na cache com expiração de 5 minutos
+    pruneCache();
     nearbyStoresCache.set(cacheKey, {
       stores,
       expiresAt: Date.now() + NEARBY_CACHE_TTL_MS,
@@ -218,23 +211,14 @@ exports.getNearbyStores = async (req, res) => {
   }
 };
 
-// ============================================================================
-// GESTÃO E PERFIL DA LOJA
-// ============================================================================
-
-/**
- * POST /api/stores/claim
- * Associa uma loja do mapa a um utilizador gestor na tabela `stores`.
- */
 exports.claimStore = async (req, res) => {
   try {
-    // Prioriza o ID do utilizador autenticado via JWT quando disponível
-    const userId = req.user?.id || req.body.userId;
+    const userId = Number(req.user.id);
     const { storeMapId, phone, openingHours, storeName, address } = req.body;
 
-    if (!userId || !storeMapId) {
+    if (!storeMapId) {
       return res.status(400).json({
-        message: 'User ID e Store Map ID são obrigatórios.',
+        message: 'Store Map ID é obrigatório.',
       });
     }
 
@@ -261,15 +245,10 @@ exports.claimStore = async (req, res) => {
   }
 };
 
-/**
- * PUT /api/stores/me
- * Atualiza os dados comerciais da loja do utilizador autenticado (`req.user.id`)
- * na tabela `stores` e sincroniza nome/avatar em `users`.
- */
 exports.updateMyStore = async (req, res) => {
   const conn = await db.getConnection();
   try {
-    const userId = req.user.id;
+    const userId = Number(req.user.id);
     const {
       store_name,
       storeName,
@@ -280,7 +259,6 @@ exports.updateMyStore = async (req, res) => {
       avatar_url,
     } = req.body;
 
-    // Aceita tanto snake_case como camelCase para facilitar o payload do Flutter
     const finalStoreName = String(store_name ?? storeName ?? '').trim();
     const finalAddress = String(address ?? '').trim();
 
@@ -301,7 +279,6 @@ exports.updateMyStore = async (req, res) => {
 
     await conn.beginTransaction();
 
-    // Verifica se já existe registo na tabela `stores` para este `user_id`
     const [existing] = await conn.query(
       'SELECT id FROM stores WHERE user_id = ?',
       [userId]
@@ -322,7 +299,6 @@ exports.updateMyStore = async (req, res) => {
       );
     }
 
-    // Mantém o nome base do utilizador alinhado com o nome da loja (e avatar se enviado)
     if (avatar_url !== undefined) {
       await conn.query(
         'UPDATE users SET name = ?, avatar_url = ? WHERE id = ?',
@@ -337,7 +313,6 @@ exports.updateMyStore = async (req, res) => {
 
     await conn.commit();
 
-    // Busca os dados atualizados da loja (incluindo JOIN com `users`)
     const updatedStore = await Store.findByUserId(userId);
 
     return res.status(200).json({

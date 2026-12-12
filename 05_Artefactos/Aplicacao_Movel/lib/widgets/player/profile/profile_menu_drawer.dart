@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../controllers/shared/auth_controller.dart';
 import '../../../screens/shared/help_support_screen.dart';
 import '../../../screens/shared/login_screen.dart';
 import '../../../screens/shared/privacy_security_screen.dart';
@@ -18,7 +19,7 @@ class ProfileMenuDrawer extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     Navigator.pop(context);
-    await AuthService.clearSession();
+    await AuthController.performFullLogout();
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),

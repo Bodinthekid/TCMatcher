@@ -69,7 +69,7 @@ class ChannelLinksTab extends StatelessWidget {
                     ),
                     const SizedBox(height: 3),
                     Text(
-                      'Shared by ${m.author} Â· ${m.timestamp}',
+                      'Shared by ${m.author} · ${m.timestamp}',
                       style: const TextStyle(
                         color: AppColors.textMuted,
                         fontSize: 11.5,

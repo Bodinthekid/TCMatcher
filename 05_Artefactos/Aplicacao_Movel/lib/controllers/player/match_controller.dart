@@ -5,28 +5,15 @@ import '../../models/player/matchmaking_models.dart';
 import '../../services/player/match_service.dart';
 import '../../services/shared/app_polling_manager.dart';
 
-/// Relação entre mim e outro jogador, a partir das minhas partidas ativas.
 enum PlayerMatchRelation {
   none,
-
-  /// Desafiei-o e ainda não respondeu.
   inviteSent,
-
-  /// Desafiou-me e ainda não respondi.
   inviteReceived,
-
-  /// Aceitámos os dois; a partida ainda não começou.
   scheduled,
-
-  /// Estamos a jogar agora (1x1).
   playing,
-
-  /// Está numa mesa multiplayer comigo (à espera ou a jogar).
   atTable,
 }
 
-/// Partidas do jogador: convites recebidos/enviados, partidas em andamento
-/// e a "mesa" de Commander que está a ser montada.
 class MatchController extends ChangeNotifier {
   static final MatchController instance = MatchController();
 
@@ -42,16 +29,10 @@ class MatchController extends ChangeNotifier {
   bool get hasLoaded => _hasLoaded;
   bool isBusy(int matchId) => _busyMatchIds.contains(matchId);
 
-  /// Convites recebidos à espera de resposta (badge da aba Matches).
   int get incomingInviteCount => _matches.where((m) => m.isIncomingInvite).length;
 
-  /// Partida em andamento em que estou (no máximo uma).
   ActiveMatch? get inProgressMatch =>
       _matches.where((m) => m.isInProgress).firstOrNull;
-
-  // ---------------------------------------------------------------------------
-  // Polling (enquanto o MainShell do jogador está aberto)
-  // ---------------------------------------------------------------------------
 
   void startPolling() {
     AppPollingManager.instance.setAppCallback(_pollKey, refresh, autoStart: true);
@@ -77,10 +58,6 @@ class MatchController extends ChangeNotifier {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Secção "Your matches" (aberta/fechada)
-  // ---------------------------------------------------------------------------
-
   static const String _expandedPrefKey = 'matchmaking_your_matches_expanded';
 
   bool _sectionExpanded = true;
@@ -89,7 +66,6 @@ class MatchController extends ChangeNotifier {
 
   bool get sectionExpanded => _sectionExpanded;
 
-  /// Lê a última escolha (aberta/fechada) guardada no telemóvel.
   Future<void> loadSectionPreference() async {
     if (_expandedPrefLoaded) return;
     _expandedPrefLoaded = true;
@@ -112,21 +88,15 @@ class MatchController extends ChangeNotifier {
 
   void toggleSection() => setSectionExpanded(!_sectionExpanded);
 
-  /// Abre a secção sozinha quando chega um convite que ainda não tinha visto.
   void _openOnNewInvite() {
     final incomingIds = _matches.where((m) => m.isIncomingInvite).map((m) => m.id);
     final hasNew = incomingIds.any((id) => !_seenInviteIds.contains(id));
     _seenInviteIds.addAll(incomingIds);
     if (hasNew && !_sectionExpanded) {
-      _sectionExpanded = true; // abre sem alterar a preferência guardada
+      _sectionExpanded = true;
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Relação com cada jogador (para bloquear desafios repetidos)
-  // ---------------------------------------------------------------------------
-
-  /// Estou a jogar agora (não posso desafiar ninguém até terminar).
   bool get isPlayingNow => inProgressMatch != null;
 
   PlayerMatchRelation relationWith(int userId) {
@@ -147,10 +117,10 @@ class MatchController extends ChangeNotifier {
       final PlayerMatchRelation r;
       if (m.isInProgress) {
         r = m.isOneVsOne ? PlayerMatchRelation.playing : PlayerMatchRelation.atTable;
-      } else if (!m.isOneVsOne) {
-        r = PlayerMatchRelation.atTable;
       } else if (m.isIncomingInvite) {
         r = PlayerMatchRelation.inviteReceived;
+      } else if (!m.isOneVsOne) {
+        r = PlayerMatchRelation.atTable;
       } else if (other.isInvited) {
         r = PlayerMatchRelation.inviteSent;
       } else {
@@ -161,12 +131,10 @@ class MatchController extends ChangeNotifier {
     return best;
   }
 
-  /// Partida (convite) que este jogador me enviou e ainda não respondi.
   ActiveMatch? incomingInviteFrom(int userId) => _matches
       .where((m) => m.isIncomingInvite && m.creator?.userId == userId)
       .firstOrNull;
 
-  /// Resumo para a secção fechada.
   String get sectionSummary {
     final playing = inProgressMatch;
     if (playing != null) {
@@ -178,10 +146,6 @@ class MatchController extends ChangeNotifier {
     final base = '$total match${total == 1 ? '' : 'es'}';
     return invites == 0 ? base : '$base · $invites new invite${invites == 1 ? '' : 's'}';
   }
-
-  // ---------------------------------------------------------------------------
-  // Ações sobre partidas (devolvem null em caso de sucesso, ou a mensagem de erro)
-  // ---------------------------------------------------------------------------
 
   Future<String?> _run(int matchId, Future<void> Function() action) async {
     if (_busyMatchIds.contains(matchId)) return null;
@@ -234,10 +198,6 @@ class MatchController extends ChangeNotifier {
     }
   }
 
-  // ---------------------------------------------------------------------------
-  // Mesa multiplayer (ex.: Commander) a ser montada antes de enviar convites
-  // ---------------------------------------------------------------------------
-
   final List<MatchmakingPlayer> _table = [];
   String _tableOrigin = 'CHALLENGE';
 
@@ -245,7 +205,6 @@ class MatchController extends ChangeNotifier {
   String get tableOrigin => _tableOrigin;
   bool isAtTable(int userId) => _table.any((p) => p.id == userId);
 
-  /// Adiciona/remove o jogador da mesa. Devolve false se a mesa estiver cheia.
   bool toggleTablePlayer(
     MatchmakingPlayer player, {
     required int maxPlayers,
@@ -254,7 +213,6 @@ class MatchController extends ChangeNotifier {
     if (isAtTable(player.id)) {
       _table.removeWhere((p) => p.id == player.id);
     } else {
-      // Contando comigo, a mesa não pode passar do máximo do formato.
       if (_table.length + 1 >= maxPlayers) return false;
       _table.add(player);
       _tableOrigin = origin;
@@ -265,6 +223,18 @@ class MatchController extends ChangeNotifier {
 
   void clearTable() {
     if (_table.isEmpty) return;
+    _table.clear();
+    notifyListeners();
+  }
+
+  void reset() {
+    stopPolling();
+    _matches = [];
+    _isLoading = false;
+    _hasLoaded = false;
+    _isCreating = false;
+    _busyMatchIds.clear();
+    _seenInviteIds.clear();
     _table.clear();
     notifyListeners();
   }

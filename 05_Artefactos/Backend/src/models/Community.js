@@ -8,6 +8,13 @@ class Community {
       SELECT
         c.*,
         COUNT(DISTINCT cm_all.user_id) AS member_count,
+        COUNT(
+          DISTINCT CASE
+            WHEN cm_all.user_id IS NOT NULL
+             AND COALESCE(pp_all.presence_status_id, 2) IN (1, 2)
+            THEN cm_all.user_id
+          END
+        ) AS online_count,
         CASE WHEN cm_me.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_member,
         cm_me.role AS member_role,
         MAX(ccm.sent_at) AS last_message_at,
@@ -23,6 +30,8 @@ class Community {
       FROM communities c
       LEFT JOIN community_members cm_all
         ON cm_all.community_id = c.id
+      LEFT JOIN player_profiles pp_all
+        ON pp_all.user_id = cm_all.user_id
       LEFT JOIN community_members cm_me
         ON cm_me.community_id = c.id AND cm_me.user_id = ?
       LEFT JOIN community_channels cc
@@ -57,10 +66,18 @@ class Community {
       SELECT
         c.*,
         COUNT(DISTINCT cm_all.user_id) AS member_count,
+        COUNT(
+          DISTINCT CASE
+            WHEN cm_all.user_id IS NOT NULL
+             AND COALESCE(pp_all.presence_status_id, 2) IN (1, 2)
+            THEN cm_all.user_id
+          END
+        ) AS online_count,
         CASE WHEN cm_me.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_member,
         cm_me.role AS member_role
       FROM communities c
       LEFT JOIN community_members cm_all ON cm_all.community_id = c.id
+      LEFT JOIN player_profiles pp_all ON pp_all.user_id = cm_all.user_id
       LEFT JOIN community_members cm_me ON cm_me.community_id = c.id AND cm_me.user_id = ?
       WHERE c.id = ?
       GROUP BY c.id, cm_me.user_id, cm_me.role

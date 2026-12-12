@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'store_banner_action_button.dart';
@@ -27,6 +28,37 @@ class StoreProfileBanner extends StatelessWidget {
   static const double _avatarSize = 86;
   static const double _avatarRing = 5;
 
+  Widget _bannerFallback() => const DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppColors.primaryPurpleDark, AppColors.surface],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+      );
+
+  Widget _buildBannerImage() {
+    final clean = bannerUrl.trim();
+    if (clean.isEmpty) return _bannerFallback();
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return Image.network(
+        clean,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _bannerFallback(),
+      );
+    }
+    final file = File(clean);
+    if (file.existsSync()) {
+      return Image.file(
+        file,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _bannerFallback(),
+      );
+    }
+    return _bannerFallback();
+  }
+
   Widget _overlayIcon(IconData icon, VoidCallback onTap) => GestureDetector(
         onTap: onTap,
         child: Container(
@@ -49,17 +81,7 @@ class StoreProfileBanner extends StatelessWidget {
         children: [
           Positioned(
             top: 0, left: 0, right: 0, height: _bannerHeight,
-            child: Image.network(
-              bannerUrl, fit: BoxFit.cover,
-              errorBuilder: (_, _, _) => const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [AppColors.primaryPurpleDark, AppColors.surface],
-                    begin: Alignment.topLeft, end: Alignment.bottomRight,
-                  ),
-                ),
-              ),
-            ),
+            child: _buildBannerImage(),
           ),
           Positioned(
             top: 0, left: 0, right: 0, height: _bannerHeight,
@@ -67,8 +89,13 @@ class StoreProfileBanner extends StatelessWidget {
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    colors: [Colors.black.withValues(alpha: 0.35), Colors.transparent, AppColors.background.withValues(alpha: 0.45)],
-                    begin: Alignment.topCenter, end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.black.withValues(alpha: 0.35),
+                      Colors.transparent,
+                      AppColors.background.withValues(alpha: 0.45),
+                    ],
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
                   ),
                 ),
               ),

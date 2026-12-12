@@ -4,9 +4,7 @@ import '../../utils/community/community_presence_resolver.dart';
 import '../store/store_community_models.dart';
 import 'player_community_models.dart';
 
-/// Converte respostas da API (Map<String, dynamic>) para os modelos da UI do jogador.
 class PlayerCommunityApiMapper {
-  // Paleta de cores usada como fallback visual para avatares/badges.
   static const List<Color> _palette = [
     Color(0xFF7C4DFF),
     Color(0xFF00BFA5),
@@ -16,21 +14,29 @@ class PlayerCommunityApiMapper {
     Color(0xFF00C853),
   ];
 
-  // Converte um ID dinâmico (int, String, etc.) para int com segurança.
   static int? parseId(dynamic raw) {
     if (raw is int) return raw;
     if (raw == null) return null;
     return int.tryParse(raw.toString());
   }
 
-  // Converte valores numéricos vindos da API com fallback seguro.
+  static String _formatTimestamp(String raw) {
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return '';
+    final parsed = DateTime.tryParse(trimmed);
+    if (parsed == null) return trimmed;
+    final local = parsed.toLocal();
+    final hh = local.hour.toString().padLeft(2, '0');
+    final mm = local.minute.toString().padLeft(2, '0');
+    return '$hh:$mm';
+  }
+
   static int _parseInt(dynamic raw, {int fallback = 0}) {
     if (raw is int) return raw;
     if (raw == null) return fallback;
     return int.tryParse(raw.toString()) ?? fallback;
   }
 
-  // Interpreta flags booleanas ou numéricas (1/0, true/false) vindas do backend.
   static bool _parseBool(dynamic raw) {
     return raw == true ||
         raw == 1 ||
@@ -38,12 +44,10 @@ class PlayerCommunityApiMapper {
         raw?.toString().toLowerCase() == 'true';
   }
 
-  // Verifica se o utilizador atual já faz parte da comunidade.
   static bool isMember(Map<String, dynamic> map) {
     return _parseBool(map['is_member'] ?? map['isMember']);
   }
 
-  // Gera até duas iniciais a partir do nome da comunidade.
   static String buildInitials(String name) {
     final parts = name
         .trim()
@@ -59,14 +63,12 @@ class PlayerCommunityApiMapper {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  // Gera uma cor determinística a partir de uma chave (ID ou nome).
   static Color colorFromKey(String key) {
     final hash =
         key.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7fffffff);
     return _palette[hash % _palette.length];
   }
 
-  // Mapeia uma comunidade da API para PlayerStoreCommunity.
   static PlayerStoreCommunity toPlayerStoreCommunity(
     Map<String, dynamic> map, {
     List<CommunityChannel> channels = const [],
@@ -114,7 +116,6 @@ class PlayerCommunityApiMapper {
     );
   }
 
-  // Mapeia uma mensagem de canal da API para CommunityMessage.
   static CommunityMessage toCommunityMessage(
     Map<String, dynamic> map, {
     required String channelId,
@@ -132,14 +133,13 @@ class PlayerCommunityApiMapper {
       channelId: channelId,
       author: author,
       role: role,
-      timestamp: sentAt,
+      timestamp: _formatTimestamp(sentAt),
       dateGroup: (map['date_group'] ?? map['dateGroup'] ?? 'Today').toString(),
       avatarUrl: (map['sender_avatar_url'] ?? map['avatar_url'] ?? '').toString(),
       text: (map['content'] ?? map['text'] ?? '').toString(),
     );
   }
 
-  // Mapeia uma mensagem direta (DM) da API para DirectMessageItem.
   static DirectMessageItem toDirectMessageItem(Map<String, dynamic> map) {
     final senderId = parseId(map['sender_id']);
     final currentUserId = AuthService.currentUserId;
@@ -151,14 +151,13 @@ class PlayerCommunityApiMapper {
       senderName:
           (map['sender_name'] ?? map['sender_username'] ?? 'User').toString(),
       senderAvatar: (map['sender_avatar_url'] ?? '').toString(),
-      timestamp: (map['sent_at'] ?? map['timestamp'] ?? '').toString(),
+      timestamp: _formatTimestamp((map['sent_at'] ?? map['timestamp'] ?? '').toString()),
       dateGroup: (map['date_group'] ?? map['dateGroup'] ?? 'Today').toString(),
       text: (map['content'] ?? map['text'] ?? '').toString(),
       isMe: isMe,
     );
   }
 
-  // Mapeia uma conversa direta (DM) para DirectMessageThread.
   static DirectMessageThread toDirectMessageThread(
     Map<String, dynamic> rawThread, {
     List<DirectMessageItem>? overrideMessages,
@@ -176,17 +175,20 @@ class PlayerCommunityApiMapper {
             'Player')
         .toString()
         .trim();
-    final rawUsername = (rawThread['username'] ?? '').toString().trim();
+    final rawUsername = (rawThread['username'] ?? '')
+        .toString()
+        .trim()
+        .replaceFirst(RegExp(r'^@+'), '');
     final username = rawUsername.isNotEmpty
-        ? (rawUsername.startsWith('@') ? rawUsername : '@$rawUsername')
-        : '@${playerName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}';
+        ? rawUsername
+        : playerName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
 
     final presence = CommunityPresenceResolver.resolveFromMap(rawThread);
 
     final parsedMessages = overrideMessages ??
         ((rawThread['messages'] is List)
             ? (rawThread['messages'] as List)
-                .whereType()
+                .whereType<Map>()
                 .map((m) =>
                     toDirectMessageItem(Map<String, dynamic>.from(m)))
                 .toList()

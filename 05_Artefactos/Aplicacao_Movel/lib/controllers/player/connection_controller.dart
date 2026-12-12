@@ -88,17 +88,25 @@ class ConnectionController extends ChangeNotifier {
     }
   }
 
-  Future<bool> respondToRequest(int connectionId, {required bool accept}) async {
+  Future<bool> respondToRequest(
+    int connectionId, {
+    required bool accept,
+    int? reloadUserId,
+  }) async {
     _isSubmitting = true;
     _errorMessage = null;
     notifyListeners();
     try {
       await ConnectionService.respondRequest(connectionId, accept: accept);
-      final currentUserId = AuthService.currentUserId;
-      if (currentUserId != null) {
-        await loadConnectionsForUser(currentUserId, includePendingForCurrentUser: true);
+      final targetId = reloadUserId ?? AuthService.currentUserId;
+      if (targetId != null) {
+        await loadConnectionsForUser(
+          targetId,
+          includePendingForCurrentUser: targetId == AuthService.currentUserId,
+        );
       } else {
-        _pendingRequests = _pendingRequests.where((i) => i.connectionId != connectionId).toList();
+        _pendingRequests =
+            _pendingRequests.where((i) => i.connectionId != connectionId).toList();
       }
       return true;
     } catch (e) {

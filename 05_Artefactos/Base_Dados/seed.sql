@@ -34,20 +34,34 @@ INSERT IGNORE INTO connection_statuses (id, code, name) VALUES
     (2, 'ACCEPTED', 'Aceite'),
     (3, 'DECLINED', 'Recusado');
 
--- 5. Estados de presença do jogador
+-- 5. Estados de presença do jogador (alinhados com backend e Flutter)
 INSERT IGNORE INTO presence_statuses (id, code, name) VALUES
     (1, 'ONLINE',            'Online'),
     (2, 'AVAILABLE_TO_PLAY', 'Available to Play'),
     (3, 'OFFLINE',           'Offline');
 
--- 6. Jogos (os ids têm de coincidir com o app: Magic = 1, Pokémon = 2, One Piece = 3, Yu-Gi-Oh! = 4)
+-- 6. Tipos de notificação
+INSERT IGNORE INTO notification_types (id, code, name) VALUES
+    (1, 'GENERAL',    'Geral'),
+    (2, 'CONNECTION', 'Conexão'),
+    (3, 'MATCH',      'Partida'),
+    (4, 'TOURNAMENT', 'Torneio'),
+    (5, 'REVIEW',     'Avaliação');
+
+-- 7. Estilos de jogo para matchmaking
+INSERT IGNORE INTO play_styles (id, code, name) VALUES
+    (1, 'CASUAL',      'Casual'),
+    (2, 'COMPETITIVE', 'Competitivo'),
+    (3, 'ANY',         'Qualquer');
+
+-- 8. Jogos (os ids têm de coincidir com o app: Magic = 1, Pokémon = 2, One Piece = 3, Yu-Gi-Oh! = 4)
 INSERT IGNORE INTO tcg_games (id, name, description) VALUES
     (1, 'Magic: The Gathering', 'The gathering trading card game'),
     (2, 'Pokémon',              'Pokémon TCG'),
     (3, 'One Piece',            'One Piece Card Game'),
     (4, 'Yu-Gi-Oh!',            'Yu-Gi-Oh! Trading Card Game');
 
--- 7. Estados de uma partida
+-- 9. Estados de uma partida
 INSERT IGNORE INTO match_statuses (id, code, name) VALUES
     (1, 'PENDING',          'À espera dos jogadores'),
     (2, 'IN_PROGRESS',      'Em andamento'),
@@ -58,27 +72,27 @@ INSERT IGNORE INTO match_statuses (id, code, name) VALUES
     (7, 'CANCELLED',        'Cancelada'),
     (8, 'EXPIRED',          'Expirada (ninguém aceitou)');
 
--- 8. Estado de cada jogador dentro de uma partida
+-- 10. Estado de cada jogador dentro de uma partida
 INSERT IGNORE INTO match_participant_statuses (id, code, name) VALUES
     (1, 'INVITED',  'Convidado'),
     (2, 'ACCEPTED', 'Aceitou'),
     (3, 'DECLINED', 'Recusou'),
     (4, 'LEFT',     'Saiu');
 
--- 9. Como a partida foi criada
+-- 11. Como a partida foi criada
 INSERT IGNORE INTO match_origins (id, code, name) VALUES
     (1, 'CHALLENGE', 'Desafio pela lista de disponíveis'),
     (2, 'QR_CODE',   'Leitura de QR code'),
     (3, 'SEARCH',    'Busca de jogadores'),
     (4, 'REMATCH',   'Revanche');
 
--- 10. Resultado final de cada jogador
+-- 12. Resultado final de cada jogador
 INSERT IGNORE INTO match_results (id, code, name) VALUES
     (1, 'WIN',  'Vitória'),
     (2, 'LOSS', 'Derrota'),
     (3, 'DRAW', 'Empate');
 
--- 11. Formatos de cada jogo (define o nº de jogadores por partida)
+-- 13. Formatos de cada jogo (define o nº de jogadores por partida)
 INSERT IGNORE INTO game_formats (id, game_id, code, name, min_players, max_players) VALUES
     (1,  1, 'STANDARD',  'Standard',  2, 2),
     (2,  1, 'PIONEER',   'Pioneer',   2, 2),

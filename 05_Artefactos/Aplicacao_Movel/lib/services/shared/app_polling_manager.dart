@@ -3,7 +3,7 @@ import 'package:flutter/widgets.dart';
 
 typedef PollCallback = Future<void> Function();
 
-class AppPollingManager with WidgetsBindingObserver {
+class AppPollingManager {
   AppPollingManager._internal();
   static final AppPollingManager instance = AppPollingManager._internal();
 
@@ -27,81 +27,46 @@ class AppPollingManager with WidgetsBindingObserver {
   bool _appBusy = false;
 
   bool _isPaused = false;
-  bool _observerAttached = false;
-
-  void _ensureObserver() {
-    if (_observerAttached) return;
-    WidgetsBinding.instance.addObserver(this);
-    _observerAttached = true;
-  }
-
-  // =========================================================================
-  // REGISTO E REMOÇÃO DE CALLBACKS POR CHAVE (ex.: 'player_community', 'events')
-  // =========================================================================
 
   void setChatCallback(String key, PollCallback callback, {bool autoStart = false}) {
-    _ensureObserver();
     _chatCallbacks[key] = callback;
-    if (autoStart) {
-      startChatPolling();
-    }
+    if (autoStart) startChatPolling();
   }
 
   void removeChatCallback(String key) {
     _chatCallbacks.remove(key);
-    if (_chatCallbacks.isEmpty) {
-      stopChatPolling();
-    }
+    if (_chatCallbacks.isEmpty) stopChatPolling();
   }
 
   void setCommunitiesCallback(String key, PollCallback callback, {bool autoStart = true}) {
-    _ensureObserver();
     _communitiesCallbacks[key] = callback;
-    if (autoStart) {
-      startCommunitiesPolling();
-    }
+    if (autoStart) startCommunitiesPolling();
   }
 
   void removeCommunitiesCallback(String key) {
     _communitiesCallbacks.remove(key);
-    if (_communitiesCallbacks.isEmpty) {
-      stopCommunitiesPolling();
-    }
+    if (_communitiesCallbacks.isEmpty) stopCommunitiesPolling();
   }
 
   void setEventsCallback(String key, PollCallback callback, {bool autoStart = true}) {
-    _ensureObserver();
     _eventsCallbacks[key] = callback;
-    if (autoStart) {
-      startEventsPolling();
-    }
+    if (autoStart) startEventsPolling();
   }
 
   void removeEventsCallback(String key) {
     _eventsCallbacks.remove(key);
-    if (_eventsCallbacks.isEmpty) {
-      stopEventsPolling();
-    }
+    if (_eventsCallbacks.isEmpty) stopEventsPolling();
   }
 
   void setAppCallback(String key, PollCallback callback, {bool autoStart = true}) {
-    _ensureObserver();
     _appCallbacks[key] = callback;
-    if (autoStart) {
-      startAppPolling();
-    }
+    if (autoStart) startAppPolling();
   }
 
   void removeAppCallback(String key) {
     _appCallbacks.remove(key);
-    if (_appCallbacks.isEmpty) {
-      stopAppPolling();
-    }
+    if (_appCallbacks.isEmpty) stopAppPolling();
   }
-
-  // =========================================================================
-  // 2s: CHAT ATIVO (canais de comunidade e mensagens diretas)
-  // =========================================================================
 
   void startChatPolling() {
     _chatTimer?.cancel();
@@ -116,7 +81,6 @@ class AppPollingManager with WidgetsBindingObserver {
           await cb();
         }
       } catch (_) {
-        // Silencioso durante o polling em testes
       } finally {
         _chatBusy = false;
       }
@@ -128,10 +92,6 @@ class AppPollingManager with WidgetsBindingObserver {
     _chatTimer = null;
     _chatBusy = false;
   }
-
-  // =========================================================================
-  // 5s: COMUNIDADES
-  // =========================================================================
 
   void startCommunitiesPolling() {
     _communitiesTimer?.cancel();
@@ -146,7 +106,6 @@ class AppPollingManager with WidgetsBindingObserver {
           await cb();
         }
       } catch (_) {
-        // Silencioso durante o polling em testes
       } finally {
         _communitiesBusy = false;
       }
@@ -158,10 +117,6 @@ class AppPollingManager with WidgetsBindingObserver {
     _communitiesTimer = null;
     _communitiesBusy = false;
   }
-
-  // =========================================================================
-  // 8s: EVENTOS / TORNEIOS
-  // =========================================================================
 
   void startEventsPolling() {
     _eventsTimer?.cancel();
@@ -176,7 +131,6 @@ class AppPollingManager with WidgetsBindingObserver {
           await cb();
         }
       } catch (_) {
-        // Silencioso durante o polling em testes
       } finally {
         _eventsBusy = false;
       }
@@ -188,10 +142,6 @@ class AppPollingManager with WidgetsBindingObserver {
     _eventsTimer = null;
     _eventsBusy = false;
   }
-
-  // =========================================================================
-  // 8s: ESTADO GERAL DA APP
-  // =========================================================================
 
   void startAppPolling() {
     _appTimer?.cancel();
@@ -206,7 +156,6 @@ class AppPollingManager with WidgetsBindingObserver {
           await cb();
         }
       } catch (_) {
-        // Silencioso durante o polling em testes
       } finally {
         _appBusy = false;
       }
@@ -219,7 +168,6 @@ class AppPollingManager with WidgetsBindingObserver {
     _appBusy = false;
   }
 
-  /// Para todos os timers ativos (mantém callbacks registados, ou limpa tudo se clearCallbacks = true).
   void stopAll({bool clearCallbacks = false}) {
     stopChatPolling();
     stopCommunitiesPolling();
@@ -234,7 +182,6 @@ class AppPollingManager with WidgetsBindingObserver {
     }
   }
 
-  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final background = state == AppLifecycleState.paused ||
         state == AppLifecycleState.inactive ||

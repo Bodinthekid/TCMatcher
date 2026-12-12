@@ -66,10 +66,12 @@ class PlayerDmSyncHelper {
         final playerName =
             '${m['name'] ?? m['player_name'] ?? prev?.playerName ?? 'Player'}'
                 .trim();
-        final rawUser = '${m['username'] ?? prev?.username ?? ''}'.trim();
+        final rawUser = '${m['username'] ?? prev?.username ?? ''}'
+            .trim()
+            .replaceFirst(RegExp(r'^@+'), '');
         final username = rawUser.isNotEmpty
-            ? (rawUser.startsWith('@') ? rawUser : '@$rawUser')
-            : '@${playerName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}';
+            ? rawUser
+            : playerName.toLowerCase().replaceAll(RegExp(r'\s+'), '');
         final avatarUrl = '${m['avatar_url'] ?? prev?.avatarUrl ?? ''}'.trim();
         final lastMsgAt =
             toDate(m['last_message_at'] ?? m['lastMessageAt'] ?? m['sent_at']);

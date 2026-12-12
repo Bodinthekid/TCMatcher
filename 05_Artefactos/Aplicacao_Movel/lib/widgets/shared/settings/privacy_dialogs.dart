@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import '../../../controllers/shared/auth_controller.dart';
 import '../../../screens/shared/login_screen.dart';
-import '../../../services/shared/auth_services.dart';
 import '../../../theme/app_colors.dart';
 
 class PrivacyDialogs {
@@ -20,11 +20,11 @@ class PrivacyDialogs {
         ),
       );
 
-  static void showChangePassword(BuildContext context) {
+  static Future<void> showChangePassword(BuildContext context) async {
     final currentCtrl = TextEditingController();
     final newCtrl = TextEditingController();
     final confirmCtrl = TextEditingController();
-    showDialog<void>(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
@@ -60,6 +60,11 @@ class PrivacyDialogs {
         ],
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      currentCtrl.dispose();
+      newCtrl.dispose();
+      confirmCtrl.dispose();
+    });
   }
 
   static void showBlockedUsers(BuildContext context) {
@@ -101,10 +106,9 @@ class PrivacyDialogs {
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.errorRed),
             onPressed: () async {
               Navigator.pop(ctx);
-              await AuthService.clearSession();
+              await AuthController.performFullLogout();
               if (!context.mounted) return;
-              Navigator.pushAndRemoveUntil(
-                context,
+              Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
                 MaterialPageRoute(builder: (_) => const LoginScreen()),
                 (_) => false,
               );

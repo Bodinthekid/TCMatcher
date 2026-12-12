@@ -12,123 +12,134 @@ import '../../utils/community_time_formatter.dart';
 import '../../widgets/player/profile/profile_header_card.dart';
 import '../shared/community_controller.dart';
 
-/// Controller da área de comunidades do jogador.
-///
-/// Faz a ponte entre o [CommunityController] (dados crus da API) e a UI:
-/// converte os dados para os modelos do jogador, gere comunidades, canais,
-/// mensagens diretas (DMs), contagem de não lidas e polling periódico.
 class PlayerCommunityController extends ChangeNotifier {
-  // Chaves usadas para registar/remover os callbacks de polling.
   static const String _communitiesPollKey = 'player_community_5s';
   static const String _chatPollKey = 'player_chat_2s';
 
-  // Controller partilhado que fala com a API.
   final CommunityController _api = CommunityController();
-
-  // Controller do campo de texto das mensagens (canal ou DM).
   final TextEditingController messageController = TextEditingController();
-
-  // Mantém a ordem (mais recente primeiro) das conversas de DM.
   final DmStackTracker _dmStack = DmStackTracker();
-
-  // Mantém o estado de não lidas e a ordem da stack de comunidades.
   final CommunityUnreadStackTracker _unreadTracker =
       CommunityUnreadStackTracker();
 
-  // Comunidades em que o jogador já é membro (já ordenadas).
   List<PlayerStoreCommunity> stores = [];
-
-  // Comunidades que o jogador ainda pode descobrir/juntar-se.
   List<PlayerStoreCommunity> _discoverable = [];
-
-  // Conversas diretas existentes.
   List<DirectMessageThread> dmThreads = [];
-
-  // Contactos disponíveis para iniciar novas DMs.
   List<Map<String, dynamic>> dmContacts = [];
 
-  // Estado da seleção atual na UI.
   String? selectedStoreId;
   String? activeChannelId;
   String? activeDmId;
 
-  // Evita atualizar estado depois de o controller ser destruído.
   bool _isDisposed = false;
-
-  // Garante que a seleção automática da 1.ª comunidade só acontece uma vez.
   bool _didAutoSelectInitialStore = false;
 
-  // Estados vindos do controller da API.
   bool get isLoading => _api.isLoading;
   bool get isSubmitting => _api.isSubmitting;
   String? get errorMessage => _api.errorMessage;
+  int? get lastSelectedCommunityId => _api.selectedCommunityId;
 
-  // Nome do utilizador atual (usado nas mensagens enviadas localmente).
   String get _userName => AuthService.currentUserName ?? 'You';
 
-  // Comunidade atualmente selecionada (ou null).
   PlayerStoreCommunity? get selectedStore =>
       stores.where((s) => s.id == selectedStoreId).firstOrNull;
 
-  // Canal atualmente aberto dentro da comunidade selecionada (ou null).
   CommunityChannel? get activeChannel =>
       selectedStore?.channels.where((c) => c.id == activeChannelId).firstOrNull;
 
-  // Conversa de DM atualmente aberta (ou null).
   DirectMessageThread? get activeDm =>
       dmThreads.where((t) => t.id == activeDmId).firstOrNull;
 
-  // Comunidades descobríveis que o jogador ainda não integra.
   List<PlayerStoreCommunity> get availableStoresToJoin {
     final joinedIds = stores.map((s) => s.id).toSet();
     return _discoverable.where((s) => !joinedIds.contains(s.id)).toList();
   }
 
   PlayerCommunityController() {
-    // Sempre que a API muda, sincroniza os dados para a UI.
     _api.addListener(_forwardNotify);
   }
 
-  // Reencaminha as alterações da API: sincroniza e notifica a UI.
   void _forwardNotify() {
     if (_isDisposed) return;
     _syncFromApi();
     notifyListeners();
   }
 
-  // ---------------------------------------------------------------------------
-  // Auxiliares de conversão
-  // ---------------------------------------------------------------------------
-
-  // Converte qualquer valor para int com segurança (fallback: 0).
   int _toInt(dynamic raw) =>
       raw is int ? raw : (raw is num ? raw.toInt() : int.tryParse('$raw') ?? 0);
 
-  // Converte qualquer valor para DateTime (null se vazio ou inválido).
   DateTime? _toDate(dynamic raw) =>
       raw == null || raw.toString().trim().isEmpty
           ? null
           : DateTime.tryParse(raw.toString().trim());
 
-  // ---------------------------------------------------------------------------
-  // Polling
-  // ---------------------------------------------------------------------------
+  Map<String, dynamic>? findRawCommunityMap(int communityId) {
+    for (final item in _api.communities) {
+      if (item is Map) {
+        final map = Map<String, dynamic>.from(item);
+        if (PlayerCommunityApiMapper.parseId(map['id']) == communityId) {
+          return map;
+        }
+      }
+    }
+    return null;
+  }
 
-  // Inicia o polling periódico das comunidades e das DMs.
+  Future<bool> createCommunity({
+    required String name,
+    String? description,
+    int? gameId,
+    bool isPrivate = false,
+  }) =>
+      _api.createCommunity(
+        name: name,
+        description: description,
+        gameId: gameId,
+        isPrivate: isPrivate,
+      );
+
+  Future<bool> updateCommunity({
+    required int communityId,
+    required String name,
+    String? description,
+    int? gameId,
+    bool isPrivate = false,
+  }) =>
+      _api.updateCommunity(
+        communityId: communityId,
+        name: name,
+        description: description,
+        gameId: gameId,
+        isPrivate: isPrivate,
+      );
+
+  Future<List<dynamic>> fetchCommunityMembers(int communityId) =>
+      _api.fetchCommunityMembers(communityId);
+
+  Future<bool> removeCommunityMember({
+    required int communityId,
+    required int memberId,
+  }) =>
+      _api.removeCommunityMember(communityId: communityId, memberId: memberId);
+
+  Future<bool> deleteCommunity(int communityId) =>
+      _api.deleteCommunity(communityId);
+
+  Future<bool> leaveCommunity(int communityId) =>
+      _api.leaveCommunity(communityId);
+
   void initPolling() {
     AppPollingManager.instance.setCommunitiesCallback(
       _communitiesPollKey,
       () async {
         if (_isDisposed) return;
 
-        // Recarrega comunidades, threads de DM e contactos em paralelo.
         await Future.wait([
           _api.loadCommunities(),
           _refreshDmThreadsAndContacts(),
         ]);
         if (_isDisposed) return;
 
-        // Se há uma comunidade aberta sem canal/DM ativo, atualiza os canais.
         final communityId = PlayerCommunityApiMapper.parseId(selectedStoreId);
         if (communityId != null &&
             activeChannelId == null &&
@@ -140,24 +151,13 @@ class PlayerCommunityController extends ChangeNotifier {
     );
   }
 
-  // Pede à API as threads de DM e os contactos.
-  // Usa `dynamic` porque estes métodos podem não existir em todas as versões
-  // do CommunityController; os erros são ignorados de propósito.
   Future<void> _refreshDmThreadsAndContacts() async {
-    final dynApi = _api as dynamic;
-    try {
-      await dynApi.loadDmThreads();
-    } catch (_) {
-      // Ignorado de propósito (ver comentário acima).
-    }
-    try {
-      await dynApi.loadDmContacts();
-    } catch (_) {
-      // Ignorado de propósito (ver comentário acima).
-    }
+    await Future.wait([
+      _api.loadDmThreads(),
+      _api.loadDmContacts(),
+    ]);
   }
 
-  // Inicia o polling rápido (2s) do chat aberto (canal ou DM).
   void _startActiveChatPolling() {
     AppPollingManager.instance.setChatCallback(
       _chatPollKey,
@@ -168,13 +168,11 @@ class PlayerCommunityController extends ChangeNotifier {
         final dmUserId = PlayerCommunityApiMapper.parseId(activeDmId);
 
         if (channelId != null && communityId != null) {
-          // Chat de canal aberto: recarrega as mensagens do canal.
           await _api.loadChannelMessages(
             communityId: communityId,
             channelId: channelId,
           );
         } else if (dmUserId != null) {
-          // Chat de DM aberto: recarrega as mensagens diretas.
           await _api.loadDirectMessages(dmUserId);
         }
       },
@@ -182,17 +180,10 @@ class PlayerCommunityController extends ChangeNotifier {
     );
   }
 
-  // Para o polling do chat ativo.
   void _stopActiveChatPolling() =>
       AppPollingManager.instance.removeChatCallback(_chatPollKey);
 
-  // ---------------------------------------------------------------------------
-  // Sincronização API -> UI
-  // ---------------------------------------------------------------------------
-
-  // Converte os dados crus da API para os modelos usados pela UI.
   void _syncFromApi() {
-    // Todas as comunidades devolvidas pela API, como Map<String, dynamic>.
     final allMaps = _api.communities
         .whereType<Map>()
         .map((m) => Map<String, dynamic>.from(m))
@@ -202,7 +193,6 @@ class PlayerCommunityController extends ChangeNotifier {
         selectedStoreId ?? _api.selectedCommunityId?.toString();
     final currentChannelId = activeChannelId;
 
-    // Canais da comunidade atual.
     final mappedChannels = _api.channels.whereType<Map>().map((raw) {
       final ch = Map<String, dynamic>.from(raw);
       return CommunityChannel(
@@ -216,7 +206,6 @@ class PlayerCommunityController extends ChangeNotifier {
       );
     }).toList();
 
-    // Mensagens do canal aberto (vazio se nenhum canal estiver aberto).
     final mappedMessages = currentChannelId == null
         ? const <CommunityMessage>[]
         : _api.channelMessages
@@ -227,8 +216,7 @@ class PlayerCommunityController extends ChangeNotifier {
                 ))
             .toList();
 
-    // Constrói a lista de comunidades em que o jogador é membro.
-    final bumped = <String>[]; // IDs que ganharam novas mensagens não lidas.
+    final bumped = <String>[];
     final builtStores = <PlayerStoreCommunity>[];
     for (final m in allMaps.where(PlayerCommunityApiMapper.isMember)) {
       final idStr = '${m['id'] ?? ''}';
@@ -245,7 +233,6 @@ class PlayerCommunityController extends ChangeNotifier {
         ),
         onlineCount: _toInt(m['online_count']),
         memberCount: _toInt(m['member_count']),
-        // O tracker calcula as não lidas efetivas (descontando o já lido).
         unreadCount: _unreadTracker.resolveUnread(
           id: idStr,
           serverUnread: _toInt(m['unread_count'] ?? m['unreadCount']),
@@ -260,14 +247,12 @@ class PlayerCommunityController extends ChangeNotifier {
         hasPendingJoinRequest: m['has_pending_request'] == true ||
             m['hasPendingRequest'] == true ||
             '${m['join_request_status'] ?? ''}'.toUpperCase() == 'PENDING',
-        // Canais e mensagens só são carregados para a comunidade atual.
         channels: isCurrent ? mappedChannels : const [],
         members: const [],
         messages: isCurrent ? mappedMessages : const [],
       ));
     }
 
-    // Ordena as comunidades: as com novas não lidas sobem na stack.
     stores = _unreadTracker.orderStores(
       built: builtStores,
       bumped: bumped,
@@ -275,14 +260,11 @@ class PlayerCommunityController extends ChangeNotifier {
       activeChannelId: activeChannelId,
     );
 
-    // Comunidades onde o jogador ainda não é membro.
     _discoverable = allMaps
         .where((m) => !PlayerCommunityApiMapper.isMember(m))
         .map((m) => PlayerCommunityApiMapper.toPlayerStoreCommunity(m))
         .toList();
 
-    // Seleção automática da 1.ª comunidade (apenas uma vez) ou correção
-    // da seleção caso a comunidade selecionada já não exista.
     if (selectedStoreId == null) {
       if (!_didAutoSelectInitialStore && stores.isNotEmpty) {
         selectedStoreId = stores.first.id;
@@ -293,35 +275,24 @@ class PlayerCommunityController extends ChangeNotifier {
       activeChannelId = null;
     }
 
-    // Sincroniza contactos e conversas de DM (via `dynamic`, erros ignorados).
-    final dynApi = _api as dynamic;
-    try {
-      dmContacts = PlayerDmSyncHelper.parseContacts(dynApi.dmContacts);
-    } catch (_) {}
-
-    try {
-      dmThreads = PlayerDmSyncHelper.syncThreads(
-        rawThreads: dynApi.dmThreads,
-        rawActiveMessages: _api.directMessages,
-        currentThreads: dmThreads,
-        activeDmId: activeDmId,
-        dmStack: _dmStack,
-        toInt: _toInt,
-        toDate: _toDate,
-      );
-    } catch (_) {}
+    dmContacts = PlayerDmSyncHelper.parseContacts(_api.dmContacts);
+    dmThreads = PlayerDmSyncHelper.syncThreads(
+      rawThreads: _api.dmThreads,
+      rawActiveMessages: _api.directMessages,
+      currentThreads: dmThreads,
+      activeDmId: activeDmId,
+      dmStack: _dmStack,
+      toInt: _toInt,
+      toDate: _toDate,
+    );
   }
 
-  // ---------------------------------------------------------------------------
-  // Ações da UI
-  // ---------------------------------------------------------------------------
-
-  // Carrega os dados iniciais: comunidades, DMs e canais da comunidade atual.
   Future<void> loadInitialData({bool joinedOnly = false}) async {
     await Future.wait([
       _api.loadCommunities(joinedOnly: joinedOnly),
       _refreshDmThreadsAndContacts(),
     ]);
+    if (_isDisposed) return;
     final communityId = PlayerCommunityApiMapper.parseId(
       selectedStoreId ?? _api.selectedCommunityId,
     );
@@ -330,7 +301,6 @@ class PlayerCommunityController extends ChangeNotifier {
     }
   }
 
-  // Junta o jogador a uma comunidade e seleciona-a.
   Future<void> joinStore(PlayerStoreCommunity store) async {
     final communityId = PlayerCommunityApiMapper.parseId(store.id);
     if (communityId == null) return;
@@ -347,7 +317,6 @@ class PlayerCommunityController extends ChangeNotifier {
     }
   }
 
-  // Muda para a vista de mensagens diretas (sem comunidade selecionada).
   void selectDms() {
     _stopActiveChatPolling();
     selectedStoreId = null;
@@ -357,7 +326,6 @@ class PlayerCommunityController extends ChangeNotifier {
     notifyListeners();
   }
 
-  // Seleciona uma comunidade, limpa canais/mensagens e carrega os canais.
   Future<void> selectStore(PlayerStoreCommunity store) async {
     _stopActiveChatPolling();
     selectedStoreId = store.id;
@@ -365,7 +333,6 @@ class PlayerCommunityController extends ChangeNotifier {
     activeDmId = null;
     _didAutoSelectInitialStore = true;
 
-    // Marca a comunidade como lida e limpa os dados da anterior.
     _unreadTracker.markRead(store.id);
     _api.channels = [];
     _api.channelMessages = [];
@@ -379,16 +346,13 @@ class PlayerCommunityController extends ChangeNotifier {
     }
   }
 
-  // Abre uma conversa de DM e começa o polling das suas mensagens.
   Future<void> openDm(DirectMessageThread thread) async {
     activeChannelId = null;
     activeDmId = thread.id;
 
-    // Se a thread é nova, regista-a no topo da stack de DMs.
     final exists = dmThreads.any((t) => t.id == thread.id);
     if (!exists) _dmStack.bump(thread.id, activityAt: DateTime.now());
 
-    // Se já existe, zera as não lidas; se não, adiciona-a à lista.
     final list = exists
         ? dmThreads
             .map((t) => t.id == thread.id
@@ -404,19 +368,16 @@ class PlayerCommunityController extends ChangeNotifier {
     if (otherUserId != null) await _api.loadDirectMessages(otherUserId);
   }
 
-  // Fecha a DM aberta e para o polling.
   void closeDm() {
     _stopActiveChatPolling();
     activeDmId = null;
     notifyListeners();
   }
 
-  // Abre um canal da comunidade atual e começa o polling das mensagens.
   Future<void> selectChannel(CommunityChannel channel) async {
     activeDmId = null;
     activeChannelId = channel.id;
 
-    // Abrir um canal conta como ler a comunidade.
     if (selectedStoreId != null) _unreadTracker.markRead(selectedStoreId!);
     _api.channelMessages = [];
     _syncFromApi();
@@ -433,14 +394,12 @@ class PlayerCommunityController extends ChangeNotifier {
     }
   }
 
-  // Fecha o canal aberto e para o polling.
   void closeChannel() {
     _stopActiveChatPolling();
     activeChannelId = null;
     notifyListeners();
   }
 
-  // Envia a mensagem escrita para o canal aberto.
   Future<void> sendChannelMessage() async {
     final text = messageController.text.trim();
     final communityId = PlayerCommunityApiMapper.parseId(selectedStoreId);
@@ -455,7 +414,6 @@ class PlayerCommunityController extends ChangeNotifier {
     if (ok && !_isDisposed) messageController.clear();
   }
 
-  // Envia a mensagem escrita para a DM aberta.
   Future<void> sendDmMessage() async {
     final text = messageController.text.trim();
     final otherUserId = PlayerCommunityApiMapper.parseId(activeDmId);
@@ -470,8 +428,6 @@ class PlayerCommunityController extends ChangeNotifier {
     messageController.clear();
     _dmStack.bump(activeDmId!, activityAt: DateTime.now());
 
-    // Se a mensagem ainda não apareceu vinda da API, mostra-a localmente
-    // para o utilizador ter feedback imediato.
     final current = activeDm;
     if (current != null &&
         !current.messages.any((m) => m.text == text && m.isMe)) {
@@ -500,7 +456,6 @@ class PlayerCommunityController extends ChangeNotifier {
     }
   }
 
-  // Liberta recursos: polling, listeners e controllers.
   @override
   void dispose() {
     _isDisposed = true;

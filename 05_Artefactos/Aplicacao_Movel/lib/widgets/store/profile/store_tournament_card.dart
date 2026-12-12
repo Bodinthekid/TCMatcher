@@ -50,7 +50,7 @@ class StoreTournamentCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 3),
                 Text(
-                  '${tournament.game} Â· ${tournament.date}',
+                  '${tournament.game} · ${tournament.date}',
                   style: const TextStyle(
                     color: AppColors.textSecondary,
                     fontSize: 11.5,

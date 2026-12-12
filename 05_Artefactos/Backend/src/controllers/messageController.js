@@ -1,3 +1,4 @@
+const db = require('../config/data_base');
 const Message = require('../models/Message');
 const Channel = require('../models/Channel');
 
@@ -170,6 +171,14 @@ exports.sendDirectMessage = async (req, res) => {
 
     if (typeof content !== 'string' || content.trim().length === 0) {
       return res.status(400).json({ message: 'A mensagem não pode estar vazia.' });
+    }
+
+    const [targetRows] = await db.query(
+      'SELECT id FROM users WHERE id = ? LIMIT 1',
+      [receiverId]
+    );
+    if (!targetRows.length) {
+      return res.status(404).json({ message: 'Destinatário não encontrado.' });
     }
 
     const message = await Message.createDirectMessage({

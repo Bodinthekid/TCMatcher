@@ -2,22 +2,22 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
 /// [AuthButtonRow]
-/// Linha modular de botÃµes de aÃ§Ã£o para os ecrÃ£s de autenticaÃ§Ã£o (ex: Entrar e Registar).
-/// Permite alternar dinamicamente a ordem do botÃ£o primÃ¡rio e secundÃ¡rio atravÃ©s da propriedade [primaryFirst].
+/// Linha modular de botões de ação para os ecrãs de autenticação (ex: Entrar e Registar).
+/// Permite alternar dinamicamente a ordem do botão primário e secundário através da propriedade [primaryFirst].
 class AuthButtonRow extends StatelessWidget {
-  /// Texto apresentado no botÃ£o principal (destacado)
+  /// Texto apresentado no botão principal (destacado)
   final String primaryLabel;
   
-  /// AÃ§Ã£o executada ao pressionar o botÃ£o principal
+  /// Ação executada ao pressionar o botão principal
   final VoidCallback onPrimaryTap;
   
-  /// Texto apresentado no botÃ£o secundÃ¡rio (contornado)
+  /// Texto apresentado no botão secundário (contornado)
   final String secondaryLabel;
   
-  /// AÃ§Ã£o executada ao pressionar o botÃ£o secundÃ¡rio
+  /// Ação executada ao pressionar o botão secundário
   final VoidCallback onSecondaryTap;
   
-  /// Define se o botÃ£o principal aparece primeiro (Ã  esquerda) ou em segundo (Ã  direita)
+  /// Define se o botão principal aparece primeiro (à esquerda) ou em segundo (à direita)
   final bool primaryFirst;
 
   const AuthButtonRow({
@@ -31,7 +31,7 @@ class AuthButtonRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // CriaÃ§Ã£o do botÃ£o primÃ¡rio com fundo roxo preenchido
+    // Criação do botão primário com fundo roxo preenchido
     final primaryBtn = ElevatedButton(
       onPressed: onPrimaryTap,
       style: ElevatedButton.styleFrom(
@@ -48,7 +48,7 @@ class AuthButtonRow extends StatelessWidget {
       ),
     );
 
-    // CriaÃ§Ã£o do botÃ£o secundÃ¡rio com estilo de contorno (OutlinedButton)
+    // Criação do botão secundário com estilo de contorno (OutlinedButton)
     final secondaryBtn = OutlinedButton(
       onPressed: onSecondaryTap,
       style: OutlinedButton.styleFrom(
@@ -63,7 +63,7 @@ class AuthButtonRow extends StatelessWidget {
       child: Text(secondaryLabel),
     );
 
-    // [O que acontece aqui]: Retorna uma linha que organiza os botÃµes com base na flag [primaryFirst]
+    // [O que acontece aqui]: Retorna uma linha que organiza os botões com base na flag [primaryFirst]
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: primaryFirst
