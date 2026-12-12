@@ -43,7 +43,7 @@ class MatchPreferencesModel {
   String get formattedDistance => 'Within $distanceKm Km';
 
   MatchPreferencesModel copyWith({
-    int? distanceMiles,
+    int? distanceKm,
     StartTimeOption? startTime,
     PlayStyleOption? playStyle,
     int? gameId,
@@ -51,7 +51,7 @@ class MatchPreferencesModel {
     bool clearFormat = false,
   }) {
     return MatchPreferencesModel(
-      distanceKm: distanceMiles ?? distanceKm,
+      distanceKm: distanceKm ?? this.distanceKm,
       startTime: startTime ?? this.startTime,
       playStyle: playStyle ?? this.playStyle,
       gameId: gameId ?? this.gameId,

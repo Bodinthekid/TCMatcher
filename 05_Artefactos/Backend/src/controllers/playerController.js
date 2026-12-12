@@ -13,6 +13,34 @@ if (!process.env.LOCATION_SECRET) {
 const GRID_METERS = 500;
 const M_PER_DEG_LAT = 111320;
 
+const PRESENCE_STATUS = Object.freeze({
+  OFFLINE: 1,
+  ONLINE: 2,
+  AVAILABLE_TO_PLAY: 3,
+});
+
+function resolvePresenceStatusId(presenceMode) {
+  const normalized = (presenceMode || '').toString().trim().toLowerCase();
+  if (normalized === 'offline') {
+    return PRESENCE_STATUS.OFFLINE;
+  }
+  if (normalized === 'available_to_play' || normalized === 'availabletoplay') {
+    return PRESENCE_STATUS.AVAILABLE_TO_PLAY;
+  }
+  return PRESENCE_STATUS.ONLINE;
+}
+
+async function setPlayerPresence(userId, statusId) {
+  await db.query(
+    `INSERT INTO player_presence (user_id, status_id, updated_at)
+     VALUES (?, ?, NOW())
+     ON DUPLICATE KEY UPDATE
+       status_id = VALUES(status_id),
+       updated_at = NOW()`,
+    [userId, statusId]
+  );
+}
+
 /**
  * Normaliza o estado de presença para os IDs da tabela `presence_statuses`:
  * 1 = ONLINE, 2 = AVAILABLE_TO_PLAY, 3 = OFFLINE.
@@ -84,6 +112,9 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
 // ============================================================================
 
 /**
+- PUT /api/players/me/location
+- Atualiza (ou cria) a localização aproximada e o estado de presença do jogador autenticado.
+- O userId é sempre obtido do token JWT (req.user.id), nunca confiado no body.
  * PUT /api/players/me/location
  * Atualiza (ou cria) a localização aproximada do jogador autenticado.
  * O userId é sempre obtido do token JWT (req.user.id), nunca confiado no body.
@@ -93,6 +124,7 @@ exports.updateMyLocation = async (req, res) => {
     const userId = req.user.id;
     const lat = parseFloat(req.body.lat);
     const lon = parseFloat(req.body.lon);
+    const statusId = resolvePresenceStatusId(req.body.presence_mode);
 
     // Valida se os valores são numéricos e estão dentro dos limites geográficos
     if (
@@ -112,7 +144,12 @@ exports.updateMyLocation = async (req, res) => {
       lon: coarse.lon,
     });
 
-    return res.status(200).json({ success: true });
+    await setPlayerPresence(userId, statusId);
+
+    return res.status(200).json({
+      success: true,
+      status_id: statusId,
+    });
   } catch (error) {
     console.error('Erro ao atualizar localização:', error.message);
     return res.status(500).json({ message: 'Erro interno.' });
@@ -120,11 +157,14 @@ exports.updateMyLocation = async (req, res) => {
 };
 
 /**
+- DELETE /api/players/me/location
+- Marca o jogador como OFFLINE em player_presence e remove a localização ativa.
  * DELETE /api/players/me/location
  * Remove imediatamente a localização do jogador autenticado quando desativa a partilha.
  */
 exports.stopSharing = async (req, res) => {
   try {
+    await setPlayerPresence(req.user.id, PRESENCE_STATUS.OFFLINE);
     await PlayerLocation.remove(req.user.id);
     return res.status(200).json({ success: true });
   } catch (error) {
@@ -134,6 +174,9 @@ exports.stopSharing = async (req, res) => {
 };
 
 /**
+- GET /api/players/nearby
+- Lista jogadores disponíveis (ONLINE ou AVAILABLE_TO_PLAY) num raio configurável (500 m a 10 000 m).
+- Exige reciprocidade: o próprio utilizador tem de ter localização ativa recente e não estar OFFLINE.
  * GET /api/players/nearby
  * Lista jogadores disponíveis num raio configurável (500 m a 10 000 m).
  * Exige reciprocidade: o próprio utilizador tem de ter localização ativa recente.
@@ -145,6 +188,17 @@ exports.getNearbyPlayers = async (req, res) => {
     // Garante que o utilizador também está a partilhar localização para poder ver outros
     const me = await PlayerLocation.findByUserId(userId);
     if (!me) {
+      return res.status(403).json({
+        message: 'Ativa a tua disponibilidade para ver jogadores por perto.',
+      });
+    }
+
+    const [myPresenceRows] = await db.query(
+      'SELECT status_id FROM player_presence WHERE user_id = ? LIMIT 1',
+      [userId]
+    );
+    const myStatusId = myPresenceRows[0]?.status_id ?? PRESENCE_STATUS.ONLINE;
+    if (myStatusId === PRESENCE_STATUS.OFFLINE) {
       return res.status(403).json({
         message: 'Ativa a tua disponibilidade para ver jogadores por perto.',
       });
@@ -166,18 +220,41 @@ exports.getNearbyPlayers = async (req, res) => {
       limit: 50,
     });
 
-    // Filtra pelo raio exato e arredonda a distância exibida em patamares de 500 m
+    const candidateIds = rows.map((p) => Number(p.user_id)).filter((id) => id > 0);
+    const presenceByUserId = new Map();
+
+    if (candidateIds.length > 0) {
+      const [presenceRows] = await db.query(
+        `SELECT pp.user_id, pp.status_id, ps.code AS status_code, ps.name AS status_name
+         FROM player_presence pp
+         LEFT JOIN presence_statuses ps ON ps.id = pp.status_id
+         WHERE pp.user_id IN (?)`,
+        [candidateIds]
+      );
+      for (const pr of presenceRows) {
+        presenceByUserId.set(Number(pr.user_id), pr);
+      }
+    }
+
+    // Filtra pelo raio exato e exclui jogadores com estado OFFLINE
     const players = rows
-      .map((p) => ({
-        id: p.user_id,
-        name: p.name,
-        avatar: p.avatar,
-        lat: p.lat,
-        lon: p.lon,
-        raw: haversineMeters(me.lat, me.lon, p.lat, p.lon),
-        is_ready: true,
-      }))
-      .filter((p) => p.raw <= radius)
+      .map((p) => {
+        const presence = presenceByUserId.get(Number(p.user_id));
+        const statusId = presence ? Number(presence.status_id) : PRESENCE_STATUS.ONLINE;
+        return {
+          id: p.user_id,
+          name: p.name,
+          avatar: p.avatar,
+          lat: p.lat,
+          lon: p.lon,
+          raw: haversineMeters(me.lat, me.lon, p.lat, p.lon),
+          status_id: statusId,
+          status_code: presence?.status_code ?? (statusId === PRESENCE_STATUS.AVAILABLE_TO_PLAY ? 'AVAILABLE_TO_PLAY' : 'ONLINE'),
+          status_name: presence?.status_name ?? (statusId === PRESENCE_STATUS.AVAILABLE_TO_PLAY ? 'Available to Play' : 'Online'),
+          is_ready: statusId === PRESENCE_STATUS.AVAILABLE_TO_PLAY,
+        };
+      })
+      .filter((p) => p.status_id !== PRESENCE_STATUS.OFFLINE && p.raw <= radius)
       .map(({ raw, ...p }) => ({
         ...p,
         distance_m: Math.max(500, Math.round(raw / 500) * 500),

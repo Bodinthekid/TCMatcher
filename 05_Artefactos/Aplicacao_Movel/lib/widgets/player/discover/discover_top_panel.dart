@@ -11,6 +11,7 @@ class DiscoverTopPanel extends StatelessWidget {
   final Set<int> selectedGameFilters;
   final bool availableToPlay;
   final VoidCallback onToggleTopPanel;
+  final VoidCallback onNotificationsTap;
   final ValueChanged<int> onFilterSelected;
   final ValueChanged<bool> onAvailableToPlayChanged;
 
@@ -21,6 +22,7 @@ class DiscoverTopPanel extends StatelessWidget {
     required this.selectedGameFilters,
     required this.availableToPlay,
     required this.onToggleTopPanel,
+    required this.onNotificationsTap,
     required this.onFilterSelected,
     required this.onAvailableToPlayChanged,
   });
@@ -39,7 +41,13 @@ class DiscoverTopPanel extends StatelessWidget {
                 color: AppColors.surface.withValues(alpha: 0.96),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.cardBorder.withValues(alpha: 0.6)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.3), blurRadius: 10, offset: const Offset(0, 4))],
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withValues(alpha: 0.3),
+                    blurRadius: 10,
+                    offset: const Offset(0, 4),
+                  ),
+                ],
               ),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -49,6 +57,7 @@ class DiscoverTopPanel extends StatelessWidget {
                     searchFocusNode: searchFocusNode,
                     isTopExpanded: isTopExpanded,
                     onToggleTopPanel: onToggleTopPanel,
+                    onNotificationsTap: onNotificationsTap,
                   ),
                   AnimatedContainer(
                     duration: const Duration(milliseconds: 220),
@@ -61,9 +70,15 @@ class DiscoverTopPanel extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             const SizedBox(height: 12),
-                            DiscoverGameFilters(selectedFilterIndexes: selectedGameFilters, onFilterSelected: onFilterSelected),
+                            DiscoverGameFilters(
+                              selectedFilterIndexes: selectedGameFilters,
+                              onFilterSelected: onFilterSelected,
+                            ),
                             const SizedBox(height: 12),
-                            DiscoverAvailableSwitch(availableToPlay: availableToPlay, onChanged: onAvailableToPlayChanged),
+                            DiscoverAvailableSwitch(
+                              availableToPlay: availableToPlay,
+                              onChanged: onAvailableToPlayChanged,
+                            ),
                           ],
                         ),
                       ),

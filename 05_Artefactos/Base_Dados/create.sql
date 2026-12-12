@@ -59,6 +59,44 @@ CREATE TABLE IF NOT EXISTS presence_statuses (
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
+-- 0.5 Tipos de notificação
+CREATE TABLE IF NOT EXISTS notification_types (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO notification_types (id, code, name) VALUES
+    (1, 'GENERAL',    'Geral'),
+    (2, 'CONNECTION', 'Conexão'),
+    (3, 'MATCH',      'Partida'),
+    (4, 'TOURNAMENT', 'Torneio'),
+    (5, 'REVIEW',     'Avaliação');
+
+-- 0.6 Estilos de jogo para matchmaking
+CREATE TABLE IF NOT EXISTS play_styles (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO play_styles (id, code, name) VALUES
+    (1, 'CASUAL',      'Casual'),
+    (2, 'COMPETITIVE', 'Competitivo'),
+    (3, 'ANY',         'Qualquer');
+
+-- 0.7 Estados de presença (1 = Offline, 2 = Online, 3 = Available to Play)
+CREATE TABLE IF NOT EXISTS presence_statuses (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(25) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+INSERT IGNORE INTO presence_statuses (id, code, name) VALUES
+    (1, 'OFFLINE',           'Offline'),
+    (2, 'ONLINE',            'Online'),
+    (3, 'AVAILABLE_TO_PLAY', 'Available to Play');
+
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
 -- ----------------------------------------------------------------------------
@@ -391,9 +429,14 @@ CREATE TABLE IF NOT EXISTS player_locations (
     lat DOUBLE PRECISION NOT NULL,           -- sempre aproximada, nunca exata
     lon DOUBLE PRECISION NOT NULL,           -- sempre aproximada, nunca exata
     game VARCHAR(30) NULL,
+    presence_mode VARCHAR(30) NOT NULL DEFAULT 'available_to_play',
+    play_style_id TINYINT UNSIGNED NOT NULL DEFAULT 3,  -- 3 = ANY
+    is_ready TINYINT(1) NOT NULL DEFAULT 1,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE ON UPDATE CASCADE
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (play_style_id) REFERENCES play_styles(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_player_locations_updated ON player_locations(updated_at);
@@ -421,6 +464,20 @@ CREATE INDEX idx_user_connections_requester ON user_connections(requester_id, st
 CREATE INDEX idx_user_connections_addressee ON user_connections(addressee_id, status_id);
 
 -- ----------------------------------------------------------------------------
+-- 13. ENTIDADE: notifications
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS notifications (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    type_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- 1 = GENERAL
+    title VARCHAR(150) NOT NULL,
+    subtitle VARCHAR(255) NOT NULL,
+    is_read TINYINT(1) NOT NULL DEFAULT 0,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (type_id) REFERENCES notification_types(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
 -- 13. COMUNIDADES (criadas por qualquer utilizador autenticado: PLAYER ou STORE)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS communities (

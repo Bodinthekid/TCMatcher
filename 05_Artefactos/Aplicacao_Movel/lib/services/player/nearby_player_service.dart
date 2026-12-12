@@ -65,10 +65,10 @@ class NearbyPlayerService {
     );
   }
 
-  /// Envia ou atualiza a localização do jogador autenticado no backend
-  /// (`PUT /api/players/me/location`). O servidor aplica a aproximação (500 m).
-  /// O campo `presenceMode` permite distinguir `'available_to_play'` de `'online'`
-  /// caso o backend queira diferenciar disponibilidade para partida vs. online.
+  /// Envia ou atualiza a localização e o estado de presença do jogador
+  /// autenticado no backend (`PUT /api/players/me/location`).
+  /// O servidor aplica a aproximação (500 m) e persiste o estado em
+  /// `player_presence` (`'available_to_play'`, `'online'` ou `'offline'`).
   static Future<void> updateMyLocation({
     required double lat,
     required double lon,
@@ -76,12 +76,15 @@ class NearbyPlayerService {
     String? presenceMode,
   }) async {
     final uri = Uri.parse('$_baseUrl/players/me/location');
+    final normalizedMode = presenceMode?.trim().toLowerCase();
     final body = <String, dynamic>{
       'lat': lat,
       'lon': lon,
       if (game != null && game.trim().isNotEmpty) 'game': game.trim(),
-      if (presenceMode != null && presenceMode.trim().isNotEmpty)
-        'presence_mode': presenceMode.trim(),
+      'presence_mode':
+          (normalizedMode != null && normalizedMode.isNotEmpty)
+              ? normalizedMode
+              : 'online',
     };
 
     try {
@@ -107,7 +110,7 @@ class NearbyPlayerService {
     }
   }
 
-  /// Remove imediatamente a localização ativa do jogador autenticado
+  /// Marca o utilizador como `offline` na presença e remove a localização ativa
   /// (`DELETE /api/players/me/location`) quando desativa a partilha, passa
   /// para `offline` ou vai para segundo plano estando apenas `online`.
   static Future<void> stopSharingLocation() async {
@@ -133,7 +136,8 @@ class NearbyPlayerService {
   }
 
   /// Busca a lista de jogadores ativos por perto (`GET /api/players/nearby?radius=...`).
-  /// Quando o backend retorna `403` (reciprocidade ainda não ativa), devolve lista vazia.
+  /// Quando o backend retorna `403` (reciprocidade ainda não ativa ou offline),
+  /// devolve lista vazia.
   static Future<List<NearbyPlayerModel>> fetchNearbyPlayers({
     int radiusMeters = 5000,
   }) async {
@@ -163,10 +167,10 @@ class NearbyPlayerService {
       }
 
       return rawPlayers
-        .whereType<Map<String, dynamic>>()
-        .map(NearbyPlayerModel.fromJson)
-        .where((player) => player.userId > 0)
-        .toList();
+          .whereType<Map<String, dynamic>>()
+          .map(NearbyPlayerModel.fromJson)
+          .where((player) => player.userId > 0)
+          .toList();
     } on TimeoutException {
       throw Exception('Tempo esgotado ao carregar jogadores próximos.');
     } on http.ClientException catch (e) {

@@ -20,7 +20,8 @@ class DiscoverFeaturedEventCard extends StatelessWidget {
   });
 
   String _getGameLogoAsset() {
-    final parsedId = gameId is int ? gameId : int.tryParse(gameId?.toString() ?? '');
+    final parsedId =
+        gameId is int ? gameId : int.tryParse(gameId?.toString() ?? '');
     return switch (parsedId) {
       2 => 'assets/images/logo_games/pkm_logo.png',
       3 => 'assets/images/logo_games/opg_logo.png',
@@ -28,12 +29,6 @@ class DiscoverFeaturedEventCard extends StatelessWidget {
       _ => 'assets/images/logo_games/mtg_logo.png',
     };
   }
-
-  Widget _fallback() => Container(
-        color: AppColors.surfaceLight,
-        child: const Icon(Icons.casino, color: AppColors.textMuted, size: 40),
-      );
-
 
   @override
   Widget build(BuildContext context) {
