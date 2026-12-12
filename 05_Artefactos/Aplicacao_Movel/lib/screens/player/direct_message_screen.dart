@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../models/player/player_community_api_mapper.dart';
 import '../../models/player/player_community_models.dart';
 import '../../services/player/dm_thread_service.dart';
 import '../../services/shared/auth_services.dart';
 import '../../services/shared/community_service.dart';
 import '../../theme/app_colors.dart';
+import '../../utils/community/player_dm_sync_helper.dart';
 import '../../utils/community_time_formatter.dart';
 import '../../widgets/player/community/community_dm_chat_view.dart';
 import '../../widgets/player/profile/profile_header_card.dart';
@@ -25,6 +27,53 @@ class DirectMessageScreen extends StatefulWidget {
 class _DirectMessageScreenState extends State<DirectMessageScreen> {
   final _messageController = TextEditingController();
   bool _isSending = false;
+
+  // Mensagens mostradas no ecrã (histórico da API + enviadas agora).
+  late final List<DirectMessageItem> _messages =
+      List<DirectMessageItem>.of(widget.thread.messages);
+
+  DirectMessageThread get _currentThread =>
+      PlayerDmSyncHelper.copyThread(widget.thread, messages: _messages);
+
+  @override
+  void initState() {
+    super.initState();
+    _loadHistory();
+  }
+
+  // Carrega o histórico da conversa (se houver) a partir da API.
+  Future<void> _loadHistory() async {
+    final otherUserId = _resolveOtherUserId();
+    if (otherUserId == null) return;
+    try {
+      final raw = await CommunityService.fetchDirectMessages(otherUserId);
+      final items = raw.whereType<Map>().map((m) {
+        final item = PlayerCommunityApiMapper.toDirectMessageItem(
+          Map<String, dynamic>.from(m),
+        );
+        final sentAt = DateTime.tryParse(item.timestamp);
+        return DirectMessageItem(
+          id: item.id,
+          senderName: item.senderName,
+          senderAvatar: item.senderAvatar,
+          timestamp: sentAt == null
+              ? item.timestamp
+              : PlayerDmSyncHelper.formatShortTime(sentAt),
+          dateGroup: item.dateGroup,
+          text: item.text,
+          isMe: item.isMe,
+        );
+      }).toList();
+      if (!mounted || items.isEmpty) return;
+      setState(() {
+        _messages
+          ..clear()
+          ..addAll(items);
+      });
+    } catch (_) {
+      // Sem histórico (ou sem rede): a conversa abre vazia.
+    }
+  }
 
   @override
   void dispose() {
@@ -80,11 +129,11 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
       );
 
       setState(() {
-        widget.thread.messages.add(item);
+        _messages.add(item);
         _messageController.clear();
       });
 
-      DmThreadService.upsertThread(widget.thread);
+      DmThreadService.upsertThread(_currentThread);
     } catch (e) {
       if (!mounted) return;
       final msg = e.toString().replaceFirst('Exception: ', '');
@@ -104,7 +153,7 @@ class _DirectMessageScreenState extends State<DirectMessageScreen> {
       backgroundColor: AppColors.background,
       body: SafeArea(
         child: CommunityDmChatView(
-          thread: widget.thread,
+          thread: _currentThread,
           messageController: _messageController,
           onBack: () => Navigator.pop(context),
           onSend: _sendMessage,

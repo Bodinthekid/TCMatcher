@@ -102,8 +102,7 @@ class PlayerPresenceController extends ChangeNotifier
   Future<void> _persistStatusToBackend(PlayerPresenceStatus nextStatus) async {
     final statusId = _statusIdFor(nextStatus);
     try {
-      final dynService = PlayerService as dynamic;
-      await dynService.updateMyProfile(presenceStatusId: statusId);
+      await PlayerService.updateMyProfile(presenceStatusId: statusId);
     } catch (_) {}
   }
 

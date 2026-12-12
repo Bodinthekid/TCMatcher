@@ -99,6 +99,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final username = (profile['username'] as String?)?.trim();
       final bio = profile['bio'] as String?;
       final avatar = (profile['avatar_url'] as String?)?.trim();
+      final rawGames = profile['favorite_games'];
+      if (rawGames is List) {
+        final apiIds = rawGames
+            .whereType<Map>()
+            .map((g) => int.tryParse('${g['id']}'))
+            .whereType<int>();
+        ProfileFavoriteGames.selectedGameIds.value =
+            favoriteGameOptionIds(apiIds);
+      }
       setState(() {
         if (name != null && name.isNotEmpty) {
           _displayName = name;

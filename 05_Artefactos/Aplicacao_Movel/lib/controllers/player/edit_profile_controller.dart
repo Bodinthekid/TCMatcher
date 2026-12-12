@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../models/player/edit_profile_result.dart';
+import '../../models/shared/favorite_game_option.dart';
 import '../../services/shared/avatar_services.dart';
 import '../../services/player/player_service.dart';
 
@@ -66,8 +67,9 @@ class EditProfileController extends ChangeNotifier {
     isSaving = true;
     notifyListeners();
     try {
-      final parsed = favoriteGameIds.map(int.tryParse).toList();
-      final favIds = parsed.contains(null) ? null : parsed.cast<int>();
+      // Os ids do app ('magic', 'pokemon'...) são convertidos nos ids
+      // numéricos de `tcg_games`, que é o que o backend espera.
+      final favIds = favoriteGameApiIds(favoriteGameIds);
       await PlayerService.updateMyProfile(
         name: name, username: username, bio: bioController.text.trim(),
         avatarUrl: avatarUrl, favoriteGameIds: favIds,
