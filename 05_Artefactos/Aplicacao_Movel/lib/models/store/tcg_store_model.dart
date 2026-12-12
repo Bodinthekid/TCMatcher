@@ -25,7 +25,7 @@ class TcgStoreModel {
       name: json['name'] ?? 'Loja de TCG',
       lat: double.parse(json['lat'].toString()),
       lon: double.parse(json['lon'].toString()),
-      address: json['address'] ?? 'Morada nÃ£o especificada',
+      address: json['address'] ?? 'Morada não especificada',
       isVerified: json['is_verified'] == 1 || json['is_verified'] == true,
       phone: json['phone'],
       openingHours: json['opening_hours'],

@@ -15,8 +15,8 @@ class MatchmakingController extends ChangeNotifier {
   MatchPreferencesModel get preferences => _preferences;
   bool get isUpdating => _isUpdating;
 
-  Future<void> updateDistance(int miles) async {
-    _preferences = _preferences.copyWith(distanceMiles: miles);
+  Future<void> updateDistance(int km) async {
+    _preferences = _preferences.copyWith(distanceKm: km);
     notifyListeners();
     await _sync();
   }

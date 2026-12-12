@@ -6,11 +6,9 @@ import '../../theme/app_colors.dart';
 import '../../widgets/player/discover/discover_map_preview.dart';
 import '../../widgets/player/discover/discover_nearby_players_sheet.dart';
 import '../../widgets/player/discover/discover_top_panel.dart';
+import 'notifications_screen.dart';
 import 'profile_screen.dart';
 
-/// Ecrã principal de descoberta de jogadores e lojas próximas.
-/// Liga o [DiscoverController] ao mapa, à sheet de jogadores próximos e à
-/// navegação para o [ProfileScreen] do jogador real selecionado.
 class DiscoverScreen extends StatefulWidget {
   const DiscoverScreen({super.key});
 
@@ -50,8 +48,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     }
   }
 
-  /// Abre o [ProfileScreen] do jogador real selecionado (na lista ou no mapa)
-  /// para visualizar o perfil e enviar/aceitar pedidos de conexão.
+  void _openNotifications() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const NotificationsScreen()),
+    );
+  }
+
   void _openPlayerProfile(NearbyPlayerModel player) {
     if (player.userId <= 0) return;
 
@@ -99,26 +101,22 @@ class _DiscoverScreenState extends State<DiscoverScreen>
           body: Stack(
             fit: StackFit.expand,
             children: [
-              // Mapa com lojas e jogadores próximos reais (círculo aproximado + avatar)
               Positioned.fill(
                 child: DiscoverMapPreview(
                   nearbyPlayers: activePlayers,
                   onPlayerSelected: _openPlayerProfile,
                 ),
               ),
-
-              // Painel superior com pesquisa, filtros e switch "Available to play"
               DiscoverTopPanel(
                 searchFocusNode: _controller.searchFocusNode,
                 isTopExpanded: _controller.isTopExpanded,
                 selectedGameFilters: _controller.selectedGameFilters,
                 availableToPlay: _controller.availableToPlay,
                 onToggleTopPanel: _controller.toggleTopPanel,
+                onNotificationsTap: _openNotifications,
                 onFilterSelected: _controller.toggleGameFilter,
                 onAvailableToPlayChanged: _controller.setAvailableToPlay,
               ),
-
-              // Sheet inferior com lista real de jogadores próximos
               if (!isKeyboardVisible)
                 DiscoverNearbyPlayersSheet(
                   controller: _controller.sheetController,

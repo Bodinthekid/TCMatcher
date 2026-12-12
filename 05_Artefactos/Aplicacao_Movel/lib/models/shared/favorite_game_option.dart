@@ -18,7 +18,7 @@ class FavoriteGameOption {
 const List<FavoriteGameOption> kFavoriteGameOptions = [
   FavoriteGameOption(
     id: 'pokemon',
-    label: 'PokÃ©mon',
+    label: 'Pokémon',
     icon: Icons.catching_pokemon,
     color: AppColors.pokemonGold,
   ),
