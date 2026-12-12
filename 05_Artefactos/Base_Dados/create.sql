@@ -52,6 +52,13 @@ INSERT IGNORE INTO connection_statuses (id, code, name) VALUES
     (2, 'ACCEPTED', 'Aceite'),
     (3, 'DECLINED', 'Recusado');
 
+-- 0.5 Estados de presença do jogador
+CREATE TABLE IF NOT EXISTS presence_statuses (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(25) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
 -- ----------------------------------------------------------------------------
@@ -88,10 +95,13 @@ CREATE TABLE IF NOT EXISTS player_profiles (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE,
     experience_level_id TINYINT UNSIGNED NOT NULL DEFAULT 2,  -- 2 = CASUAL
+    presence_status_id TINYINT UNSIGNED NOT NULL DEFAULT 2,   -- 2 = AVAILABLE_TO_PLAY
     bio TEXT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (experience_level_id) REFERENCES experience_levels(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (presence_status_id) REFERENCES presence_statuses(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -377,3 +387,15 @@ CREATE TABLE IF NOT EXISTS community_channel_messages (
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_ccm_channel_sent ON community_channel_messages(channel_id, sent_at);
+
+-- ----------------------------------------------------------------------------
+-- 17. MENSAGENS DE CANAL
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_channel_reads (
+  channel_id INT NOT NULL,
+  user_id INT NOT NULL,
+  last_read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (channel_id, user_id),
+  FOREIGN KEY (channel_id) REFERENCES community_channels(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;

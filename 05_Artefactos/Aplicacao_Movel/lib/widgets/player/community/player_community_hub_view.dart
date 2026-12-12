@@ -9,6 +9,8 @@ import 'community_store_panel.dart';
 class PlayerCommunityHubView extends StatelessWidget {
   final List<PlayerStoreCommunity> stores;
   final List<DirectMessageThread> dmThreads;
+  // Lista de contactos conectados vinda do controller para iniciar novas DMs.
+  final List<Map<String, dynamic>> dmContacts;
   final PlayerStoreCommunity? selectedStore;
   final String? selectedStoreId;
   final String? activeChannelId;
@@ -16,6 +18,8 @@ class PlayerCommunityHubView extends StatelessWidget {
   final ValueChanged<PlayerStoreCommunity> onSelectStore;
   final VoidCallback onDiscoverStoresTap;
   final ValueChanged<DirectMessageThread> onThreadTap;
+  // Callback disparado ao iniciar conversa com um contacto sem thread prévia.
+  final ValueChanged<DirectMessageThread>? onStartNewDm;
   final ValueChanged<CommunityChannel> onChannelSelected;
   // Callback que abre o ecrã dedicado de gestão/detalhes da comunidade.
   final ValueChanged<PlayerStoreCommunity>? onOpenCommunityManagementTap;
@@ -24,6 +28,7 @@ class PlayerCommunityHubView extends StatelessWidget {
     super.key,
     required this.stores,
     required this.dmThreads,
+    this.dmContacts = const [],
     required this.selectedStore,
     required this.selectedStoreId,
     required this.activeChannelId,
@@ -31,6 +36,7 @@ class PlayerCommunityHubView extends StatelessWidget {
     required this.onSelectStore,
     required this.onDiscoverStoresTap,
     required this.onThreadTap,
+    this.onStartNewDm,
     required this.onChannelSelected,
     this.onOpenCommunityManagementTap,
   });
@@ -52,7 +58,12 @@ class PlayerCommunityHubView extends StatelessWidget {
         ),
         Expanded(
           child: store == null
-              ? CommunityDmsPanel(threads: dmThreads, onThreadTap: onThreadTap)
+              ? CommunityDmsPanel(
+                  threads: dmThreads,
+                  connectedContacts: dmContacts,
+                  onThreadTap: onThreadTap,
+                  onStartNewDm: onStartNewDm,
+                )
               : Column(
                   children: [
                     // Cabeçalho da comunidade com botão para o ecrã dedicado.

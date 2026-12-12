@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../services/shared/auth_services.dart';
+import '../../utils/community/community_presence_resolver.dart';
 import '../store/store_community_models.dart';
 import 'player_community_models.dart';
 
@@ -83,10 +84,8 @@ class PlayerCommunityApiMapper {
       fallback: memberCount > 0 ? 1 : 0,
     );
 
-    // Lê se a comunidade é privada (requer aprovação do criador).
     final isPrivate = _parseBool(map['is_private'] ?? map['isPrivate']);
 
-    // Lê se já existe um pedido de entrada pendente para o utilizador atual.
     final rawStatus =
         (map['join_request_status'] ?? map['request_status'] ?? '')
             .toString()
@@ -164,13 +163,25 @@ class PlayerCommunityApiMapper {
     Map<String, dynamic> rawThread, {
     List<DirectMessageItem>? overrideMessages,
   }) {
-    final idStr = (rawThread['id'] ?? rawThread['userId'] ?? '').toString();
+    final idStr = (rawThread['other_user_id'] ??
+            rawThread['user_id'] ??
+            rawThread['userId'] ??
+            rawThread['id'] ??
+            '')
+        .toString()
+        .trim();
     final playerName = (rawThread['playerName'] ??
+            rawThread['player_name'] ??
             rawThread['name'] ??
-            rawThread['username'] ??
             'Player')
-        .toString();
-    final username = (rawThread['username'] ?? playerName).toString();
+        .toString()
+        .trim();
+    final rawUsername = (rawThread['username'] ?? '').toString().trim();
+    final username = rawUsername.isNotEmpty
+        ? (rawUsername.startsWith('@') ? rawUsername : '@$rawUsername')
+        : '@${playerName.toLowerCase().replaceAll(RegExp(r'\s+'), '')}';
+
+    final presence = CommunityPresenceResolver.resolveFromMap(rawThread);
 
     final parsedMessages = overrideMessages ??
         ((rawThread['messages'] is List)
@@ -183,18 +194,19 @@ class PlayerCommunityApiMapper {
 
     return DirectMessageThread(
       id: idStr,
-      playerName: playerName,
+      playerName: playerName.isEmpty ? 'Player' : playerName,
       username: username,
       avatarUrl:
           (rawThread['avatarUrl'] ?? rawThread['avatar_url'] ?? '').toString(),
       statusColor: (rawThread['statusColor'] is Color)
           ? rawThread['statusColor'] as Color
-          : const Color(0xFF00C853),
-      statusLabel: (rawThread['statusLabel'] ?? 'Online').toString(),
+          : presence.color,
+      statusLabel: (rawThread['statusLabel'] ?? presence.label).toString(),
       favoriteGame:
           (rawThread['favoriteGame'] ?? rawThread['favorite_game'] ?? 'TCG')
               .toString(),
       lastTime: (rawThread['lastTime'] ??
+              rawThread['last_time'] ??
               (parsedMessages.isNotEmpty ? parsedMessages.last.timestamp : ''))
           .toString(),
       unreadCount:

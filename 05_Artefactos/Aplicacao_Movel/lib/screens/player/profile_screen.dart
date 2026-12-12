@@ -170,7 +170,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
     );
     Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => DirectMessageScreen(thread: thread)),
+      MaterialPageRoute(
+        builder: (_) => DirectMessageScreen(
+          thread: thread,
+          otherUserId: _targetUserId,
+        ),
+      ),
     );
   }
 
