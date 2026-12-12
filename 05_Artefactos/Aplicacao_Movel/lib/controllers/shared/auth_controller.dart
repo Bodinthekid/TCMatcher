@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../services/shared/app_polling_manager.dart';
 import '../../services/shared/auth_services.dart';
 
 class AuthController extends ChangeNotifier {
@@ -18,13 +19,21 @@ class AuthController extends ChangeNotifier {
   static String? get currentToken => _token;
   String? get token => _token;
 
+  bool get isAuthenticated =>
+      _token != null &&
+      _token!.isNotEmpty &&
+      (_accountType == 'PLAYER' || _accountType == 'STORE');
+
   void _clearLocalState() {
     _accountType = null;
     _currentUserId = null;
     _token = null;
   }
 
-  Future<bool> _runAction(Future<void> Function() action, {bool clearOnFail = false}) async {
+  Future<bool> _runAction(
+    Future<void> Function() action, {
+    bool clearOnFail = false,
+  }) async {
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -46,26 +55,49 @@ class AuthController extends ChangeNotifier {
     required String name,
     required String email,
     required String password,
-  }) => _runAction(() => AuthService.registerPlayerAPI(name: name, email: email, password: password));
+  }) =>
+      _runAction(
+        () => AuthService.registerPlayerAPI(
+          name: name,
+          email: email,
+          password: password,
+        ),
+      );
 
   Future<bool> registerStore({
     required String storeName,
     required String email,
     required String password,
     required String address,
-  }) => _runAction(() => AuthService.registerStoreAPI(
-        storeName: storeName, email: email, password: password, address: address,
-      ));
+  }) =>
+      _runAction(
+        () => AuthService.registerStoreAPI(
+          storeName: storeName,
+          email: email,
+          password: password,
+          address: address,
+        ),
+      );
 
-  Future<bool> loginUser({required String email, required String password}) {
+  Future<bool> loginUser({
+    required String email,
+    required String password,
+  }) {
     _clearLocalState();
     return _runAction(() async {
-      final data = await AuthService.loginAPI(email: email, password: password);
+      final data = await AuthService.loginAPI(
+        email: email,
+        password: password,
+      );
       final user = data['user'];
       final type = user is Map ? user['account_type'] : null;
       final receivedToken = data['token'];
-      if (user is! Map) throw Exception('Resposta de autenticação inválida.');
-      if (type != 'PLAYER' && type != 'STORE') throw Exception('Tipo de conta desconhecido.');
+      if (user is! Map) {
+        throw Exception('Resposta de autenticação inválida.');
+      }
+      if (type != 'PLAYER' && type != 'STORE') {
+        throw Exception('Tipo de conta desconhecido.');
+      }
       if (receivedToken is! String || receivedToken.isEmpty) {
         throw Exception('Token de autenticação não recebido do servidor.');
       }
@@ -80,7 +112,10 @@ class AuthController extends ChangeNotifier {
         final restored = await AuthService.restoreSession();
         final type = AuthService.currentAccountType;
         final token = AuthService.currentToken;
-        if (!restored || token == null || token.isEmpty || (type != 'PLAYER' && type != 'STORE')) {
+        if (!restored ||
+            token == null ||
+            token.isEmpty ||
+            (type != 'PLAYER' && type != 'STORE')) {
           await AuthService.clearSession();
           throw Exception('Sessão inválida.');
         }
@@ -90,6 +125,7 @@ class AuthController extends ChangeNotifier {
       }, clearOnFail: true);
 
   Future<void> logout() async {
+    AppPollingManager.instance.stopAll(clearCallbacks: true);
     _clearLocalState();
     _errorMessage = null;
     await AuthService.clearSession();

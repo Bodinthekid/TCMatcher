@@ -6,9 +6,12 @@ import 'community_channel_chat_view.dart';
 import 'community_dm_chat_view.dart';
 import 'player_community_hub_view.dart';
 
+/// Roteador visual da área de comunidades do jogador.
 class PlayerCommunityActiveView extends StatelessWidget {
   final List<PlayerStoreCommunity> stores;
   final List<DirectMessageThread> dmThreads;
+  // Contactos conectados vindos do controller para iniciar novas DMs.
+  final List<Map<String, dynamic>> dmContacts;
   final PlayerStoreCommunity? selectedStore;
   final String? selectedStoreId;
   final CommunityChannel? activeChannel;
@@ -23,12 +26,19 @@ class PlayerCommunityActiveView extends StatelessWidget {
   final ValueChanged<PlayerStoreCommunity> onSelectStore;
   final VoidCallback onDiscoverStoresTap;
   final ValueChanged<DirectMessageThread> onThreadTap;
+  // Callback ao iniciar nova DM a partir de um contacto conectado.
+  final ValueChanged<DirectMessageThread>? onStartNewDm;
   final ValueChanged<CommunityChannel> onChannelSelected;
+  // Abre o ecrã dedicado de gestão/detalhes da comunidade selecionada.
+  final ValueChanged<PlayerStoreCommunity>? onOpenCommunityManagementTap;
+  // Reordena as comunidades no rail (long-press de 3s + arrastar).
+  final void Function(int oldIndex, int newIndex)? onReorderStores;
 
   const PlayerCommunityActiveView({
     super.key,
     required this.stores,
     required this.dmThreads,
+    this.dmContacts = const [],
     required this.selectedStore,
     required this.selectedStoreId,
     required this.activeChannel,
@@ -43,11 +53,15 @@ class PlayerCommunityActiveView extends StatelessWidget {
     required this.onSelectStore,
     required this.onDiscoverStoresTap,
     required this.onThreadTap,
+    this.onStartNewDm,
     required this.onChannelSelected,
+    this.onOpenCommunityManagementTap,
+    this.onReorderStores,
   });
 
   @override
   Widget build(BuildContext context) {
+    // 1) DM aberta: mostra o chat de mensagem direta.
     if (activeDm != null) {
       return CommunityDmChatView(
         key: ValueKey('dm_${activeDm!.id}'),
@@ -58,6 +72,7 @@ class PlayerCommunityActiveView extends StatelessWidget {
       );
     }
 
+    // 2) Canal aberto numa comunidade: mostra o chat do canal.
     if (selectedStore != null && activeChannel != null) {
       return CommunityChannelChatView(
         key: ValueKey('ch_${activeChannel!.id}'),
@@ -82,10 +97,12 @@ class PlayerCommunityActiveView extends StatelessWidget {
       );
     }
 
+    // 3) Caso contrário: mostra o hub (rail de comunidades + painel).
     return PlayerCommunityHubView(
       key: const ValueKey('community_hub'),
       stores: stores,
       dmThreads: dmThreads,
+      dmContacts: dmContacts,
       selectedStore: selectedStore,
       selectedStoreId: selectedStoreId,
       activeChannelId: activeChannelId,
@@ -93,7 +110,9 @@ class PlayerCommunityActiveView extends StatelessWidget {
       onSelectStore: onSelectStore,
       onDiscoverStoresTap: onDiscoverStoresTap,
       onThreadTap: onThreadTap,
+      onStartNewDm: onStartNewDm,
       onChannelSelected: onChannelSelected,
+      onOpenCommunityManagementTap: onOpenCommunityManagementTap,
     );
   }
 }

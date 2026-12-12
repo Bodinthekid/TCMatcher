@@ -15,7 +15,12 @@ class DmThreadService {
     required String statusLabel,
     required Color statusColor,
   }) {
-    final cleanUsername = handle.split(' · ').first.replaceFirst('@', '').trim().toLowerCase();
+    final cleanUsername = handle
+        .split(' · ')
+        .first
+        .replaceFirst('@', '')
+        .trim()
+        .toLowerCase();
     final normalizedName = playerName.trim().toLowerCase();
 
     for (final t in _threads) {
@@ -28,7 +33,9 @@ class DmThreadService {
     final created = DirectMessageThread(
       id: 'dm_${DateTime.now().millisecondsSinceEpoch}',
       playerName: playerName,
-      username: cleanUsername.isEmpty ? normalizedName.replaceAll(' ', '') : cleanUsername,
+      username: cleanUsername.isEmpty
+          ? normalizedName.replaceAll(' ', '')
+          : cleanUsername,
       avatarUrl: avatarUrl,
       statusColor: statusColor,
       statusLabel: statusLabel,
@@ -38,5 +45,14 @@ class DmThreadService {
     );
     _threads.insert(0, created);
     return created;
+  }
+
+  static void upsertThread(DirectMessageThread thread) {
+    final index = _threads.indexWhere((t) => t.id == thread.id);
+    if (index >= 0) {
+      _threads[index] = thread;
+    } else {
+      _threads.insert(0, thread);
+    }
   }
 }

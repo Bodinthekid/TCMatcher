@@ -12,7 +12,8 @@ class MatchmakingHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Column(
+        Expanded(
+          child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
@@ -27,10 +28,14 @@ class MatchmakingHeader extends StatelessWidget {
             const SizedBox(height: 4),
             Text(
               'Find a match',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
           ],
         ),
+        ),
+        const SizedBox(width: 12),
         HeaderIconButton(icon: Icons.settings_outlined, onTap: onSettingsTap),
       ],
     );

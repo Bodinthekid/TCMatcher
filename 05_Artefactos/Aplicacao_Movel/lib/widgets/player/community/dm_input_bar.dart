@@ -6,11 +6,15 @@ class DmInputBar extends StatelessWidget {
   final String username;
   final VoidCallback onSend;
 
+  /// Texto de ajuda opcional (por omissão: "Message @username").
+  final String? hintText;
+
   const DmInputBar({
     super.key,
     required this.controller,
     required this.username,
     required this.onSend,
+    this.hintText,
   });
 
   @override
@@ -39,7 +43,7 @@ class DmInputBar extends StatelessWidget {
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => onSend(),
                 decoration: InputDecoration(
-                  hintText: 'Message @$username',
+                  hintText: hintText ?? 'Message @$username',
                   hintStyle: const TextStyle(
                     color: AppColors.textMuted,
                     fontSize: 13.5,

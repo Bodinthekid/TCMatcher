@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
+import '../../services/shared/avatar_services.dart';
 import '../../theme/app_colors.dart';
 
 class UserAvatar extends StatelessWidget {
-  final String imageUrl;
+  final String? imageUrl;
   final double size;
   final Color statusColor;
 
@@ -13,22 +14,39 @@ class UserAvatar extends StatelessWidget {
     required this.statusColor,
   });
 
+  Widget _placeholder() => Container(
+        width: size,
+        height: size,
+        decoration: const BoxDecoration(
+          shape: BoxShape.circle,
+          color: AppColors.surfaceLight,
+        ),
+        child: Icon(
+          Icons.person,
+          color: AppColors.textMuted,
+          size: size * 0.55,
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
+    // URL vazia/inválida (ex.: '' -> file:///) cai no placeholder em vez de
+    // gerar erro no NetworkImage.
+    final resolvedUrl = AvatarService.resolveAvatarUrl(imageUrl);
+
     return Stack(
       children: [
-        Container(
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: AppColors.surfaceLight,
-            image: DecorationImage(
-              image: NetworkImage(imageUrl),
-              fit: BoxFit.cover,
-            ),
-          ),
-        ),
+        resolvedUrl == null
+            ? _placeholder()
+            : ClipOval(
+                child: Image.network(
+                  resolvedUrl,
+                  width: size,
+                  height: size,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => _placeholder(),
+                ),
+              ),
         Positioned(
           right: 0,
           bottom: 0,

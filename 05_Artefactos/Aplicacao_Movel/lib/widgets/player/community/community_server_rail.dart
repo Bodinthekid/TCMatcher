@@ -22,8 +22,11 @@ class CommunityServerRail extends StatelessWidget {
     required this.onDiscoverStoresTap,
   });
 
-  Widget _buildInitialsBox(PlayerStoreCommunity store, bool isSelected) => Container(
-        color: isSelected ? store.accentColor : store.accentColor.withValues(alpha: 0.22),
+  Widget _buildInitialsBox(PlayerStoreCommunity store, bool isSelected) =>
+      Container(
+        color: isSelected
+            ? store.accentColor
+            : store.accentColor.withValues(alpha: 0.22),
         alignment: Alignment.center,
         child: Text(
           store.initials,
@@ -54,42 +57,69 @@ class CommunityServerRail extends StatelessWidget {
       child: Column(
         children: [
           const SizedBox(height: 10),
+          // DMs: fixo no topo.
           RailItemButton(
             isSelected: isDmsSelected,
             hasUnread: unreadDmCount > 0,
             onTap: onSelectDms,
-            child: CommunityDmRailIcon(isSelected: isDmsSelected, hasUnread: unreadDmCount > 0),
+            child: CommunityDmRailIcon(
+              isSelected: isDmsSelected,
+              hasUnread: unreadDmCount > 0,
+            ),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-            child: Divider(color: AppColors.cardBorder, height: 1, thickness: 1.2),
+            child: Divider(
+              color: AppColors.cardBorder,
+              height: 1,
+              thickness: 1.2,
+            ),
           ),
+          // Lista de comunidades com scroll normal.
           Expanded(
-            child: ListView.separated(
-              padding: const EdgeInsets.only(bottom: 16),
-              itemCount: stores.length + 1,
-              separatorBuilder: (_, _) => const SizedBox(height: 6),
-              itemBuilder: (_, i) {
-                if (i == stores.length) {
-                  return RailItemButton(
-                    isSelected: false,
-                    hasUnread: false,
-                    onTap: onDiscoverStoresTap,
-                    child: const ColoredBox(
-                      color: AppColors.surfaceLight,
-                      child: Icon(Icons.add_rounded, color: AppColors.accentCyan, size: 24),
-                    ),
-                  );
-                }
-                final store = stores[i];
+            child: ListView.builder(
+              padding: EdgeInsets.zero,
+              itemCount: stores.length,
+              itemBuilder: (context, index) {
+                final store = stores[index];
                 final selected = selectedStoreId == store.id;
-                return RailItemButton(
-                  isSelected: selected,
-                  hasUnread: store.unreadCount > 0,
-                  onTap: () => onSelectStore(store),
-                  child: _buildStoreIcon(store, selected),
+
+                return Padding(
+                  key: ValueKey('rail_store_${store.id}'),
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: RailItemButton(
+                    isSelected: selected,
+                    hasUnread: store.unreadCount > 0,
+                    onTap: () => onSelectStore(store),
+                    child: _buildStoreIcon(store, selected),
+                  ),
                 );
               },
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+            child: Divider(
+              color: AppColors.cardBorder,
+              height: 1,
+              thickness: 1.2,
+            ),
+          ),
+          // Botão "+": fixo no fundo, fora da lista.
+          Padding(
+            padding: const EdgeInsets.only(bottom: 14),
+            child: RailItemButton(
+              isSelected: false,
+              hasUnread: false,
+              onTap: onDiscoverStoresTap,
+              child: const ColoredBox(
+                color: AppColors.surfaceLight,
+                child: Icon(
+                  Icons.add_rounded,
+                  color: AppColors.accentCyan,
+                  size: 24,
+                ),
+              ),
             ),
           ),
         ],

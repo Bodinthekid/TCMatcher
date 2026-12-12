@@ -18,6 +18,9 @@ class AppBottomNavBar extends StatelessWidget {
   final FontWeight selectedFontWeight;
   final double splashRadius;
 
+  /// Número a mostrar num badge por índice de aba (ex.: {1: 2}).
+  final Map<int, int> badges;
+
   const AppBottomNavBar({
     super.key,
     required this.currentIndex,
@@ -27,6 +30,7 @@ class AppBottomNavBar extends StatelessWidget {
     this.labelFontSize = 10.5,
     this.selectedFontWeight = FontWeight.w600,
     this.splashRadius = 26,
+    this.badges = const {},
   });
 
   @override
@@ -57,7 +61,12 @@ class AppBottomNavBar extends StatelessWidget {
                       child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(item.icon, size: item.iconSize, color: color),
+                          Badge(
+                            isLabelVisible: (badges[i] ?? 0) > 0,
+                            backgroundColor: AppColors.errorRed,
+                            label: Text('${badges[i] ?? 0}'),
+                            child: Icon(item.icon, size: item.iconSize, color: color),
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             item.label,

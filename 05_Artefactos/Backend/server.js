@@ -20,7 +20,10 @@ const storeRoutes = require('./src/routes/storeRoutes');
 const tournamentRoutes = require('./src/routes/tournamentRoutes');
 const playerRoutes = require('./src/routes/playerRoutes');
 const connectionRoutes = require('./src/routes/connectionRoutes');
-const notificationRoutes = require('./src/routes/notificationRoutes');
+const communityRoutes = require('./src/routes/communityRoutes');
+const messageRoutes = require('./src/routes/messageRoutes');
+const matchmakingRoutes = require('./src/routes/matchmakingRoutes');
+const matchRoutes = require('./src/routes/matchRoutes');
 
 // Registar rotas na aplicação
 app.use('/api/users', userRoutes);
@@ -28,7 +31,11 @@ app.use('/api/stores', storeRoutes);
 app.use('/api/tournaments', tournamentRoutes);
 app.use('/api/players', playerRoutes);
 app.use('/api/connections', connectionRoutes);
-app.use('/api/notifications', notificationRoutes);
+app.use('/api/communities', communityRoutes);
+app.use('/api/messages', messageRoutes);
+app.use('/api/matchmaking', matchmakingRoutes);
+app.use('/api/matches', matchRoutes);
+
 
 // Rota de teste básica para verificar se o servidor está vivo
 app.get('/', (req, res) => {

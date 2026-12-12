@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../controllers/player/match_controller.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/app_bottom_nav_bar.dart';
 import 'discover_screen.dart';
@@ -38,6 +39,19 @@ class _MainShellState extends State<MainShell> {
     AppBottomNavItem(icon: Icons.person_outline, label: 'Profile', iconSize: 22),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    // Convites e partidas: atualiza a cada 8 s enquanto o jogador está na app.
+    MatchController.instance.startPolling();
+  }
+
+  @override
+  void dispose() {
+    MatchController.instance.stopPolling();
+    super.dispose();
+  }
+
   void _onTabTap(int index) {
     if (index == _currentIndex) {
       _navigatorKeys[index].currentState?.popUntil((route) => route.isFirst);
@@ -69,14 +83,19 @@ class _MainShellState extends State<MainShell> {
             ),
           ),
         ),
-        bottomNavigationBar: AppBottomNavBar(
-          currentIndex: safeIndex,
-          onTap: _onTabTap,
-          items: _navItems,
-          selectedColor: AppColors.primaryPurple,
-          labelFontSize: 10.5,
-          selectedFontWeight: FontWeight.w600,
-          splashRadius: 26,
+        bottomNavigationBar: ListenableBuilder(
+          listenable: MatchController.instance,
+          builder: (context, _) => AppBottomNavBar(
+            currentIndex: safeIndex,
+            onTap: _onTabTap,
+            items: _navItems,
+            selectedColor: AppColors.primaryPurple,
+            labelFontSize: 10.5,
+            selectedFontWeight: FontWeight.w600,
+            splashRadius: 26,
+            // Badge na aba Matches com os convites por responder.
+            badges: {1: MatchController.instance.incomingInviteCount},
+          ),
         ),
       ),
     );

@@ -1,0 +1,36 @@
+const express = require('express');
+const rateLimit = require('express-rate-limit');
+const auth = require('../middleware/auth');
+const matchController = require('../controllers/matchController');
+
+const router = express.Router();
+
+const matchesLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Demasiados pedidos. Tenta novamente dentro de instantes.' },
+});
+
+router.use(auth, matchesLimiter);
+
+router.post('/', matchController.createMatch);
+router.get('/active', matchController.getMyActiveMatches);
+router.post('/:id/accept', matchController.acceptMatch);
+router.post('/:id/decline', matchController.declineMatch);
+router.post('/:id/start', matchController.startMatch);
+router.post('/:id/cancel', matchController.cancelMatch);
+
+// Chat da mesa (limite próprio: o app atualiza a conversa a cada 3 s)
+const chatLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 40,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Demasiadas mensagens. Espera um pouco.' },
+});
+router.get('/:id/messages', matchController.getChatMessages);
+router.post('/:id/messages', chatLimiter, matchController.sendChatMessage);
+
+module.exports = router;
