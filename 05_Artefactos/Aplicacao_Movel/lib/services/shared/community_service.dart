@@ -86,7 +86,7 @@ class CommunityService {
         ? Uri.parse('$baseUrl/communities?joined=true')
         : Uri.parse('$baseUrl/communities');
 
-    final response = await http.get(uri, headers: headers);
+    final response = await ApiHttpClient.send(() => http.get(uri, headers: headers));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -103,7 +103,7 @@ class CommunityService {
     bool isPrivate = false,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.post(
+    final response = await ApiHttpClient.send(() => http.post(
       Uri.parse('$baseUrl/communities'),
       headers: headers,
       body: jsonEncode({
@@ -112,7 +112,7 @@ class CommunityService {
         'game_id': gameId,
         'is_private': isPrivate ? 1 : 0,
       }),
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -130,7 +130,7 @@ class CommunityService {
     bool isPrivate = false,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.put(
+    final response = await ApiHttpClient.send(() => http.put(
       Uri.parse('$baseUrl/communities/$communityId'),
       headers: headers,
       body: jsonEncode({
@@ -139,7 +139,7 @@ class CommunityService {
         'game_id': gameId,
         'is_private': isPrivate ? 1 : 0,
       }),
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -151,10 +151,10 @@ class CommunityService {
 
   static Future<Map<String, dynamic>> joinCommunity(int communityId) async {
     final headers = await _authHeaders();
-    final response = await http.post(
+    final response = await ApiHttpClient.send(() => http.post(
       Uri.parse('$baseUrl/communities/$communityId/join'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -166,10 +166,10 @@ class CommunityService {
 
   static Future<void> leaveCommunity(int communityId) async {
     final headers = await _authHeaders();
-    final response = await http.post(
+    final response = await ApiHttpClient.send(() => http.post(
       Uri.parse('$baseUrl/communities/$communityId/leave'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -179,10 +179,10 @@ class CommunityService {
 
   static Future<void> deleteCommunity(int communityId) async {
     final headers = await _authHeaders();
-    final response = await http.delete(
+    final response = await ApiHttpClient.send(() => http.delete(
       Uri.parse('$baseUrl/communities/$communityId'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -194,10 +194,10 @@ class CommunityService {
 
   static Future<List<dynamic>> fetchCommunityMembers(int communityId) async {
     final headers = await _authHeaders();
-    final response = await http.get(
+    final response = await ApiHttpClient.send(() => http.get(
       Uri.parse('$baseUrl/communities/$communityId/members'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -212,10 +212,10 @@ class CommunityService {
     required int memberId,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.delete(
+    final response = await ApiHttpClient.send(() => http.delete(
       Uri.parse('$baseUrl/communities/$communityId/members/$memberId'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -227,10 +227,10 @@ class CommunityService {
 
   static Future<List<dynamic>> fetchChannels(int communityId) async {
     final headers = await _authHeaders();
-    final response = await http.get(
+    final response = await ApiHttpClient.send(() => http.get(
       Uri.parse('$baseUrl/communities/$communityId/channels'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -246,14 +246,14 @@ class CommunityService {
     String category = 'General',
   }) async {
     final headers = await _authHeaders();
-    final response = await http.post(
+    final response = await ApiHttpClient.send(() => http.post(
       Uri.parse('$baseUrl/communities/$communityId/channels'),
       headers: headers,
       body: jsonEncode({
         'name': name.trim(),
         'category': category.trim().isEmpty ? 'General' : category.trim(),
       }),
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -268,10 +268,10 @@ class CommunityService {
     required int channelId,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.delete(
+    final response = await ApiHttpClient.send(() => http.delete(
       Uri.parse('$baseUrl/communities/$communityId/channels/$channelId'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -286,12 +286,12 @@ class CommunityService {
     required int channelId,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.get(
+    final response = await ApiHttpClient.send(() => http.get(
       Uri.parse(
         '$baseUrl/communities/$communityId/channels/$channelId/messages',
       ),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -307,13 +307,13 @@ class CommunityService {
     required String content,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.post(
+    final response = await ApiHttpClient.send(() => http.post(
       Uri.parse(
         '$baseUrl/communities/$communityId/channels/$channelId/messages',
       ),
       headers: headers,
       body: jsonEncode({'content': content.trim()}),
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -327,10 +327,10 @@ class CommunityService {
 
   static Future<List<dynamic>> fetchDirectThreads() async {
     final headers = await _authHeaders();
-    final response = await http.get(
+    final response = await ApiHttpClient.send(() => http.get(
       Uri.parse('$baseUrl/messages/dm/threads'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -342,10 +342,10 @@ class CommunityService {
 
   static Future<List<dynamic>> fetchDmContacts() async {
     final headers = await _authHeaders();
-    final response = await http.get(
+    final response = await ApiHttpClient.send(() => http.get(
       Uri.parse('$baseUrl/messages/dm/contacts'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -357,10 +357,10 @@ class CommunityService {
 
   static Future<List<dynamic>> fetchDirectMessages(int otherUserId) async {
     final headers = await _authHeaders();
-    final response = await http.get(
+    final response = await ApiHttpClient.send(() => http.get(
       Uri.parse('$baseUrl/messages/dm/$otherUserId'),
       headers: headers,
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {
@@ -375,11 +375,11 @@ class CommunityService {
     required String content,
   }) async {
     final headers = await _authHeaders();
-    final response = await http.post(
+    final response = await ApiHttpClient.send(() => http.post(
       Uri.parse('$baseUrl/messages/dm/$otherUserId'),
       headers: headers,
       body: jsonEncode({'content': content.trim()}),
-    );
+    ));
     final decoded = _tryDecode(response.body);
 
     if (response.statusCode < 200 || response.statusCode >= 300) {

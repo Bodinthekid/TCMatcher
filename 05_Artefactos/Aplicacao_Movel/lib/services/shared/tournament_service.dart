@@ -1,32 +1,35 @@
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
+import 'api_http_client.dart';
+import 'auth_services.dart';
 
 class TournamentService {
-  static String get baseUrl =>
-      dotenv.env['API_BASE_URL'] ?? 'http://localhost:3000/api';
+  static String get baseUrl => ApiHttpClient.baseUrl;
+
+  static Map<String, String> _headers() {
+    final token = AuthService.currentToken;
+    return {
+      'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+    };
+  }
 
   static Future<dynamic> postTournament(Map<String, dynamic> bodyData) async {
-    try {
-      final response = await http.post(
-        Uri.parse('$baseUrl/tournaments'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(bodyData),
-      );
-      return jsonDecode(response.body);
-    } catch (e) {
-      debugPrint('Erro de rede: $e');
-      return null;
-    }
+    return post('/tournaments', bodyData);
   }
 
   static Future<List<dynamic>> fetchTournaments() async {
     try {
-      final response = await http.get(Uri.parse('$baseUrl/tournaments'));
+      final response = await ApiHttpClient.send(
+        () => http.get(
+          Uri.parse('$baseUrl/tournaments'),
+          headers: _headers(),
+        ),
+      );
       final data = jsonDecode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
-        return data['tournaments'];
+        return data['tournaments'] is List ? data['tournaments'] : [];
       }
       return [];
     } catch (e) {
@@ -37,9 +40,11 @@ class TournamentService {
 
   static Future<dynamic> get(String endpoint) async {
     try {
-      final response = await http.get(
-        Uri.parse('$baseUrl$endpoint'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await ApiHttpClient.send(
+        () => http.get(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: _headers(),
+        ),
       );
       return jsonDecode(response.body);
     } catch (e) {
@@ -53,10 +58,12 @@ class TournamentService {
     Map<String, dynamic> bodyData,
   ) async {
     try {
-      final response = await http.post(
-        Uri.parse('$baseUrl$endpoint'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(bodyData),
+      final response = await ApiHttpClient.send(
+        () => http.post(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: _headers(),
+          body: jsonEncode(bodyData),
+        ),
       );
       return jsonDecode(response.body);
     } catch (e) {
@@ -70,10 +77,12 @@ class TournamentService {
     Map<String, dynamic> bodyData,
   ) async {
     try {
-      final response = await http.put(
-        Uri.parse('$baseUrl$endpoint'),
-        headers: {'Content-Type': 'application/json'},
-        body: jsonEncode(bodyData),
+      final response = await ApiHttpClient.send(
+        () => http.put(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: _headers(),
+          body: jsonEncode(bodyData),
+        ),
       );
       return jsonDecode(response.body);
     } catch (e) {
@@ -84,9 +93,11 @@ class TournamentService {
 
   static Future<dynamic> delete(String endpoint) async {
     try {
-      final response = await http.delete(
-        Uri.parse('$baseUrl$endpoint'),
-        headers: {'Content-Type': 'application/json'},
+      final response = await ApiHttpClient.send(
+        () => http.delete(
+          Uri.parse('$baseUrl$endpoint'),
+          headers: _headers(),
+        ),
       );
       return jsonDecode(response.body);
     } catch (e) {

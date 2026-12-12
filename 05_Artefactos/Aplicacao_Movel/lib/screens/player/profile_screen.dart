@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../controllers/player/connection_controller.dart';
+import '../../controllers/player/player_presence_controller.dart';
 import '../../data/player/mock_player_profiles.dart';
 import '../../models/player/connection_models.dart';
 import '../../services/player/dm_thread_service.dart';
@@ -94,6 +95,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (!_isOwnProfile) return;
     try {
       final profile = await PlayerService.getMyProfile();
+      PlayerPresenceController.instance.syncFromProfileMap(profile);
       if (!mounted) return;
       final name = (profile['name'] as String?)?.trim();
       final username = (profile['username'] as String?)?.trim();
@@ -142,8 +144,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
     if (targetId == null || targetId <= 0) {
       _connectionController.toggleLocalRequest();
       if (!mounted) return;
-      final sent =
-          _connectionController.relationStatus == ConnectionRelationStatus.pendingSent;
+      final sent = _connectionController.relationStatus ==
+          ConnectionRelationStatus.pendingSent;
       _showSnack(sent ? 'Connection request sent!' : 'Request cancelled.');
       return;
     }
@@ -155,7 +157,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } else if (status == ConnectionRelationStatus.pendingReceived) {
       final connId = _connectionController.relationConnectionId;
       if (connId != null) {
-        ok = await _connectionController.respondToRequest(connId, accept: true);
+        ok = await _connectionController.respondToRequest(
+          connId,
+          accept: true,
+          reloadUserId: targetId,
+        );
       }
     } else {
       ok = await _connectionController.removeConnection(targetId);
@@ -255,9 +261,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   isConnectionSubmitting: _connectionController.isSubmitting,
                 ),
                 const SizedBox(height: 22),
-                ProfileFavoriteGames(isEditable: _isOwnProfile),
+                ProfileFavoriteGames(
+                  isEditable: _isOwnProfile,
+                  gameIds: _isOwnProfile ? null : profileData.favoriteGameIds,
+                ),
                 const SizedBox(height: 18),
-                ProfileContentTabs(profileData: profileData),
+                ProfileContentTabs(
+                  profileData: profileData,
+                  isOwnProfile: _isOwnProfile,
+                ),
                 const SizedBox(height: 24),
               ],
             ),

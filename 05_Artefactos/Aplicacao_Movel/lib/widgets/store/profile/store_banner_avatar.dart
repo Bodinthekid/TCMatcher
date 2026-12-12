@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
@@ -17,6 +18,40 @@ class StoreBannerAvatar extends StatelessWidget {
     required this.onTap,
   });
 
+  Widget _fallback() => Container(
+        color: AppColors.surfaceLight,
+        child: const Icon(
+          Icons.storefront_rounded,
+          color: AppColors.accentCyan,
+          size: 36,
+        ),
+      );
+
+  Widget _buildAvatarImage() {
+    final clean = avatarUrl.trim();
+    if (clean.isEmpty) return _fallback();
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return Image.network(
+        clean,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallback(),
+      );
+    }
+    final file = File(clean);
+    if (file.existsSync()) {
+      return Image.file(
+        file,
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => _fallback(),
+      );
+    }
+    return _fallback();
+  }
+
   @override
   Widget build(BuildContext context) {
     final totalSize = size + (ring * 2);
@@ -31,22 +66,7 @@ class StoreBannerAvatar extends StatelessWidget {
           color: AppColors.background,
           shape: BoxShape.circle,
         ),
-        child: ClipOval(
-          child: Image.network(
-            avatarUrl,
-            width: size,
-            height: size,
-            fit: BoxFit.cover,
-            errorBuilder: (_, _, _) => Container(
-              color: AppColors.surfaceLight,
-              child: const Icon(
-                Icons.storefront_rounded,
-                color: AppColors.accentCyan,
-                size: 36,
-              ),
-            ),
-          ),
-        ),
+        child: ClipOval(child: _buildAvatarImage()),
       ),
     );
   }

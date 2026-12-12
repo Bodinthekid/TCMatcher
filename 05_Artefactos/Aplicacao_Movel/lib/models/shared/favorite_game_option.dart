@@ -23,7 +23,7 @@ const List<FavoriteGameOption> kFavoriteGameOptions = [
   FavoriteGameOption(
     id: 'pokemon',
     apiId: 2,
-    label: 'PokÃ©mon',
+    label: 'Pokémon',
     icon: Icons.catching_pokemon,
     color: AppColors.pokemonGold,
   ),

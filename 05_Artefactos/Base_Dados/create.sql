@@ -7,7 +7,7 @@
 -- NOTA: sem ENUMs. Os valores fixos vivem em tabelas de referência (lookup)
 --       com ids explícitos, iguais em todos os ambientes.
 --
--- VERSÃO: 2.0 (matchmaking + chat da mesa)
+-- VERSÃO: 2.0 (matchmaking + chat da mesa + comunidades + notificações)
 -- USO:    só cria a estrutura (tabelas e índices), numa base de dados NOVA.
 --         Os dados de referência (tipos, estados, jogos, formatos) estão em
 --         seed.sql, que se corre a seguir. Ver README.md na pasta 05_Artefactos.
@@ -52,50 +52,26 @@ CREATE TABLE IF NOT EXISTS connection_statuses (
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
--- 0.5 Estados de presença do jogador
+-- 0.5 Estados de presença do jogador (1 = ONLINE, 2 = AVAILABLE_TO_PLAY, 3 = OFFLINE)
 CREATE TABLE IF NOT EXISTS presence_statuses (
     id TINYINT UNSIGNED PRIMARY KEY,
     code VARCHAR(25) NOT NULL UNIQUE,
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
--- 0.5 Tipos de notificação
+-- 0.6 Tipos de notificação
 CREATE TABLE IF NOT EXISTS notification_types (
     id TINYINT UNSIGNED PRIMARY KEY,
     code VARCHAR(20) NOT NULL UNIQUE,
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO notification_types (id, code, name) VALUES
-    (1, 'GENERAL',    'Geral'),
-    (2, 'CONNECTION', 'Conexão'),
-    (3, 'MATCH',      'Partida'),
-    (4, 'TOURNAMENT', 'Torneio'),
-    (5, 'REVIEW',     'Avaliação');
-
--- 0.6 Estilos de jogo para matchmaking
+-- 0.7 Estilos de jogo para matchmaking
 CREATE TABLE IF NOT EXISTS play_styles (
     id TINYINT UNSIGNED PRIMARY KEY,
     code VARCHAR(20) NOT NULL UNIQUE,
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
-
-INSERT IGNORE INTO play_styles (id, code, name) VALUES
-    (1, 'CASUAL',      'Casual'),
-    (2, 'COMPETITIVE', 'Competitivo'),
-    (3, 'ANY',         'Qualquer');
-
--- 0.7 Estados de presença (1 = Offline, 2 = Online, 3 = Available to Play)
-CREATE TABLE IF NOT EXISTS presence_statuses (
-    id TINYINT UNSIGNED PRIMARY KEY,
-    code VARCHAR(25) NOT NULL UNIQUE,
-    name VARCHAR(50) NOT NULL
-) ENGINE=InnoDB;
-
-INSERT IGNORE INTO presence_statuses (id, code, name) VALUES
-    (1, 'OFFLINE',           'Offline'),
-    (2, 'ONLINE',            'Online'),
-    (3, 'AVAILABLE_TO_PLAY', 'Available to Play');
 
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
@@ -251,13 +227,16 @@ CREATE TABLE IF NOT EXISTS tournament_participants (
     user_id INT NOT NULL,
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_participation UNIQUE (tournament_id, user_id),
-    FOREIGN KEY (tournament_id) REFERENCES tournaments(id) ON DELETE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
 -- 9. MATCHMAKING: partidas 1x1 e multiplayer
 -- ----------------------------------------------------------------------------
+
 -- 9.1 Estados de uma partida
 CREATE TABLE IF NOT EXISTS match_statuses (
     id TINYINT UNSIGNED PRIMARY KEY,
@@ -378,7 +357,7 @@ CREATE TABLE IF NOT EXISTS match_ratings (
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (match_id, rater_id, rated_id),
     CONSTRAINT chk_rating_stars CHECK (stars BETWEEN 1 AND 5),
-    -- (rater_id <> rated_id é validado no backend: o MySQL não aceita CHECK
+    -- (rater_id <> rated_id é validado no backend: o MySQL 8 não aceita CHECK
     --  em colunas com ON DELETE/UPDATE CASCADE)
     FOREIGN KEY (match_id) REFERENCES matches(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
@@ -421,8 +400,11 @@ CREATE TABLE IF NOT EXISTS chat_messages (
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
+CREATE INDEX idx_chat_messages_pair ON chat_messages(sender_id, receiver_id, sent_at);
+CREATE INDEX idx_chat_messages_unread ON chat_messages(receiver_id, is_read);
+
 -- ----------------------------------------------------------------------------
--- 11. TABELA DE LOCALIZACAO PLAYER player_locations
+-- 11. TABELA DE LOCALIZAÇÃO DO JOGADOR: player_locations
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS player_locations (
     user_id INT PRIMARY KEY,
@@ -451,7 +433,8 @@ CREATE TABLE IF NOT EXISTS user_connections (
     status_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- 1 = PENDING
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    CONSTRAINT chk_different_connection_users CHECK (requester_id <> addressee_id),
+    -- (requester_id <> addressee_id é validado no backend: o MySQL 8 não aceita CHECK
+    --  em colunas com ON DELETE/UPDATE CASCADE - erro 3823)
     FOREIGN KEY (requester_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (addressee_id) REFERENCES users(id)
@@ -478,7 +461,12 @@ CREATE TABLE IF NOT EXISTS notifications (
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (type_id) REFERENCES notification_types(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
--- 13. COMUNIDADES (criadas por qualquer utilizador autenticado: PLAYER ou STORE)
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_notifications_user_created ON notifications(user_id, created_at);
+
+-- ----------------------------------------------------------------------------
+-- 14. COMUNIDADES (criadas por qualquer utilizador autenticado: PLAYER ou STORE)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS communities (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -496,14 +484,11 @@ CREATE TABLE IF NOT EXISTS communities (
         ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
--- Caso a tabela 'communities' já exista sem 'icon_url', este ALTER adiciona a coluna:
--- ALTER TABLE communities ADD COLUMN icon_url VARCHAR(255) NULL AFTER description;
-
 CREATE INDEX idx_communities_owner ON communities(owner_id);
 CREATE INDEX idx_communities_game ON communities(game_id);
 
 -- ----------------------------------------------------------------------------
--- 14. MEMBROS DA COMUNIDADE
+-- 15. MEMBROS DA COMUNIDADE
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS community_members (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -521,7 +506,7 @@ CREATE TABLE IF NOT EXISTS community_members (
 CREATE INDEX idx_cm_user ON community_members(user_id);
 
 -- ----------------------------------------------------------------------------
--- 14.1. PEDIDOS DE ENTRADA EM COMUNIDADES PRIVADAS (aprovação do criador)
+-- 15.1. PEDIDOS DE ENTRADA EM COMUNIDADES PRIVADAS (aprovação do criador)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS community_join_requests (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -541,7 +526,7 @@ CREATE INDEX idx_cjr_community_status ON community_join_requests(community_id, s
 CREATE INDEX idx_cjr_user ON community_join_requests(user_id);
 
 -- ----------------------------------------------------------------------------
--- 15. CANAIS DA COMUNIDADE
+-- 16. CANAIS DA COMUNIDADE
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS community_channels (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -559,7 +544,7 @@ CREATE TABLE IF NOT EXISTS community_channels (
 CREATE INDEX idx_cc_community ON community_channels(community_id);
 
 -- ----------------------------------------------------------------------------
--- 16. MENSAGENS DE CANAL
+-- 17. MENSAGENS DE CANAL
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS community_channel_messages (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -576,13 +561,15 @@ CREATE TABLE IF NOT EXISTS community_channel_messages (
 CREATE INDEX idx_ccm_channel_sent ON community_channel_messages(channel_id, sent_at);
 
 -- ----------------------------------------------------------------------------
--- 17. LEITURAS DE CANAL (última mensagem lida por utilizador, para não lidas)
+-- 18. LEITURAS DE CANAL (última mensagem lida por utilizador, para não lidas)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS community_channel_reads (
-  channel_id INT NOT NULL,
-  user_id INT NOT NULL,
-  last_read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  PRIMARY KEY (channel_id, user_id),
-  FOREIGN KEY (channel_id) REFERENCES community_channels(id) ON DELETE CASCADE ON UPDATE CASCADE,
-  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
+    channel_id INT NOT NULL,
+    user_id INT NOT NULL,
+    last_read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (channel_id, user_id),
+    FOREIGN KEY (channel_id) REFERENCES community_channels(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;

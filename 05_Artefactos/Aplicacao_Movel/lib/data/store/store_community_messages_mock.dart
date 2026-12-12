@@ -19,10 +19,10 @@ class StoreCommunityMessagesMock {
             'Doors open 30 minutes early for deck checks and casual warm-up matches.',
         accentColor: AppColors.primaryPurple,
         fields: {
-          'Saturday Â· 2:00 PM': 'One Piece Local Championship (â‚¬10)',
-          'Sunday Â· 11:00 AM': 'PokÃ©mon League Challenge (â‚¬5)',
+          'Saturday · 2:00 PM': 'One Piece Local Championship (€10)',
+          'Sunday · 11:00 AM': 'Pokémon League Challenge (€5)',
         },
-        footer: 'Mana Vault Games Â· Tables 1â€“16',
+        footer: 'Mana Vault Games · Tables 1–16',
       ),
     ),
     const CommunityMessage(
@@ -34,7 +34,7 @@ class StoreCommunityMessagesMock {
       dateGroup: 'Today',
       avatarUrl: 'https://i.pravatar.cc/150?img=68',
       text:
-          'New One Piece Booster Boxes just landed! Tables 1â€“8 are open for Commander at 6 PM.',
+          'New One Piece Booster Boxes just landed! Tables 1–8 are open for Commander at 6 PM.',
       isPinned: true,
       imageUrl:
           'https://images.unsplash.com/photo-1611996575749-79a3a250f948?auto=format&fit=crop&w=700&q=80',
@@ -91,7 +91,7 @@ class StoreCommunityMessagesMock {
       timestamp: 'Yesterday at 8:02 PM',
       dateGroup: 'Yesterday',
       avatarUrl: 'https://i.pravatar.cc/150?img=11',
-      text: 'Looking for full-art staples â€” will be at the store all Saturday.',
+      text: 'Looking for full-art staples — will be at the store all Saturday.',
     ),
   ];
 }

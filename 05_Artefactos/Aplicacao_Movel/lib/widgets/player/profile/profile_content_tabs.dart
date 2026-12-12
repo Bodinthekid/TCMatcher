@@ -1,14 +1,20 @@
 import 'package:flutter/material.dart';
 import '../../../models/player/player_profile_data.dart';
 import '../../../theme/app_colors.dart';
+import 'profile_match_history_tab.dart';
 import 'profile_matches_tab.dart';
 import 'profile_reviews_tab.dart';
 import 'profile_tournaments_tab.dart';
 
 class ProfileContentTabs extends StatefulWidget {
   final PlayerProfileData profileData;
+  final bool isOwnProfile;
 
-  const ProfileContentTabs({super.key, required this.profileData});
+  const ProfileContentTabs({
+    super.key,
+    required this.profileData,
+    this.isOwnProfile = true,
+  });
 
   @override
   State<ProfileContentTabs> createState() => _ProfileContentTabsState();
@@ -68,7 +74,9 @@ class _ProfileContentTabsState extends State<ProfileContentTabs> {
         _buildTabBar(),
         const SizedBox(height: 18),
         if (_selectedIndex == 0)
-          const ProfileMatchesTab(playerName: 'You')
+          widget.isOwnProfile
+              ? const ProfileMatchesTab(playerName: 'You')
+              : ProfileMatchHistoryTab(profileData: data)
         else if (_selectedIndex == 1)
           ProfileReviewsTab(
             rating: data.rating,

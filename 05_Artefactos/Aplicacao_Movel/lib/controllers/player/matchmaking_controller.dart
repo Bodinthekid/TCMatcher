@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../../models/player/match_preferences_model.dart';
 import '../../models/player/matchmaking_models.dart';
 import '../../services/player/connection_service.dart';
-import 'match_controller.dart';
 import '../../services/player/matchmaking_service.dart';
+import 'match_controller.dart';
 
 class MatchmakingController extends ChangeNotifier {
   static final MatchmakingController instance = MatchmakingController();
@@ -28,7 +28,6 @@ class MatchmakingController extends ChangeNotifier {
 
   List<GameFormat> get formats => _formats;
 
-  /// Jogos únicos, pela ordem dos formatos.
   List<MatchmakingGame> get games {
     final seen = <int>{};
     final result = <MatchmakingGame>[];
@@ -67,7 +66,7 @@ class MatchmakingController extends ChangeNotifier {
   // ---------------------------------------------------------------------------
 
   Future<void> updateDistance(int km) async {
-    _preferences = _preferences.copyWith(distanceMiles: km);
+    _preferences = _preferences.copyWith(distanceKm: km);
     await _afterFiltersChanged();
   }
 
@@ -81,7 +80,6 @@ class MatchmakingController extends ChangeNotifier {
     await _afterFiltersChanged();
   }
 
-  /// Muda de jogo e limpa o formato (cada formato pertence a um jogo).
   Future<void> updateGame(int gameId) async {
     if (gameId == _preferences.gameId) return;
     MatchController.instance.clearTable();
@@ -89,7 +87,6 @@ class MatchmakingController extends ChangeNotifier {
     await _afterFiltersChanged();
   }
 
-  /// `null` = qualquer formato do jogo atual.
   Future<void> updateFormat(int? formatId) async {
     if (formatId != _preferences.formatId) MatchController.instance.clearTable();
     _preferences = formatId == null
@@ -101,7 +98,6 @@ class MatchmakingController extends ChangeNotifier {
   Future<void> _afterFiltersChanged({bool reloadCandidates = true}) async {
     notifyListeners();
     await _sync();
-    // Se a lista já foi pedida, atualiza-a com os novos filtros.
     if (reloadCandidates && _hasSearchedCandidates) {
       await findCandidates();
     }
@@ -131,7 +127,6 @@ class MatchmakingController extends ChangeNotifier {
   bool get needsLocation => _needsLocation;
   String? get candidatesError => _candidatesError;
 
-  /// Melhor candidato para o destaque "Strong match" (fit >= 70).
   MatchmakingPlayer? get strongMatch {
     final best = _candidates.firstOrNull;
     return (best != null && (best.fit ?? 0) >= 70) ? best : null;
@@ -177,7 +172,6 @@ class MatchmakingController extends ChangeNotifier {
   bool get isSearching => _isSearching;
   String? get searchError => _searchError;
 
-  /// Chamado a cada letra: espera 400 ms antes de pedir à API.
   void onSearchChanged(String value) {
     _searchQuery = value;
     _searchDebounce?.cancel();
@@ -205,7 +199,7 @@ class MatchmakingController extends ChangeNotifier {
     final requestId = ++_searchRequestId;
     try {
       final results = await _service.searchPlayers(query);
-      if (requestId != _searchRequestId) return; // resposta antiga
+      if (requestId != _searchRequestId) return;
       _searchResults = results;
       _searchError = null;
     } catch (e) {
@@ -229,8 +223,6 @@ class MatchmakingController extends ChangeNotifier {
   bool isConnectionRequested(int userId) => _connectionRequested.contains(userId);
   bool isConnectionSending(int userId) => _connectionSending.contains(userId);
 
-  /// Envia o pedido de conexão. Devolve null em caso de sucesso, ou a
-  /// mensagem de erro.
   Future<String?> sendConnectionRequest(int userId) async {
     if (_connectionSending.contains(userId)) return null;
     _connectionSending.add(userId);
@@ -245,5 +237,29 @@ class MatchmakingController extends ChangeNotifier {
       _connectionSending.remove(userId);
       notifyListeners();
     }
+  }
+
+  void reset() {
+    _searchDebounce?.cancel();
+    _searchRequestId++;
+    _searchQuery = '';
+    _searchResults = [];
+    _isSearching = false;
+    _searchError = null;
+    _candidates = [];
+    _isLoadingCandidates = false;
+    _hasSearchedCandidates = false;
+    _needsLocation = false;
+    _candidatesError = null;
+    _connectionRequested.clear();
+    _connectionSending.clear();
+    _preferences = const MatchPreferencesModel();
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
   }
 }

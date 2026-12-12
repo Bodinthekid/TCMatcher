@@ -1,16 +1,13 @@
 import 'dart:convert';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:http/http.dart' as http;
 import '../../models/player/connection_models.dart';
+import '../shared/api_http_client.dart';
 import '../shared/auth_services.dart';
 
 /// Camada de acesso HTTP para os endpoints de conexões (`/api/connections/...`).
 class ConnectionService {
   // Lê a URL base da API a partir do `.env` e remove barras finais extra.
-  static String get _baseUrl {
-    final raw = dotenv.env['API_BASE_URL'] ?? 'http://10.0.2.2:3000/api';
-    return raw.replaceAll(RegExp(r'/+$'), '');
-  }
+  static String get _baseUrl => ApiHttpClient.baseUrl;
 
   // Monta os cabeçalhos autenticados com o JWT do utilizador atual.
   static Map<String, String> _headers() {

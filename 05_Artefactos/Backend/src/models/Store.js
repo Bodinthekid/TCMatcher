@@ -22,7 +22,7 @@ class Store {
   // Buscar loja pelo ID do utilizador (incluindo dados do utilizador e estado da loja)
   static async findByUserId(user_id) {
     const sql = `
-      SELECT s.*, u.name as owner_name, u.email, u.latitude, u.longitude 
+      SELECT s.*, u.name as owner_name, u.email, u.avatar_url, u.latitude, u.longitude 
       FROM stores s
       JOIN users u ON s.user_id = u.id
       WHERE s.user_id = ?
@@ -34,7 +34,7 @@ class Store {
   // Listar todas as lojas parceiras com as respetivas coordenadas geográficas
   static async findAll() {
     const sql = `
-      SELECT s.*, u.name as owner_name, u.email, u.latitude, u.longitude 
+      SELECT s.*, u.name as owner_name, u.email, u.avatar_url, u.latitude, u.longitude 
       FROM stores s
       JOIN users u ON s.user_id = u.id
     `;

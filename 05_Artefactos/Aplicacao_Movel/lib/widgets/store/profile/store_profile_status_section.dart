@@ -15,7 +15,7 @@ class StoreProfileStatusSection extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'â— Open now  Today until 10:00 PM',
+              '● Open now  Today until 10:00 PM',
               style: TextStyle(
                 color: AppColors.statusOnline,
                 fontSize: 12,

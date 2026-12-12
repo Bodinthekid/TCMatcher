@@ -38,8 +38,8 @@ class SessionStorage {
     await prefs.setString(_kAccountType, accountType);
   }
 
-  // CORRIGIDO: o tipo de retorno estava "Future?>" (invÃ¡lido).
-  // O correto Ã© Future<Map<String, dynamic>?>.
+  // CORRIGIDO: o tipo de retorno estava "Future?>" (inválido).
+  // O correto é Future<Map<String, dynamic>?>.
   static Future<Map<String, dynamic>?> loadSession() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString(_kToken);

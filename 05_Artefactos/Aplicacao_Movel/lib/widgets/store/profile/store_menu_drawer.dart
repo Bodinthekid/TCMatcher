@@ -1,4 +1,6 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../controllers/shared/auth_controller.dart';
 import '../../../screens/shared/login_screen.dart';
 import '../../../screens/store/store_help_support_screen.dart';
 import '../../../screens/store/store_privacy_security_screen.dart';
@@ -25,12 +27,23 @@ class StoreMenuDrawer extends StatelessWidget {
 
   Future<void> _logout(BuildContext context) async {
     Navigator.pop(context);
-    await AuthService.clearSession();
+    await AuthController.performFullLogout();
     if (!context.mounted) return;
     Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (_) => false,
     );
+  }
+
+  ImageProvider? _resolveAvatarProvider() {
+    final clean = avatarUrl.trim();
+    if (clean.isEmpty) return null;
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return NetworkImage(clean);
+    }
+    final file = File(clean);
+    if (file.existsSync()) return FileImage(file);
+    return null;
   }
 
   Widget _item(IconData icon, String label, VoidCallback onTap, {Color color = Colors.white}) {
@@ -44,7 +57,7 @@ class StoreMenuDrawer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final email = AuthService.currentUserEmail ?? '';
-    final hasAvatar = avatarUrl.trim().isNotEmpty;
+    final avatarProvider = _resolveAvatarProvider();
 
     return Drawer(
       backgroundColor: AppColors.surface,
@@ -55,8 +68,10 @@ class StoreMenuDrawer extends StatelessWidget {
               contentPadding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
               leading: CircleAvatar(
                 backgroundColor: AppColors.primaryPurpleDark,
-                backgroundImage: hasAvatar ? NetworkImage(avatarUrl) : null,
-                child: hasAvatar ? null : const Icon(Icons.storefront_rounded, color: AppColors.accentCyan),
+                backgroundImage: avatarProvider,
+                child: avatarProvider != null
+                    ? null
+                    : const Icon(Icons.storefront_rounded, color: AppColors.accentCyan),
               ),
               title: Text(storeName, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
               subtitle: email.isEmpty

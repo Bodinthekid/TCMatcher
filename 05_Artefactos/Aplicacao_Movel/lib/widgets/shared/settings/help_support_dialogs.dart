@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
 class HelpSupportDialogs {
-  static void showContact(BuildContext context, {required String title}) {
+  static Future<void> showContact(
+    BuildContext context, {
+    required String title,
+  }) async {
     final msgCtrl = TextEditingController();
-    showDialog<void>(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.surface,
@@ -40,6 +43,9 @@ class HelpSupportDialogs {
         ],
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      msgCtrl.dispose();
+    });
   }
 
   static void showLegal(BuildContext context, String title, String body) {

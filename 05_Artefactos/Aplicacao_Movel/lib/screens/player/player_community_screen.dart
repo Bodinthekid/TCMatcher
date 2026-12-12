@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import '../../controllers/player/player_community_controller.dart';
-import '../../controllers/shared/community_controller.dart';
 import '../../models/player/player_community_api_mapper.dart';
 import '../../models/player/player_community_models.dart';
 import '../../services/shared/auth_services.dart';
@@ -18,7 +17,6 @@ class PlayerCommunityScreen extends StatefulWidget {
 
 class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
   final PlayerCommunityController _controller = PlayerCommunityController();
-  final CommunityController _sharedCommunityController = CommunityController();
 
   ScaffoldMessengerState? _scaffoldMessenger;
   String? _lastShownError;
@@ -35,13 +33,11 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
   void initState() {
     super.initState();
     _controller.addListener(_onControllerChanged);
-    _sharedCommunityController.addListener(_onSharedControllerChanged);
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || _isDisposing || _initialized) return;
       _initialized = true;
       _controller.loadInitialData();
-      _sharedCommunityController.loadCommunities();
       _controller.initPolling();
     });
   }
@@ -51,9 +47,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
     _isDisposing = true;
     _scaffoldMessenger = null;
     _controller.removeListener(_onControllerChanged);
-    _sharedCommunityController.removeListener(_onSharedControllerChanged);
     _controller.dispose();
-    _sharedCommunityController.dispose();
     super.dispose();
   }
 
@@ -77,23 +71,11 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
     _showErrorSnackBar(_controller.errorMessage);
   }
 
-  void _onSharedControllerChanged() {
-    _showErrorSnackBar(_sharedCommunityController.errorMessage);
-  }
-
   Future<void> _refreshCommunities({String? preferredStoreId}) async {
-    await _sharedCommunityController.loadCommunities();
-    if (!mounted || _isDisposing) return;
-
-    await _controller.loadInitialData();
-    if (!mounted || _isDisposing) return;
-
     if (preferredStoreId != null && preferredStoreId.isNotEmpty) {
       _controller.selectedStoreId = preferredStoreId;
-    } else if (_sharedCommunityController.selectedCommunityId != null) {
-      _controller.selectedStoreId =
-          _sharedCommunityController.selectedCommunityId.toString();
     }
+    await _controller.loadInitialData();
   }
 
   void _openJoinStoreSheet() {
@@ -101,9 +83,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
     showJoinStoreCommunitySheet(
       context: context,
       availableStores: _controller.availableStoresToJoin,
-      onJoinStore: (store) {
-        _controller.joinStore(store);
-      },
+      onJoinStore: _controller.joinStore,
     );
   }
 
@@ -161,7 +141,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
                 ),
                 ElevatedButton(
                   onPressed: () async {
-                    final ok = await _sharedCommunityController.createCommunity(
+                    final ok = await _controller.createCommunity(
                       name: nameCtrl.text,
                       description: descCtrl.text,
                       isPrivate: isPrivate,
@@ -185,7 +165,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
 
     if (!created || !mounted || _isDisposing) return;
 
-    final newId = _sharedCommunityController.selectedCommunityId?.toString();
+    final newId = _controller.lastSelectedCommunityId?.toString();
     await _refreshCommunities(preferredStoreId: newId);
   }
 
@@ -197,17 +177,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
     final communityId = PlayerCommunityApiMapper.parseId(store.id);
     if (communityId == null) return;
 
-    Map<String, dynamic>? rawMap;
-    for (final item in _sharedCommunityController.communities) {
-      if (item is Map) {
-        final map = Map<String, dynamic>.from(item);
-        if (PlayerCommunityApiMapper.parseId(map['id']) == communityId) {
-          rawMap = map;
-          break;
-        }
-      }
-    }
-
+    final rawMap = _controller.findRawCommunityMap(communityId);
     final initialDescription = rawMap?['description']?.toString() ?? '';
     final rawPrivate = rawMap?['is_private'];
     final initialIsPrivate = rawPrivate == true ||
@@ -224,7 +194,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
         (currentUserId != null && ownerId != null && currentUserId == ownerId);
 
     final initialMembers =
-        await _sharedCommunityController.fetchCommunityMembers(communityId);
+        await _controller.fetchCommunityMembers(communityId);
     if (!mounted || _isDisposing) return;
 
     final actionResult = await Navigator.push<String>(
@@ -238,28 +208,28 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
           isOwner: isOwner,
           currentUserId: currentUserId,
           initialMembers: initialMembers,
-          onSaveDetails: (name, description, isPrivate) async {
-            return _sharedCommunityController.updateCommunity(
+          onSaveDetails: (name, description, isPrivate) {
+            return _controller.updateCommunity(
               communityId: communityId,
               name: name,
               description: description,
               isPrivate: isPrivate,
             );
           },
-          onReloadMembers: () async {
-            return _sharedCommunityController.fetchCommunityMembers(communityId);
+          onReloadMembers: () {
+            return _controller.fetchCommunityMembers(communityId);
           },
-          onRemoveMember: (memberId) async {
-            return _sharedCommunityController.removeCommunityMember(
+          onRemoveMember: (memberId) {
+            return _controller.removeCommunityMember(
               communityId: communityId,
               memberId: memberId,
             );
           },
-          onDeleteCommunity: () async {
-            return _sharedCommunityController.deleteCommunity(communityId);
+          onDeleteCommunity: () {
+            return _controller.deleteCommunity(communityId);
           },
-          onLeaveCommunity: () async {
-            return _sharedCommunityController.leaveCommunity(communityId);
+          onLeaveCommunity: () {
+            return _controller.leaveCommunity(communityId);
           },
         ),
       ),
@@ -309,27 +279,15 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
               activeDm: _controller.activeDm,
               messageController: _controller.messageController,
               onBackFromDm: _controller.closeDm,
-              onSendDm: () {
-                _controller.sendDmMessage();
-              },
+              onSendDm: _controller.sendDmMessage,
               onBackFromChannel: _controller.closeChannel,
-              onSendChannel: () {
-                _controller.sendChannelMessage();
-              },
+              onSendChannel: _controller.sendChannelMessage,
               onSelectDms: _controller.selectDms,
-              onSelectStore: (store) {
-                _controller.selectStore(store);
-              },
+              onSelectStore: _controller.selectStore,
               onDiscoverStoresTap: _openJoinStoreSheet,
-              onThreadTap: (thread) {
-                _controller.openDm(thread);
-              },
-              onStartNewDm: (thread) {
-                _controller.openDm(thread);
-              },
-              onChannelSelected: (channel) {
-                _controller.selectChannel(channel);
-              },
+              onThreadTap: _controller.openDm,
+              onStartNewDm: _controller.openDm,
+              onChannelSelected: _controller.selectChannel,
               onOpenCommunityManagementTap: _handleOpenCommunityManagement,
             ),
           ),

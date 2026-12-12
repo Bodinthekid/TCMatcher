@@ -21,7 +21,10 @@ module.exports = (req, res, next) => {
 
   try {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
-    req.user = { id: payload.id };
+    req.user = {
+      id: payload.id,
+      account_type: payload.account_type ?? null,
+    };
     return next();
   } catch (error) {
     return res.status(401).json({

@@ -5,22 +5,12 @@ import '../../models/player/nearby_player_model.dart';
 import '../../services/player/nearby_player_service.dart';
 import '../../services/player/player_service.dart';
 
-/// Estados de presença suportados no perfil e na descoberta de jogadores.
 enum PlayerPresenceStatus {
   availableToPlay,
   online,
   offline,
 }
 
-/// Controlador partilhado da presença e geolocalização aproximada do jogador.
-/// - [PlayerPresenceStatus.availableToPlay]: partilha localização e recebe
-///   solicitações de match, mantendo a atualização ativa mesmo com a app em
-///   segundo plano.
-/// - [PlayerPresenceStatus.online]: partilha localização e recebe solicitações
-///   enquanto a app está ativa em primeiro plano; ao ir para segundo plano,
-///   remove/pausa a partilha ativa.
-/// - [PlayerPresenceStatus.offline]: encerra a partilha (`DELETE /players/me/location`)
-///   e desativa a descoberta.
 class PlayerPresenceController extends ChangeNotifier
     with WidgetsBindingObserver {
   PlayerPresenceController._();
@@ -35,7 +25,7 @@ class PlayerPresenceController extends ChangeNotifier
   bool _isUpdating = false;
   bool _isLoadingPlayers = false;
   String? _errorMessage;
-  int _radiusMeters = 5000;
+  final int _radiusMeters = 5000;
   String? _gameFilter;
 
   Timer? _syncTimer;
@@ -50,15 +40,9 @@ class PlayerPresenceController extends ChangeNotifier
   String? get errorMessage => _errorMessage;
   int get radiusMeters => _radiusMeters;
 
-  /// Verdadeiro quando o jogador está visível para localização/matches
-  /// (`availableToPlay` ou `online`).
   bool get isDiscoverable => _status != PlayerPresenceStatus.offline;
-
-  /// Verdadeiro especificamente quando o estado é `availableToPlay`.
   bool get isAvailableToPlay => _status == PlayerPresenceStatus.availableToPlay;
 
-  /// Converte o estado de presença no ID esperado na coluna `presence_status_id`
-  /// (`1 = ONLINE`, `2 = AVAILABLE_TO_PLAY`, `3 = OFFLINE`).
   int _statusIdFor(PlayerPresenceStatus status) {
     switch (status) {
       case PlayerPresenceStatus.online:
@@ -70,7 +54,17 @@ class PlayerPresenceController extends ChangeNotifier
     }
   }
 
-  /// Sincroniza o estado a partir de um mapa de perfil retornado pelo backend.
+  String _presenceModeFor(PlayerPresenceStatus status) {
+    switch (status) {
+      case PlayerPresenceStatus.availableToPlay:
+        return 'available_to_play';
+      case PlayerPresenceStatus.online:
+        return 'online';
+      case PlayerPresenceStatus.offline:
+        return 'offline';
+    }
+  }
+
   void syncFromProfileMap(Map<String, dynamic> profile) {
     final rawCode = (profile['presence_status_code'] ??
             profile['presence_status_name'] ??
@@ -97,8 +91,6 @@ class PlayerPresenceController extends ChangeNotifier
     }
   }
 
-  // Persiste o status selecionado no perfil do backend sem quebrar o fluxo local
-  // caso o endpoint de perfil ainda não aceite o campo.
   Future<void> _persistStatusToBackend(PlayerPresenceStatus nextStatus) async {
     final statusId = _statusIdFor(nextStatus);
     try {
@@ -106,7 +98,6 @@ class PlayerPresenceController extends ChangeNotifier
     } catch (_) {}
   }
 
-  /// Regista o observador do ciclo de vida da app uma única vez.
   void ensureLifecycleObserver() {
     if (_observerRegistered) return;
     WidgetsBinding.instance.addObserver(this);
@@ -126,7 +117,6 @@ class PlayerPresenceController extends ChangeNotifier
     }
   }
 
-  /// Altera o estado do jogador para `availableToPlay`, `online` ou `offline`.
   Future<bool> setStatus(PlayerPresenceStatus nextStatus) async {
     if (_isUpdating) return false;
 
@@ -163,6 +153,7 @@ class PlayerPresenceController extends ChangeNotifier
         lat: position.latitude,
         lon: position.longitude,
         game: _gameFilter,
+        presenceMode: _presenceModeFor(nextStatus),
       );
       await _persistStatusToBackend(nextStatus);
 
@@ -182,7 +173,6 @@ class PlayerPresenceController extends ChangeNotifier
     }
   }
 
-  /// Atualiza a posição no backend e busca jogadores próximos.
   Future<void> refreshNearbyPlayers() async {
     if (!isDiscoverable || _isRefreshing) return;
 
@@ -198,11 +188,13 @@ class PlayerPresenceController extends ChangeNotifier
         lat: position.latitude,
         lon: position.longitude,
         game: _gameFilter,
+        presenceMode: _presenceModeFor(_status),
       );
       if (!isDiscoverable) return;
 
       final players = await NearbyPlayerService.fetchNearbyPlayers(
         radiusMeters: _radiusMeters,
+        game: _gameFilter,
       );
       if (!isDiscoverable) return;
 
@@ -232,6 +224,19 @@ class PlayerPresenceController extends ChangeNotifier
     _syncTimer = null;
   }
 
+  void reset() {
+    _stopSyncTimer();
+    _pausedForBackground = false;
+    _isRefreshing = false;
+    _isUpdating = false;
+    _isLoadingPlayers = false;
+    _status = PlayerPresenceStatus.offline;
+    _nearbyPlayers = const [];
+    _gameFilter = null;
+    _errorMessage = null;
+    notifyListeners();
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final goingToBackground = state == AppLifecycleState.inactive ||
@@ -239,13 +244,11 @@ class PlayerPresenceController extends ChangeNotifier
         state == AppLifecycleState.detached;
 
     if (goingToBackground) {
-      // Se estiver apenas `online`, não mantém partilha ativa em segundo plano.
       if (_status == PlayerPresenceStatus.online) {
         _stopSyncTimer();
         _pausedForBackground = true;
         unawaited(NearbyPlayerService.stopSharingLocation().catchError((_) {}));
       }
-      // Se estiver em `availableToPlay`, mantém o timer/partilha em segundo plano.
     } else if (state == AppLifecycleState.resumed) {
       if (_status == PlayerPresenceStatus.online && _pausedForBackground) {
         _pausedForBackground = false;

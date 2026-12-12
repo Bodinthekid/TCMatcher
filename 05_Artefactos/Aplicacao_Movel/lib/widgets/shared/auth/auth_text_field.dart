@@ -2,22 +2,22 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
 /// [AuthTextField]
-/// Campo de texto modular reutilizÃ¡vel para formulÃ¡rios de autenticaÃ§Ã£o e registo.
-/// Encapsula estilos personalizados, preenchimento, dicas (hint) e validaÃ§Ã£o de dados.
+/// Campo de texto modular reutilizável para formulários de autenticação e registo.
+/// Encapsula estilos personalizados, preenchimento, dicas (hint) e validação de dados.
 class AuthTextField extends StatelessWidget {
-  /// Controlador responsÃ¡vel por gerir e ler o texto inserido pelo utilizador
+  /// Controlador responsável por gerir e ler o texto inserido pelo utilizador
   final TextEditingController controller;
   
-  /// Texto de orientaÃ§Ã£o exibido no interior do campo quando estÃ¡ vazio
+  /// Texto de orientação exibido no interior do campo quando está vazio
   final String hintText;
   
-  /// Tipo de teclado a ser apresentado (ex: email, nÃºmero, texto normal)
+  /// Tipo de teclado a ser apresentado (ex: email, número, texto normal)
   final TextInputType keyboardType;
   
   /// Define se os caracteres devem ser ocultados (usado para palavras-passe)
   final bool obscureText;
   
-  /// FunÃ§Ã£o de validaÃ§Ã£o que avalia o texto inserido e devolve uma mensagem de erro ou null
+  /// Função de validação que avalia o texto inserido e devolve uma mensagem de erro ou null
   final String? Function(String?) validator;
 
   const AuthTextField({
@@ -31,7 +31,7 @@ class AuthTextField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // [O que acontece aqui]: Retorna um campo de formulÃ¡rio do tipo TextFormField configurado com o tema da app.
+    // [O que acontece aqui]: Retorna um campo de formulário do tipo TextFormField configurado com o tema da app.
     return TextFormField(
       controller: controller,
       obscureText: obscureText,
@@ -51,7 +51,7 @@ class AuthTextField extends StatelessWidget {
           borderSide: BorderSide.none,
         ),
       ),
-      validator: validator, // Aplica a regra de validaÃ§Ã£o externa fornecida
+      validator: validator, // Aplica a regra de validação externa fornecida
     );
   }
 }

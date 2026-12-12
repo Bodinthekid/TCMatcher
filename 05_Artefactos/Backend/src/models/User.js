@@ -71,7 +71,7 @@ class User {
   static async findNearbyPlayers(latitude, longitude, radiusKm) {
     const sql = `
       SELECT id, name, email, latitude, longitude,
-        (6371 * acos(cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))) AS distance
+        (6371 * acos(LEAST(1, GREATEST(-1, cos(radians(?)) * cos(radians(latitude)) * cos(radians(longitude) - radians(?)) + sin(radians(?)) * sin(radians(latitude)))))) AS distance
       FROM users
       WHERE account_type_id = 1 AND is_visible = 1
       HAVING distance <= ?

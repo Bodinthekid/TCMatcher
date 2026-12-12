@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
@@ -15,8 +16,27 @@ class EditStoreMediaHeader extends StatelessWidget {
     required this.onEditAvatar,
   });
 
+  Widget _buildMedia(String rawPath, Widget fallback) {
+    final clean = rawPath.trim();
+    if (clean.isEmpty) return fallback;
+    if (clean.startsWith('http://') || clean.startsWith('https://')) {
+      return Image.network(clean, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback);
+    }
+    final file = File(clean);
+    if (file.existsSync()) {
+      return Image.file(file, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback);
+    }
+    return fallback;
+  }
+
   @override
   Widget build(BuildContext context) {
+    final bannerFallback = Container(color: AppColors.primaryPurpleDark);
+    final avatarFallback = Container(
+      color: AppColors.surfaceLight,
+      child: const Icon(Icons.storefront_rounded, color: AppColors.accentCyan, size: 32),
+    );
+
     return SizedBox(
       height: 174,
       child: Stack(
@@ -28,13 +48,16 @@ class EditStoreMediaHeader extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Image.network(bannerUrl, fit: BoxFit.cover, errorBuilder: (_, _, _) => Container(color: AppColors.primaryPurpleDark)),
+                  _buildMedia(bannerUrl, bannerFallback),
                   Container(
                     color: Colors.black.withValues(alpha: 0.35),
                     alignment: Alignment.center,
                     child: Container(
                       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(color: AppColors.background.withValues(alpha: 0.7), borderRadius: BorderRadius.circular(20)),
+                      decoration: BoxDecoration(
+                        color: AppColors.background.withValues(alpha: 0.7),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
                       child: const Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -58,15 +81,7 @@ class EditStoreMediaHeader extends StatelessWidget {
                   Container(
                     width: 88, height: 88, padding: const EdgeInsets.all(4),
                     decoration: const BoxDecoration(color: AppColors.background, shape: BoxShape.circle),
-                    child: ClipOval(
-                      child: Image.network(
-                        avatarUrl, fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => Container(
-                          color: AppColors.surfaceLight,
-                          child: const Icon(Icons.storefront_rounded, color: AppColors.accentCyan, size: 32),
-                        ),
-                      ),
-                    ),
+                    child: ClipOval(child: _buildMedia(avatarUrl, avatarFallback)),
                   ),
                   Positioned(
                     right: 2, bottom: 2,

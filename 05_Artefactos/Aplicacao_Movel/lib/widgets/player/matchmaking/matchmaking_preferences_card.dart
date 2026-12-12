@@ -5,8 +5,8 @@ import '../../../theme/app_colors.dart';
 import '../../shared/shared_widgets.dart';
 import 'preference_popups.dart';
 
-/// Caixa com as preferÃªncias ativas configuradas para filtrar os oponentes
-/// (raio de distÃ¢ncia, tempo de inÃ­cio e estilo de jogo).
+/// Caixa com as preferências ativas configuradas para filtrar os oponentes
+/// (raio de distância, tempo de início e estilo de jogo).
 class MatchmakingPreferencesCard extends StatelessWidget {
   final MatchmakingController controller;
 
@@ -44,7 +44,7 @@ class MatchmakingPreferencesCard extends StatelessWidget {
               Divider(
                 color: AppColors.cardBorder,
                 height: 1,
-              ), // Linha divisÃ³ria limpa entre opÃ§Ãµes
+              ), // Linha divisória limpa entre opções
               MatchPreferenceRow(
                 icon: Icons.access_time_rounded,
                 label: 'Start time',

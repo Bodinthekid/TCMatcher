@@ -20,15 +20,21 @@ class TcgStoreModel {
   });
 
   factory TcgStoreModel.fromJson(Map<String, dynamic> json) {
+    final rawLat = json['lat'];
+    final rawLon = json['lon'];
     return TcgStoreModel(
-      id: json['id'].toString(),
-      name: json['name'] ?? 'Loja de TCG',
-      lat: double.parse(json['lat'].toString()),
-      lon: double.parse(json['lon'].toString()),
-      address: json['address'] ?? 'Morada não especificada',
+      id: (json['id'] ?? '').toString(),
+      name: (json['name'] ?? 'Loja de TCG').toString(),
+      lat: rawLat is num
+          ? rawLat.toDouble()
+          : double.tryParse(rawLat?.toString() ?? '') ?? 0.0,
+      lon: rawLon is num
+          ? rawLon.toDouble()
+          : double.tryParse(rawLon?.toString() ?? '') ?? 0.0,
+      address: (json['address'] ?? 'Morada não especificada').toString(),
       isVerified: json['is_verified'] == 1 || json['is_verified'] == true,
-      phone: json['phone'],
-      openingHours: json['opening_hours'],
+      phone: json['phone']?.toString(),
+      openingHours: json['opening_hours']?.toString(),
     );
   }
 }

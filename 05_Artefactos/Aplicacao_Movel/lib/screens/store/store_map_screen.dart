@@ -52,7 +52,7 @@ class _StoreMapScreenState extends State<StoreMapScreen> {
               const SizedBox(height: 12),
               const CompactPlayerCard(
                 name: 'Maya Chen',
-                subtitle: '0.8 mi Â· Competitive',
+                subtitle: '0.8 mi · Competitive',
                 avatarUrl: 'https://i.pravatar.cc/150?img=47',
                 statusColor: AppColors.statusAvailable,
                 gameIcon: Icons.catching_pokemon,
@@ -62,7 +62,7 @@ class _StoreMapScreenState extends State<StoreMapScreen> {
               const SizedBox(height: 12),
               const CompactPlayerCard(
                 name: 'Jordan Brooks',
-                subtitle: '2.1 mi Â· Casual',
+                subtitle: '2.1 mi · Casual',
                 avatarUrl: 'https://i.pravatar.cc/150?img=11',
                 statusColor: AppColors.statusOnline,
                 gameIcon: Icons.anchor_rounded,

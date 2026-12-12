@@ -1,11 +1,24 @@
 const db = require('../config/data_base');
 const crypto = require('crypto');
 
+const TOURNAMENT_BASE_SELECT = `
+  SELECT
+    t.*,
+    u.name AS organizer_name,
+    tg.name AS game_name,
+    tt.code AS type_code,
+    COUNT(tp.user_id) AS registered_count
+  FROM tournaments t
+  JOIN users u ON t.organizer_id = u.id
+  JOIN tcg_games tg ON t.game_id = tg.id
+  JOIN tournament_types tt ON t.type_id = tt.id
+  LEFT JOIN tournament_participants tp ON tp.tournament_id = t.id
+`;
+
 class Tournament {
-  // Criar um torneio (Casual ou Oficial)
   static async create({
     organizer_id,
-    type_id, // 1 = OFFICIAL, 2 = CASUAL
+    type_id,
     game_id,
     title,
     description,
@@ -15,13 +28,12 @@ class Tournament {
     start_time,
     max_slots = 16,
     entry_fee = 0.00,
-    is_private = 0
+    is_private = 0,
   }) {
-    // Se for privado, geramos um token único para o link de convite
     const invite_token = is_private ? crypto.randomBytes(16).toString('hex') : null;
 
     const sql = `
-      INSERT INTO tournaments 
+      INSERT INTO tournaments
       (organizer_id, type_id, game_id, title, description, location_name, latitude, longitude, start_time, max_slots, entry_fee, is_private, invite_token)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `;
@@ -38,61 +50,56 @@ class Tournament {
       start_time,
       max_slots,
       entry_fee,
-      is_private,
-      invite_token
+      is_private ? 1 : 0,
+      invite_token,
     ]);
 
     return { tournamentId: result.insertId, invite_token };
   }
 
-  // Listar torneios públicos próximos ou gerais
-  static async findAllPublic() {
-    const sql = `
-      SELECT t.*, u.name as organizer_name, tg.name as game_name, tt.code as type_code
-      FROM tournaments t
-      JOIN users u ON t.organizer_id = u.id
-      JOIN tcg_games tg ON t.game_id = tg.id
-      JOIN tournament_types tt ON t.type_id = tt.id
-      WHERE t.is_private = 0
-      ORDER BY t.start_time ASC
-    `;
-    const [rows] = await db.execute(sql);
-    return rows;
+  static async findById(id) {
+    const [rows] = await db.execute(
+      `SELECT * FROM tournaments WHERE id = ? LIMIT 1`,
+      [id]
+    );
+    return rows[0] || null;
   }
 
-  // Buscar todos os torneios (públicos e privados)
   static async findAll() {
     const sql = `
-      SELECT t.*, u.name as organizer_name, tg.name as game_name, tt.code as type_code
-      FROM tournaments t
-      JOIN users u ON t.organizer_id = u.id
-      JOIN tcg_games tg ON t.game_id = tg.id
-      JOIN tournament_types tt ON t.type_id = tt.id
+      ${TOURNAMENT_BASE_SELECT}
+      GROUP BY t.id
       ORDER BY t.start_time ASC
     `;
     const [rows] = await db.execute(sql);
     return rows;
   }
 
-  // Listar torneios privados
+  static async findAllPublic() {
+    const sql = `
+      ${TOURNAMENT_BASE_SELECT}
+      WHERE t.is_private = 0
+      GROUP BY t.id
+      ORDER BY t.start_time ASC
+    `;
+    const [rows] = await db.execute(sql);
+    return rows;
+  }
+
   static async findAllPrivate() {
     const sql = `
-      SELECT t.*, u.name as organizer_name, tg.name as game_name, tt.code as type_code
-      FROM tournaments t
-      JOIN users u ON t.organizer_id = u.id
-      JOIN tcg_games tg ON t.game_id = tg.id
-      JOIN tournament_types tt ON t.type_id = tt.id
+      ${TOURNAMENT_BASE_SELECT}
       WHERE t.is_private = 1
+      GROUP BY t.id
       ORDER BY t.start_time ASC
     `;
     const [rows] = await db.execute(sql);
     return rows;
   }
 
-  // 🛠️ Atualizar dados de um torneio existente
   static async update(id, { title, description, location_name }) {
     const sql = `
-      UPDATE tournaments 
+      UPDATE tournaments
       SET title = ?, description = ?, location_name = ?
       WHERE id = ?
     `;
@@ -100,33 +107,72 @@ class Tournament {
       title,
       description ?? null,
       location_name ?? null,
-      id
+      id,
     ]);
     return result.affectedRows > 0;
   }
 
-  // 🗑️ Apagar um torneio por ID
   static async delete(id) {
     const sql = `DELETE FROM tournaments WHERE id = ?`;
     const [result] = await db.execute(sql, [id]);
     return result.affectedRows > 0;
   }
 
-  // 🤝 Juntar-se a um torneio (Inscrever um utilizador)
+  /**
+   * Inscreve um utilizador num torneio garantindo atomicamente que ainda há vagas.
+   * Devolve: 'joined' | 'already_joined' | 'full' | 'not_found'
+   */
   static async join(tournamentId, userId) {
-    const sql = `
-      INSERT IGNORE INTO tournament_participants (tournament_id, user_id)
-      VALUES (?, ?)
-    `;
-    const [result] = await db.execute(sql, [tournamentId, userId]);
-    return result.affectedRows > 0;
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      const [tRows] = await conn.execute(
+        'SELECT id, max_slots FROM tournaments WHERE id = ? FOR UPDATE',
+        [tournamentId]
+      );
+      if (!tRows.length) {
+        await conn.rollback();
+        return 'not_found';
+      }
+
+      const maxSlots = Number(tRows[0].max_slots) || 0;
+
+      const [existing] = await conn.execute(
+        'SELECT 1 FROM tournament_participants WHERE tournament_id = ? AND user_id = ? LIMIT 1',
+        [tournamentId, userId]
+      );
+      if (existing.length > 0) {
+        await conn.rollback();
+        return 'already_joined';
+      }
+
+      const [countRows] = await conn.execute(
+        'SELECT COUNT(*) AS total FROM tournament_participants WHERE tournament_id = ?',
+        [tournamentId]
+      );
+      const currentCount = Number(countRows[0].total);
+      if (maxSlots > 0 && currentCount >= maxSlots) {
+        await conn.rollback();
+        return 'full';
+      }
+
+      await conn.execute(
+        'INSERT INTO tournament_participants (tournament_id, user_id) VALUES (?, ?)',
+        [tournamentId, userId]
+      );
+
+      await conn.commit();
+      return 'joined';
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
   }
 
-  // 👥 Listar todos os participantes inscritos num torneio
   static async findParticipants(tournamentId) {
-    // Faz JOIN com `users` e `account_types` (e LEFT JOIN com `player_profiles`
-    // caso o utilizador tenha bio/nível) para retornar os inscritos ordenados
-    // pela data de entrada no torneio.
     const sql = `
       SELECT
         tp.id AS registration_id,
@@ -152,28 +198,6 @@ class Tournament {
     const [rows] = await db.execute(sql, [tournamentId]);
     return rows;
   }
-
-  // Buscar todos os torneios (públicos e privados) com contagem de inscritos
-  static async findAll() {
-    const sql = `
-      SELECT
-        t.*,
-        u.name AS organizer_name,
-        tg.name AS game_name,
-        tt.code AS type_code,
-        COUNT(tp.user_id) AS registered_count
-      FROM tournaments t
-      JOIN users u ON t.organizer_id = u.id
-      JOIN tcg_games tg ON t.game_id = tg.id
-      JOIN tournament_types tt ON t.type_id = tt.id
-      LEFT JOIN tournament_participants tp ON tp.tournament_id = t.id
-      GROUP BY t.id
-      ORDER BY t.start_time ASC
-    `;
-    const [rows] = await db.execute(sql);
-    return rows;
-  }
-
 }
 
 module.exports = Tournament;

@@ -2,32 +2,32 @@ import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
 /// [AccountTypeButton]
-/// Widget modular responsÃ¡vel por criar os botÃµes de seleÃ§Ã£o do tipo de conta 
-/// (seja Jogador ou Loja) no ecrÃ£ de registo, adaptando o estilo visual 
+/// Widget modular responsável por criar os botões de seleção do tipo de conta 
+/// (seja Jogador ou Loja) no ecrã de registo, adaptando o estilo visual 
 /// conforme a propriedade [isPrimary].
 
 class AccountTypeButton extends StatelessWidget {
-  /// Texto exibido no interior do botÃ£o (ex: 'Player' ou 'Store')
+  /// Texto exibido no interior do botão (ex: 'Player' ou 'Store')
   final String label;
   
-  /// FunÃ§Ã£o executada quando o utilizador pressiona o botÃ£o
+  /// Função executada quando o utilizador pressiona o botão
   final VoidCallback onPressed;
   
-  /// Define se o botÃ£o Ã© primÃ¡rio (fundo roxo preenchido) ou secundÃ¡rio (apenas contorno)
+  /// Define se o botão é primário (fundo roxo preenchido) ou secundário (apenas contorno)
   final bool isPrimary;
 
   const AccountTypeButton({
     super.key,
     required this.label,
     required this.onPressed,
-    this.isPrimary = true, // Por predefiniÃ§Ã£o, assume o estilo primÃ¡rio
+    this.isPrimary = true, // Por predefinição, assume o estilo primário
   });
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: 200, // Largura fixa estipulada para manter a consistÃªncia visual centralizada
-      height: 48, // Altura ergonÃ³mica ideal para toque no telemÃ³vel
+      width: 200, // Largura fixa estipulada para manter a consistência visual centralizada
+      height: 48, // Altura ergonómica ideal para toque no telemóvel
       child: isPrimary
           ? ElevatedButton(
               onPressed: onPressed,

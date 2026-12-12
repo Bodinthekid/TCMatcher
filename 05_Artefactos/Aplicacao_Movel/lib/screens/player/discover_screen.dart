@@ -26,8 +26,6 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   @override
   void initState() {
     super.initState();
-    _controller.addListener(_onControllerChanged);
-
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _controller.jumpToCollapsed();
@@ -37,15 +35,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
 
   @override
   void dispose() {
-    _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     super.dispose();
-  }
-
-  void _onControllerChanged() {
-    if (mounted) {
-      setState(() {});
-    }
   }
 
   void _openNotifications() {
@@ -85,12 +76,12 @@ class _DiscoverScreenState extends State<DiscoverScreen>
     super.build(context);
 
     final mq = MediaQuery.of(context);
-    final isKeyboardVisible =
-        mq.viewInsets.bottom > 0 || _controller.searchFocusNode.hasFocus;
 
     return ListenableBuilder(
       listenable: _controller,
       builder: (_, _) {
+        final isKeyboardVisible =
+            mq.viewInsets.bottom > 0 || _controller.searchFocusNode.hasFocus;
         final activePlayers = _controller.isDiscoverable
             ? _controller.nearbyPlayers
             : const <NearbyPlayerModel>[];

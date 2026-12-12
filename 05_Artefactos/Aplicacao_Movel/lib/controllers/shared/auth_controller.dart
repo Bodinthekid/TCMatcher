@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../services/shared/app_polling_manager.dart';
 import '../../services/shared/auth_services.dart';
+import '../player/match_controller.dart';
+import '../player/matchmaking_controller.dart';
+import '../player/player_presence_controller.dart';
 
 class AuthController extends ChangeNotifier {
   bool _isLoading = false;
@@ -10,24 +13,19 @@ class AuthController extends ChangeNotifier {
   String? get errorMessage => _errorMessage;
 
   String? _accountType;
-  String? get accountType => _accountType;
+  String? get accountType => _accountType ?? AuthService.currentAccountType;
 
-  static int? _currentUserId;
-  static int? get currentUserId => _currentUserId;
-
-  static String? _token;
-  static String? get currentToken => _token;
-  String? get token => _token;
+  static int? get currentUserId => AuthService.currentUserId;
+  static String? get currentToken => AuthService.currentToken;
+  String? get token => AuthService.currentToken;
 
   bool get isAuthenticated =>
-      _token != null &&
-      _token!.isNotEmpty &&
-      (_accountType == 'PLAYER' || _accountType == 'STORE');
+      token != null &&
+      token!.isNotEmpty &&
+      (accountType == 'PLAYER' || accountType == 'STORE');
 
   void _clearLocalState() {
     _accountType = null;
-    _currentUserId = null;
-    _token = null;
   }
 
   Future<bool> _runAction(
@@ -102,33 +100,35 @@ class AuthController extends ChangeNotifier {
         throw Exception('Token de autenticação não recebido do servidor.');
       }
       _accountType = type as String;
-      _token = receivedToken;
-      final rawId = user['id'];
-      _currentUserId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
     }, clearOnFail: true);
   }
 
   Future<bool> tryAutoLogin() => _runAction(() async {
         final restored = await AuthService.restoreSession();
         final type = AuthService.currentAccountType;
-        final token = AuthService.currentToken;
+        final savedToken = AuthService.currentToken;
         if (!restored ||
-            token == null ||
-            token.isEmpty ||
+            savedToken == null ||
+            savedToken.isEmpty ||
             (type != 'PLAYER' && type != 'STORE')) {
           await AuthService.clearSession();
           throw Exception('Sessão inválida.');
         }
-        _token = token;
-        _currentUserId = AuthService.currentUserId;
         _accountType = type;
       }, clearOnFail: true);
 
-  Future<void> logout() async {
+  static Future<void> performFullLogout() async {
     AppPollingManager.instance.stopAll(clearCallbacks: true);
+    PlayerPresenceController.instance.reset();
+    MatchController.instance.reset();
+    MatchmakingController.instance.reset();
+    await AuthService.clearSession();
+  }
+
+  Future<void> logout() async {
+    await performFullLogout();
     _clearLocalState();
     _errorMessage = null;
-    await AuthService.clearSession();
     notifyListeners();
   }
 }
