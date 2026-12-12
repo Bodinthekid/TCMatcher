@@ -6,6 +6,7 @@ import 'auth_services.dart';
 class CommunityService {
   static String get baseUrl => ApiHttpClient.baseUrl;
 
+  // Cabeçalhos HTTP com o token de sessão do utilizador.
   static Future<Map<String, String>> _authHeaders() async {
     final token = AuthService.currentToken;
     if (token == null || token.isEmpty) {
@@ -323,6 +324,36 @@ class CommunityService {
   }
 
   // --- MENSAGENS DIRETAS (DMs) ---
+
+  static Future<List<dynamic>> fetchDirectThreads() async {
+    final headers = await _authHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/messages/dm/threads'),
+      headers: headers,
+    );
+    final decoded = _tryDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_extractErrorMessage(decoded, response.statusCode));
+    }
+
+    return _extractList(decoded, ['threads', 'items', 'results']);
+  }
+
+  static Future<List<dynamic>> fetchDmContacts() async {
+    final headers = await _authHeaders();
+    final response = await http.get(
+      Uri.parse('$baseUrl/messages/dm/contacts'),
+      headers: headers,
+    );
+    final decoded = _tryDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_extractErrorMessage(decoded, response.statusCode));
+    }
+
+    return _extractList(decoded, ['contacts', 'items', 'results']);
+  }
 
   static Future<List<dynamic>> fetchDirectMessages(int otherUserId) async {
     final headers = await _authHeaders();

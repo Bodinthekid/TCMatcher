@@ -6,6 +6,11 @@
 -- CODIFICAÇÃO: UTF-8 (utf8mb4) para suporte a múltiplos carateres e emojis
 -- NOTA: sem ENUMs. Os valores fixos vivem em tabelas de referência (lookup)
 --       com ids explícitos, iguais em todos os ambientes.
+--
+-- VERSÃO: 2.0 (matchmaking + chat da mesa)
+-- USO:    só cria a estrutura (tabelas e índices), numa base de dados NOVA.
+--         Os dados de referência (tipos, estados, jogos, formatos) estão em
+--         seed.sql, que se corre a seguir. Ver README.md na pasta 05_Artefactos.
 -- ============================================================================
 
 CREATE DATABASE IF NOT EXISTS tcmatcher_db
@@ -25,7 +30,7 @@ CREATE TABLE IF NOT EXISTS account_types (
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
--- 0.2 Níveis de experiência
+-- 0.2 Níveis de experiência (o matchmaking usa COMPETITIVE vs. o resto = casual)
 CREATE TABLE IF NOT EXISTS experience_levels (
     id TINYINT UNSIGNED PRIMARY KEY,
     code VARCHAR(20) NOT NULL UNIQUE,
@@ -47,10 +52,12 @@ CREATE TABLE IF NOT EXISTS connection_statuses (
     name VARCHAR(50) NOT NULL
 ) ENGINE=InnoDB;
 
-INSERT IGNORE INTO connection_statuses (id, code, name) VALUES
-    (1, 'PENDING',  'Pendente'),
-    (2, 'ACCEPTED', 'Aceite'),
-    (3, 'DECLINED', 'Recusado');
+-- 0.5 Estados de presença do jogador
+CREATE TABLE IF NOT EXISTS presence_statuses (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(25) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
@@ -88,10 +95,13 @@ CREATE TABLE IF NOT EXISTS player_profiles (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL UNIQUE,
     experience_level_id TINYINT UNSIGNED NOT NULL DEFAULT 2,  -- 2 = CASUAL
+    presence_status_id TINYINT UNSIGNED NOT NULL DEFAULT 2,   -- 2 = AVAILABLE_TO_PLAY
     bio TEXT NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (experience_level_id) REFERENCES experience_levels(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (presence_status_id) REFERENCES presence_statuses(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -208,24 +218,154 @@ CREATE TABLE IF NOT EXISTS tournament_participants (
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
--- 9. AUTO-RELACIONAMENTO: matches
+-- 9. MATCHMAKING: partidas 1x1 e multiplayer
 -- ----------------------------------------------------------------------------
+-- 9.1 Estados de uma partida
+CREATE TABLE IF NOT EXISTS match_statuses (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(25) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+-- 9.2 Estado de cada jogador dentro de uma partida
+CREATE TABLE IF NOT EXISTS match_participant_statuses (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+-- 9.3 Como a partida foi criada
+CREATE TABLE IF NOT EXISTS match_origins (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(20) NOT NULL UNIQUE,
+    name VARCHAR(50) NOT NULL
+) ENGINE=InnoDB;
+
+-- 9.4 Resultado final de cada jogador
+CREATE TABLE IF NOT EXISTS match_results (
+    id TINYINT UNSIGNED PRIMARY KEY,
+    code VARCHAR(10) NOT NULL UNIQUE,
+    name VARCHAR(30) NOT NULL
+) ENGINE=InnoDB;
+
+-- 9.5 Formatos de cada jogo (define o nº de jogadores por partida)
+CREATE TABLE IF NOT EXISTS game_formats (
+    id INT PRIMARY KEY,
+    game_id INT NOT NULL,
+    code VARCHAR(30) NOT NULL,
+    name VARCHAR(60) NOT NULL,
+    min_players TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    max_players TINYINT UNSIGNED NOT NULL DEFAULT 2,
+    CONSTRAINT uq_game_format UNIQUE (game_id, code),
+    CONSTRAINT chk_format_players CHECK (min_players >= 2 AND max_players >= min_players),
+    FOREIGN KEY (game_id) REFERENCES tcg_games(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+-- 9.6 Partidas (1x1 ou multiplayer: os jogadores ficam em match_participants)
 CREATE TABLE IF NOT EXISTS matches (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    player1_id INT NOT NULL,
-    player2_id INT NOT NULL,
     game_id INT NOT NULL,
+    format_id INT NOT NULL,
+    status_id TINYINT UNSIGNED NOT NULL DEFAULT 1,          -- 1 = PENDING
+    origin_id TINYINT UNSIGNED NOT NULL DEFAULT 1,          -- 1 = CHALLENGE
+    created_by INT NOT NULL,
+    is_competitive TINYINT(1) NOT NULL DEFAULT 0,
+    suggested_store_id VARCHAR(100) NULL,                   -- loja OSM sugerida
+    rematch_of_id INT NULL,
     winner_id INT NULL,
-    is_confirmed TINYINT(1) DEFAULT 0,
-    played_at DATETIME DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT chk_different_players CHECK (player1_id <> player2_id),
-    FOREIGN KEY (player1_id) REFERENCES users(id),
-    FOREIGN KEY (player2_id) REFERENCES users(id),
+    is_draw TINYINT(1) NOT NULL DEFAULT 0,
+    counts_for_stats TINYINT(1) NOT NULL DEFAULT 1,         -- 0 = bloqueada pelo anti-fraude
+    join_token_hash CHAR(64) NULL,                          -- QR code (SHA-256 do token)
+    join_token_expires_at DATETIME NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    invite_expires_at DATETIME NULL,
+    started_at DATETIME NULL,
+    finished_at DATETIME NULL,
+    report_deadline_at DATETIME NULL,                       -- finished_at + 24 h
+    resolved_at DATETIME NULL,
     FOREIGN KEY (game_id) REFERENCES tcg_games(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (format_id) REFERENCES game_formats(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (status_id) REFERENCES match_statuses(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (origin_id) REFERENCES match_origins(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (created_by) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (suggested_store_id) REFERENCES stores_map(id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (rematch_of_id) REFERENCES matches(id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
     FOREIGN KEY (winner_id) REFERENCES users(id)
-        ON DELETE SET NULL
+        ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB;
+
+CREATE INDEX idx_matches_status ON matches(status_id);
+CREATE INDEX idx_matches_deadline ON matches(status_id, report_deadline_at);
+CREATE UNIQUE INDEX uq_matches_join_token ON matches(join_token_hash);
+
+-- 9.7 Jogadores de cada partida e o resultado que cada um reportou
+CREATE TABLE IF NOT EXISTS match_participants (
+    match_id INT NOT NULL,
+    user_id INT NOT NULL,
+    status_id TINYINT UNSIGNED NOT NULL DEFAULT 1,          -- 1 = INVITED
+    joined_at DATETIME NULL,
+    reported_winner_id INT NULL,                            -- quem o jogador diz que ganhou
+    reported_draw TINYINT(1) NOT NULL DEFAULT 0,            -- ou empate
+    reported_at DATETIME NULL,
+    result_id TINYINT UNSIGNED NULL,                        -- resultado final (após consenso)
+    PRIMARY KEY (match_id, user_id),
+    FOREIGN KEY (match_id) REFERENCES matches(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (status_id) REFERENCES match_participant_statuses(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE,
+    FOREIGN KEY (reported_winner_id) REFERENCES users(id)
+        ON DELETE SET NULL ON UPDATE CASCADE,
+    FOREIGN KEY (result_id) REFERENCES match_results(id)
+        ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_match_participants_user ON match_participants(user_id, status_id);
+
+-- 9.8 Avaliação de sportsmanship (1 a 5 estrelas) entre jogadores da mesma partida
+CREATE TABLE IF NOT EXISTS match_ratings (
+    match_id INT NOT NULL,
+    rater_id INT NOT NULL,
+    rated_id INT NOT NULL,
+    stars TINYINT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (match_id, rater_id, rated_id),
+    CONSTRAINT chk_rating_stars CHECK (stars BETWEEN 1 AND 5),
+    -- (rater_id <> rated_id é validado no backend: o MySQL não aceita CHECK
+    --  em colunas com ON DELETE/UPDATE CASCADE)
+    FOREIGN KEY (match_id) REFERENCES matches(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (rater_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (rated_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_match_ratings_rated ON match_ratings(rated_id);
+
+-- 9.9 Chat de grupo de uma partida multiplayer (ex.: mesa de Commander)
+CREATE TABLE IF NOT EXISTS match_messages (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    match_id INT NOT NULL,
+    sender_id INT NOT NULL,
+    content TEXT NOT NULL,
+    sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (match_id) REFERENCES matches(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (sender_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_match_messages_match ON match_messages(match_id, id);
 
 -- ----------------------------------------------------------------------------
 -- 10. AUTO-RELACIONAMENTO: chat_messages
@@ -377,3 +517,15 @@ CREATE TABLE IF NOT EXISTS community_channel_messages (
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_ccm_channel_sent ON community_channel_messages(channel_id, sent_at);
+
+-- ----------------------------------------------------------------------------
+-- 17. LEITURAS DE CANAL (última mensagem lida por utilizador, para não lidas)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS community_channel_reads (
+  channel_id INT NOT NULL,
+  user_id INT NOT NULL,
+  last_read_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (channel_id, user_id),
+  FOREIGN KEY (channel_id) REFERENCES community_channels(id) ON DELETE CASCADE ON UPDATE CASCADE,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB;

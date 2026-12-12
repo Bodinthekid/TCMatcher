@@ -94,6 +94,36 @@ exports.sendChannelMessage = async (req, res) => {
   }
 };
 
+// GET /api/messages/dm/threads
+exports.getDirectThreads = async (req, res) => {
+  try {
+    const currentUserId = Number(req.user.id);
+    const threads = await Message.findDirectThreads(currentUserId);
+    return res.status(200).json({
+      success: true,
+      threads,
+    });
+  } catch (error) {
+    console.error('Erro ao listar conversas de DM:', error);
+    return res.status(500).json({ message: 'Erro interno ao listar conversas de DM.' });
+  }
+};
+
+// GET /api/messages/dm/contacts
+exports.getDmContacts = async (req, res) => {
+  try {
+    const currentUserId = Number(req.user.id);
+    const contacts = await Message.findConnectedPlayersForDm(currentUserId);
+    return res.status(200).json({
+      success: true,
+      contacts,
+    });
+  } catch (error) {
+    console.error('Erro ao listar contactos para DM:', error);
+    return res.status(500).json({ message: 'Erro interno ao listar contactos para DM.' });
+  }
+};
+
 // GET /api/messages/dm/:otherUserId
 exports.getDirectMessages = async (req, res) => {
   try {

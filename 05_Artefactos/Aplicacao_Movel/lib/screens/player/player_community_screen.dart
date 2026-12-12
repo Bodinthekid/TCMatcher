@@ -301,6 +301,7 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
             child: PlayerCommunityActiveView(
               stores: _controller.stores,
               dmThreads: _controller.dmThreads,
+              dmContacts: _controller.dmContacts,
               selectedStore: _controller.selectedStore,
               selectedStoreId: _controller.selectedStoreId,
               activeChannel: _controller.activeChannel,
@@ -321,6 +322,9 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
               },
               onDiscoverStoresTap: _openJoinStoreSheet,
               onThreadTap: (thread) {
+                _controller.openDm(thread);
+              },
+              onStartNewDm: (thread) {
                 _controller.openDm(thread);
               },
               onChannelSelected: (channel) {

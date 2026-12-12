@@ -10,6 +10,8 @@ class CommunityController extends ChangeNotifier {
   List<dynamic> channels = [];
   List<dynamic> channelMessages = [];
   List<dynamic> directMessages = [];
+  List<dynamic> dmThreads = [];
+  List<dynamic> dmContacts = [];
   List<dynamic> communityMembers = [];
 
   int? selectedCommunityId;
@@ -242,9 +244,9 @@ class CommunityController extends ChangeNotifier {
   // --- CANAIS ---
 
   Future<void> loadChannels(
-  int communityId, {
-  int? preferredChannelId,
-  bool loadMessages = true,
+    int communityId, {
+    int? preferredChannelId,
+    bool loadMessages = true,
   }) async {
     selectedCommunityId = communityId;
     isLoading = true;
@@ -404,7 +406,27 @@ class CommunityController extends ChangeNotifier {
     }
   }
 
-  // --- MENSAGENS DIRETAS (DMs) ---
+    // --- MENSAGENS DIRETAS (DMs) ---
+
+    Future<void> loadDmThreads() async {
+    try {
+      final res = await CommunityService.fetchDirectThreads();
+      dmThreads = res;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('loadDmThreads error: $e');
+    }
+  }
+
+  Future<void> loadDmContacts() async {
+    try {
+      final res = await CommunityService.fetchDmContacts();
+      dmContacts = res;
+      notifyListeners();
+    } catch (e) {
+      debugPrint('loadDmContacts error: $e');
+    }
+  }
 
   Future<void> loadDirectMessages(int otherUserId) async {
     isLoading = true;

@@ -22,10 +22,8 @@ class StoreService {
     try {
       // ConstrÃ³i o URL completo com os parÃ¢metros de consulta de geolocalizaÃ§Ã£o
       final url = Uri.parse('$baseUrl/stores/nearby?lat=$lat&lon=$lon&radius=5000');
-      debugPrint('ðŸ”— URL exato a ser chamado pelo Flutter: $url');
       // Executa a requisiÃ§Ã£o HTTP GET de forma assÃ­ncrona
       final response = await http.get(url);
-      debugPrint('ðŸ“¡ Status Code recebido: ${response.statusCode}');
       
       // Valida se o servidor respondeu com sucesso (Status Code 200)
       if (response.statusCode == 200) {

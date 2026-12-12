@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../models/player/nearby_player_model.dart';
 import '../../services/player/nearby_player_service.dart';
+import '../../services/player/player_service.dart';
 
 /// Estados de presença suportados no perfil e na descoberta de jogadores.
 enum PlayerPresenceStatus {
@@ -56,6 +57,55 @@ class PlayerPresenceController extends ChangeNotifier
   /// Verdadeiro especificamente quando o estado é `availableToPlay`.
   bool get isAvailableToPlay => _status == PlayerPresenceStatus.availableToPlay;
 
+  /// Converte o estado de presença no ID esperado na coluna `presence_status_id`
+  /// (`1 = ONLINE`, `2 = AVAILABLE_TO_PLAY`, `3 = OFFLINE`).
+  int _statusIdFor(PlayerPresenceStatus status) {
+    switch (status) {
+      case PlayerPresenceStatus.online:
+        return 1;
+      case PlayerPresenceStatus.availableToPlay:
+        return 2;
+      case PlayerPresenceStatus.offline:
+        return 3;
+    }
+  }
+
+  /// Sincroniza o estado a partir de um mapa de perfil retornado pelo backend.
+  void syncFromProfileMap(Map<String, dynamic> profile) {
+    final rawCode = (profile['presence_status_code'] ??
+            profile['presence_status_name'] ??
+            profile['presence_status_id'] ??
+            '')
+        .toString()
+        .trim()
+        .toUpperCase();
+
+    PlayerPresenceStatus? resolved;
+    if (rawCode == '1' || rawCode == 'ONLINE') {
+      resolved = PlayerPresenceStatus.online;
+    } else if (rawCode == '2' ||
+        rawCode == 'AVAILABLE_TO_PLAY' ||
+        rawCode == 'AVAILABLE TO PLAY') {
+      resolved = PlayerPresenceStatus.availableToPlay;
+    } else if (rawCode == '3' || rawCode == 'OFFLINE') {
+      resolved = PlayerPresenceStatus.offline;
+    }
+
+    if (resolved != null && resolved != _status) {
+      _status = resolved;
+      notifyListeners();
+    }
+  }
+
+  // Persiste o status selecionado no perfil do backend sem quebrar o fluxo local
+  // caso o endpoint de perfil ainda não aceite o campo.
+  Future<void> _persistStatusToBackend(PlayerPresenceStatus nextStatus) async {
+    final statusId = _statusIdFor(nextStatus);
+    try {
+      await PlayerService.updateMyProfile(presenceStatusId: statusId);
+    } catch (_) {}
+  }
+
   /// Regista o observador do ciclo de vida da app uma única vez.
   void ensureLifecycleObserver() {
     if (_observerRegistered) return;
@@ -94,6 +144,7 @@ class PlayerPresenceController extends ChangeNotifier
 
       try {
         await NearbyPlayerService.stopSharingLocation();
+        await _persistStatusToBackend(PlayerPresenceStatus.offline);
         _isUpdating = false;
         notifyListeners();
         return true;
@@ -113,6 +164,7 @@ class PlayerPresenceController extends ChangeNotifier
         lon: position.longitude,
         game: _gameFilter,
       );
+      await _persistStatusToBackend(nextStatus);
 
       _status = nextStatus;
       _pausedForBackground = false;

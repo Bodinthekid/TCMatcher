@@ -14,9 +14,30 @@ const GRID_METERS = 500;
 const M_PER_DEG_LAT = 111320;
 
 /**
-- Aproxima uma coordenada (lat, lon) para o centro de uma célula de ~500 m,
-- aplicando um deslocamento determinístico baseado em HMAC(LOCATION_SECRET, userId).
-- Assim, a localização exata do jogador nunca é guardada nem exposta.
+ * Normaliza o estado de presença para os IDs da tabela `presence_statuses`:
+ * 1 = ONLINE, 2 = AVAILABLE_TO_PLAY, 3 = OFFLINE.
+ */
+function resolvePresenceStatusId(raw) {
+  if (raw === undefined || raw === null) return null;
+  if (typeof raw === 'number' && [1, 2, 3].includes(raw)) return raw;
+
+  const normalized = String(raw).trim().toUpperCase();
+  if (normalized === '1' || normalized === 'ONLINE') return 1;
+  if (
+    normalized === '2' ||
+    normalized === 'AVAILABLE_TO_PLAY' ||
+    normalized === 'AVAILABLE TO PLAY'
+  ) {
+    return 2;
+  }
+  if (normalized === '3' || normalized === 'OFFLINE') return 3;
+  return null;
+}
+
+/**
+ * Aproxima uma coordenada (lat, lon) para o centro de uma célula de ~500 m,
+ * aplicando um deslocamento determinístico baseado em HMAC(LOCATION_SECRET, userId).
+ * Assim, a localização exata do jogador nunca é guardada nem exposta.
  */
 function coarsen(lat, lon, userId) {
   const h = crypto
@@ -44,8 +65,8 @@ function coarsen(lat, lon, userId) {
 }
 
 /**
-- Calcula a distância em linha reta (em metros) entre dois pontos geográficos
-- usando a fórmula de Haversine.
+ * Calcula a distância em linha reta (em metros) entre dois pontos geográficos
+ * usando a fórmula de Haversine.
  */
 function haversineMeters(lat1, lon1, lat2, lon2) {
   const R = 6371000; // Raio médio da Terra em metros
@@ -63,9 +84,9 @@ function haversineMeters(lat1, lon1, lat2, lon2) {
 // ============================================================================
 
 /**
-- PUT /api/players/me/location
-- Atualiza (ou cria) a localização aproximada do jogador autenticado.
-- O userId é sempre obtido do token JWT (req.user.id), nunca confiado no body.
+ * PUT /api/players/me/location
+ * Atualiza (ou cria) a localização aproximada do jogador autenticado.
+ * O userId é sempre obtido do token JWT (req.user.id), nunca confiado no body.
  */
 exports.updateMyLocation = async (req, res) => {
   try {
@@ -99,8 +120,8 @@ exports.updateMyLocation = async (req, res) => {
 };
 
 /**
-- DELETE /api/players/me/location
-- Remove imediatamente a localização do jogador autenticado quando desativa a partilha.
+ * DELETE /api/players/me/location
+ * Remove imediatamente a localização do jogador autenticado quando desativa a partilha.
  */
 exports.stopSharing = async (req, res) => {
   try {
@@ -113,9 +134,9 @@ exports.stopSharing = async (req, res) => {
 };
 
 /**
-- GET /api/players/nearby
-- Lista jogadores disponíveis num raio configurável (500 m a 10 000 m).
-- Exige reciprocidade: o próprio utilizador tem de ter localização ativa recente.
+ * GET /api/players/nearby
+ * Lista jogadores disponíveis num raio configurável (500 m a 10 000 m).
+ * Exige reciprocidade: o próprio utilizador tem de ter localização ativa recente.
  */
 exports.getNearbyPlayers = async (req, res) => {
   try {
@@ -178,9 +199,10 @@ exports.getNearbyPlayers = async (req, res) => {
 // ============================================================================
 
 /**
-- GET /api/players/me/profile
-- Retorna os dados completos do perfil do jogador autenticado, combinando
-- `users`, `player_profiles`, `experience_levels` e os jogos favoritos em `player_games`.
+ * GET /api/players/me/profile
+ * Retorna os dados completos do perfil do jogador autenticado, combinando
+ * `users`, `player_profiles`, `experience_levels`, `presence_statuses`
+ * e os jogos favoritos em `player_games`.
  */
 exports.getMyProfile = async (req, res) => {
   try {
@@ -200,10 +222,14 @@ exports.getMyProfile = async (req, res) => {
           pp.bio,
           pp.experience_level_id,
           el.code AS experience_code,
-          el.name AS experience_name
+          el.name AS experience_name,
+          pp.presence_status_id,
+          ps.code AS presence_status_code,
+          ps.name AS presence_status_name
        FROM users u
        LEFT JOIN player_profiles pp ON pp.user_id = u.id
        LEFT JOIN experience_levels el ON el.id = pp.experience_level_id
+       LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
        WHERE u.id = ?`,
       [userId]
     );
@@ -239,6 +265,9 @@ exports.getMyProfile = async (req, res) => {
         experience_level_id: row.experience_level_id ?? 2,
         experience_code: row.experience_code ?? 'CASUAL',
         experience_name: row.experience_name ?? 'Casual',
+        presence_status_id: row.presence_status_id ?? 2,
+        presence_status_code: row.presence_status_code ?? 'AVAILABLE_TO_PLAY',
+        presence_status_name: row.presence_status_name ?? 'Available to Play',
         favorite_games: games,
       },
     });
@@ -249,9 +278,9 @@ exports.getMyProfile = async (req, res) => {
 };
 
 /**
-- PUT /api/players/me/profile
-- Atualiza de forma transacional os dados do jogador autenticado em `users`,
-- `player_profiles` e `player_games`, devolvendo o perfil atualizado ao final.
+ * PUT /api/players/me/profile
+ * Atualiza de forma transacional os dados do jogador autenticado em `users`,
+ * `player_profiles` e `player_games`, devolvendo o perfil atualizado ao final.
  */
 exports.updateMyProfile = async (req, res) => {
   const conn = await db.getConnection();
@@ -263,6 +292,8 @@ exports.updateMyProfile = async (req, res) => {
       avatar_url,
       bio,
       experience_level_id,
+      presence_status_id,
+      presence_status,
       is_visible,
       visibility_radius_km,
       favorite_game_ids,
@@ -306,15 +337,36 @@ exports.updateMyProfile = async (req, res) => {
       );
     }
 
-    // Cria o perfil caso ainda não exista ou atualiza bio e nível de experiência
-    const expId = experience_level_id ? Number(experience_level_id) : 2;
+    // Busca registo atual de `player_profiles` para preservar campos não enviados
+    const [existingProfiles] = await conn.query(
+      `SELECT experience_level_id, presence_status_id, bio
+       FROM player_profiles
+       WHERE user_id = ?`,
+      [userId]
+    );
+    const currentProfile = existingProfiles[0] || null;
+
+    const expId = experience_level_id
+      ? Number(experience_level_id)
+      : (currentProfile?.experience_level_id ?? 2);
+
+    const statusId =
+      resolvePresenceStatusId(presence_status_id) ??
+      resolvePresenceStatusId(presence_status) ??
+      currentProfile?.presence_status_id ??
+      2;
+
+    const nextBio = bio !== undefined ? bio : (currentProfile?.bio ?? '');
+
+    // Cria o perfil caso ainda não exista ou atualiza bio, experiência e status de presença
     await conn.query(
-      `INSERT INTO player_profiles (user_id, experience_level_id, bio)
-       VALUES (?, ?, ?)
+      `INSERT INTO player_profiles (user_id, experience_level_id, presence_status_id, bio)
+       VALUES (?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          experience_level_id = VALUES(experience_level_id),
+         presence_status_id = VALUES(presence_status_id),
          bio = VALUES(bio)`,
-      [userId, expId, bio ?? '']
+      [userId, expId, statusId, nextBio]
     );
 
     // Sincroniza os jogos favoritos se `favorite_game_ids` for um array
