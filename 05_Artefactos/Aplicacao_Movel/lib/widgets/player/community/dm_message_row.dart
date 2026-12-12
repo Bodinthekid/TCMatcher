@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
+import '../../../services/shared/avatar_services.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/player_profile_avatar_link.dart';
 
@@ -9,19 +10,23 @@ class DmMessageRow extends StatelessWidget {
   const DmMessageRow({super.key, required this.item});
 
   Widget _buildAvatar() {
+    final placeholder = Container(
+      width: 38,
+      height: 38,
+      color: AppColors.surfaceLight,
+      child: const Icon(Icons.person, color: AppColors.textMuted, size: 20),
+    );
+    final resolvedUrl = AvatarService.resolveAvatarUrl(item.senderAvatar);
     final avatar = ClipOval(
-      child: Image.network(
-        item.senderAvatar,
-        width: 38,
-        height: 38,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => Container(
-          width: 38,
-          height: 38,
-          color: AppColors.surfaceLight,
-          child: const Icon(Icons.person, color: AppColors.textMuted, size: 20),
-        ),
-      ),
+      child: resolvedUrl == null
+          ? placeholder
+          : Image.network(
+              resolvedUrl,
+              width: 38,
+              height: 38,
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => placeholder,
+            ),
     );
 
     if (item.isMe) return avatar;

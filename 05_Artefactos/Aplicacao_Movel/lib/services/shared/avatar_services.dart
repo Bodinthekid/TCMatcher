@@ -12,15 +12,33 @@ class AvatarService {
       ? apiBaseUrl.substring(0, apiBaseUrl.length - 4)
       : apiBaseUrl;
 
+  /// Devolve uma URL http(s) válida para o avatar, ou `null` quando não há
+  /// imagem utilizável (vazia, "null", `file://`, caminho local, etc.).
+  /// Caminhos relativos do backend (ex.: `/uploads/avatars/x.jpg`) são
+  /// convertidos para URL completa com a raiz do servidor.
   static String? resolveAvatarUrl(String? avatarUrl) {
-    if (avatarUrl == null || avatarUrl.trim().isEmpty) return null;
-    final trimmed = avatarUrl.trim();
-    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
-      return trimmed;
+    final trimmed = avatarUrl?.trim() ?? '';
+    if (trimmed.isEmpty) return null;
+
+    final lower = trimmed.toLowerCase();
+    if (lower == 'null' || lower == 'undefined') return null;
+
+    final String candidate;
+    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+      candidate = trimmed;
+    } else if (lower.contains('://') || lower.startsWith('file:')) {
+      // Outro esquema (file://, content://, ...) não serve para NetworkImage.
+      return null;
+    } else {
+      candidate = trimmed.startsWith('/')
+          ? '$serverBaseUrl$trimmed'
+          : '$serverBaseUrl/$trimmed';
     }
-    return trimmed.startsWith('/')
-        ? '$serverBaseUrl$trimmed'
-        : '$serverBaseUrl/$trimmed';
+
+    final uri = Uri.tryParse(candidate);
+    if (uri == null || !uri.hasScheme || uri.host.isEmpty) return null;
+    if (uri.scheme != 'http' && uri.scheme != 'https') return null;
+    return candidate;
   }
 
   static Future<File?> pickImageFromGallery() =>

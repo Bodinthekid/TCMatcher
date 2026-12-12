@@ -1,8 +1,9 @@
-import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
+import 'package:flutter/foundation.dart' show debugPrint;
 import '../../models/player/player_community_models.dart';
 
 class CommunityUnreadStackTracker {
-  static final bool _debugUnread = kDebugMode;
+  // Muda para `kDebugMode` para voltar a ver o rastreio de não lidas na consola.
+  static final bool _debugUnread = false;
 
   final List<String> _order = [];
   final Map<String, int> _lastServerUnread = {};

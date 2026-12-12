@@ -412,7 +412,6 @@ class CommunityController extends ChangeNotifier {
     try {
       final res = await CommunityService.fetchDirectThreads();
       dmThreads = res;
-      debugPrint('DM_THREADS_COUNT: ${dmThreads.length}');
       notifyListeners();
     } catch (e) {
       debugPrint('loadDmThreads error: $e');
@@ -423,7 +422,6 @@ class CommunityController extends ChangeNotifier {
     try {
       final res = await CommunityService.fetchDmContacts();
       dmContacts = res;
-      debugPrint('DM_CONTACTS_COUNT: ${dmContacts.length}');
       notifyListeners();
     } catch (e) {
       debugPrint('loadDmContacts error: $e');

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../services/shared/avatar_services.dart';
 import '../../../theme/app_colors.dart';
 import '../../../utils/community/community_presence_resolver.dart';
 
@@ -21,8 +22,9 @@ class DmNewContactTile extends StatelessWidget {
     final handle = rawUsername.isEmpty
         ? ''
         : (rawUsername.startsWith('@') ? rawUsername : '@$rawUsername');
-    final avatar =
-        (contact['avatar_url'] ?? contact['avatarUrl'] ?? '').toString().trim();
+    final avatar = AvatarService.resolveAvatarUrl(
+      (contact['avatar_url'] ?? contact['avatarUrl'])?.toString(),
+    );
 
     return ListTile(
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
@@ -32,8 +34,9 @@ class DmNewContactTile extends StatelessWidget {
           CircleAvatar(
             radius: 22,
             backgroundColor: AppColors.surfaceLight,
-            backgroundImage: avatar.isNotEmpty ? NetworkImage(avatar) : null,
-            child: avatar.isEmpty
+            backgroundImage: avatar != null ? NetworkImage(avatar) : null,
+            onBackgroundImageError: avatar != null ? (_, _) {} : null,
+            child: avatar == null
                 ? Text(
                     name.isNotEmpty ? name[0].toUpperCase() : '?',
                     style: const TextStyle(

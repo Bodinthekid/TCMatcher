@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
+import '../../../services/shared/avatar_services.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/community/dm_search_helper.dart';
 import 'community_search_pill.dart';
 import 'dm_active_card.dart';
+import 'dm_connections_sheet.dart';
 import 'dm_thread_tile.dart';
 
 class CommunityDmsPanel extends StatefulWidget {
@@ -101,6 +104,33 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
     );
   }
 
+  /// Abre a conversa com o contacto: reutiliza a thread existente, se houver,
+  /// ou cria uma nova a partir do contacto.
+  void _startChatWithContact(Map<String, dynamic> contact) {
+    final id = DmSearchHelper.contactId(contact);
+    final existing = widget.threads.where((t) => t.id.trim() == id).firstOrNull;
+    if (id.isNotEmpty && existing != null) {
+      widget.onThreadTap(existing);
+      return;
+    }
+
+    final newThread = _threadFromContact(contact);
+    if (widget.onStartNewDm != null) {
+      widget.onStartNewDm!(newThread);
+    } else {
+      widget.onThreadTap(newThread);
+    }
+  }
+
+  void _openConnectionsSheet() {
+    FocusScope.of(context).unfocus();
+    showDmConnectionsSheet(
+      context: context,
+      contacts: widget.connectedContacts,
+      onSelect: _startChatWithContact,
+    );
+  }
+
   /// Ordena as threads em stack (LIFO):
   /// 1) Quem tem mensagens não lidas mais recentes sobe na pilha;
   /// 2) Mantém a ordem recebida (onde o item mais recente já vem no topo).
@@ -112,7 +142,7 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final query = _searchController.text.trim().toLowerCase();
+    final query = DmSearchHelper.normalize(_searchController.text);
 
     // Usuários não-offline para o carrossel de ativos quando a busca está vazia
     final active = widget.threads
@@ -123,16 +153,16 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
     final matchingThreads = _orderedThreadsStack(
       widget.threads.where((t) {
         if (query.isEmpty) return true;
-        return t.playerName.toLowerCase().contains(query) ||
-            t.username.toLowerCase().contains(query) ||
-            t.lastMessagePreview.toLowerCase().contains(query);
+        return DmSearchHelper.normalize(t.playerName).contains(query) ||
+            DmSearchHelper.normalize(t.username).contains(query) ||
+            DmSearchHelper.normalize(t.lastMessagePreview).contains(query);
       }).toList(),
     );
 
     // IDs e usernames já presentes nas threads encontradas para evitar duplicar
     final existingIds = matchingThreads.map((t) => t.id.trim()).toSet();
     final existingUsernames = matchingThreads
-        .map((t) => t.username.replaceFirst('@', '').trim().toLowerCase())
+        .map((t) => DmSearchHelper.normalize(t.username))
         .where((u) => u.isNotEmpty)
         .toSet();
 
@@ -140,20 +170,15 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
     final matchingNewContacts = query.isEmpty
         ? <Map<String, dynamic>>[]
         : widget.connectedContacts.where((c) {
-            final id = (c['id'] ?? c['user_id'] ?? '').toString().trim();
-            final name =
-                (c['name'] ?? c['player_name'] ?? '').toString().toLowerCase();
-            final username = (c['username'] ?? '')
-                .toString()
-                .replaceFirst('@', '')
-                .trim()
-                .toLowerCase();
+            final id = DmSearchHelper.contactId(c);
+            final username =
+                DmSearchHelper.normalize((c['username'] ?? '').toString());
 
             final alreadyInThreads = existingIds.contains(id) ||
                 (username.isNotEmpty && existingUsernames.contains(username));
             if (alreadyInThreads) return false;
 
-            return name.contains(query) || username.contains(query);
+            return DmSearchHelper.contactMatches(c, query);
           }).toList();
 
     return Container(
@@ -182,10 +207,35 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
                   ),
                 ),
                 const SizedBox(height: 12),
-                CommunitySearchPill(
-                  controller: _searchController,
-                  hintText: 'Search DMs or connections',
-                  onChanged: (_) => setState(() {}),
+                Row(
+                  children: [
+                    Expanded(
+                      child: CommunitySearchPill(
+                        controller: _searchController,
+                        hintText: 'Search DMs or connections',
+                        onChanged: (_) => setState(() {}),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Material(
+                      color: AppColors.primaryPurple,
+                      shape: const CircleBorder(),
+                      child: IconButton(
+                        tooltip: 'New message',
+                        onPressed: _openConnectionsSheet,
+                        icon: const Icon(
+                          Icons.add_comment_rounded,
+                          color: Colors.white,
+                          size: 19,
+                        ),
+                        constraints: const BoxConstraints.tightFor(
+                          width: 38,
+                          height: 38,
+                        ),
+                        padding: EdgeInsets.zero,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
@@ -249,9 +299,10 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
                               : (rawUser.startsWith('@')
                                   ? rawUser
                                   : '@$rawUser');
-                          final avatar =
-                              (contact['avatar_url'] ?? contact['avatarUrl'] ?? '')
-                                  .toString();
+                          final avatar = AvatarService.resolveAvatarUrl(
+                            (contact['avatar_url'] ?? contact['avatarUrl'])
+                                ?.toString(),
+                          );
 
                           return ListTile(
                             contentPadding: const EdgeInsets.symmetric(
@@ -264,10 +315,12 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
                                 CircleAvatar(
                                   radius: 22,
                                   backgroundColor: AppColors.surfaceLight,
-                                  backgroundImage: avatar.isNotEmpty
+                                  backgroundImage: avatar != null
                                       ? NetworkImage(avatar)
                                       : null,
-                                  child: avatar.isEmpty
+                                  onBackgroundImageError:
+                                      avatar != null ? (_, _) {} : null,
+                                  child: avatar == null
                                       ? Text(
                                           name.isNotEmpty
                                               ? name[0].toUpperCase()
@@ -319,14 +372,7 @@ class _CommunityDmsPanelState extends State<CommunityDmsPanel> {
                               color: AppColors.accentCyan,
                               size: 20,
                             ),
-                            onTap: () {
-                              final newThread = _threadFromContact(contact);
-                              if (widget.onStartNewDm != null) {
-                                widget.onStartNewDm!(newThread);
-                              } else {
-                                widget.onThreadTap(newThread);
-                              }
-                            },
+                            onTap: () => _startChatWithContact(contact),
                           );
                         }),
                       ],

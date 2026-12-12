@@ -145,24 +145,16 @@ class PlayerCommunityController extends ChangeNotifier {
   // do CommunityController; os erros são ignorados de propósito.
   Future<void> _refreshDmThreadsAndContacts() async {
     final dynApi = _api as dynamic;
-    debugPrint('REFRESH_DMS_START'); // TEMPORÁRIO
     try {
-      debugPrint('loadDmThreads: antes'); // TEMPORÁRIO
       await dynApi.loadDmThreads();
-      debugPrint('loadDmThreads: depois'); // TEMPORÁRIO
-    } catch (e) {
-      // TEMPORÁRIO: remover depois de diagnosticar o erro.
-      debugPrint('threads err: $e');
+    } catch (_) {
+      // Ignorado de propósito (ver comentário acima).
     }
     try {
-      debugPrint('loadDmContacts: antes'); // TEMPORÁRIO
       await dynApi.loadDmContacts();
-      debugPrint('loadDmContacts: depois'); // TEMPORÁRIO
-    } catch (e) {
-      // TEMPORÁRIO: remover depois de diagnosticar o erro.
-      debugPrint('contacts err: $e');
+    } catch (_) {
+      // Ignorado de propósito (ver comentário acima).
     }
-    debugPrint('REFRESH_DMS_END'); // TEMPORÁRIO
   }
 
   // Inicia o polling rápido (2s) do chat aberto (canal ou DM).
@@ -357,7 +349,6 @@ class PlayerCommunityController extends ChangeNotifier {
 
   // Muda para a vista de mensagens diretas (sem comunidade selecionada).
   void selectDms() {
-    debugPrint('SELECT_DMS_TAP'); // TEMPORÁRIO: remover depois de diagnosticar.
     _stopActiveChatPolling();
     selectedStoreId = null;
     activeChannelId = null;
