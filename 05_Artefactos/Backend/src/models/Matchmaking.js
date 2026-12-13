@@ -30,7 +30,9 @@ const PUBLIC_PLAYER_COLUMNS = `
     WHERE mp.user_id = u.id
       AND mp.status_id = ${PARTICIPANT_ACCEPTED}
       AND m.status_id = ${MATCH_STATUS_IN_PROGRESS}
-  ) AS in_match`;
+  ) AS in_match,
+  (SELECT COUNT(*) FROM match_participants ab
+   WHERE ab.user_id = u.id AND ab.status_id = 5) AS abandoned_count`;
 
 const PUBLIC_PLAYER_JOINS = `
   FROM users u

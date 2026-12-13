@@ -125,13 +125,13 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
       );
 
   Future<void> _join() async {
-    final ok = await _controller.joinTournament();
+    final res = await _controller.joinTournament();
     if (!mounted) return;
+    final ok = res.success;
     Navigator.pop(context);
+    // Mensagem real do servidor (já inscrito, sem vagas, já começou, ...)
     _showSnack(
-      ok
-          ? 'Successfully joined the tournament!'
-          : 'You are already registered or the tournament is full.',
+      res.message ?? (ok ? 'Successfully joined the tournament!' : 'Could not join the tournament.'),
       bg: ok ? Colors.green : Colors.orangeAccent,
     );
     if (ok) {
@@ -164,18 +164,23 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
   }
 
   Future<void> _save() async {
-    final ok = await _controller.saveChanges();
+    final res = await _controller.saveChanges();
     if (!mounted) return;
-    if (ok) widget.onChanged();
+    if (res.success) widget.onChanged();
     _showSnack(
-      ok ? 'Tournament updated successfully!' : 'Failed to update tournament.',
+      res.message ?? (res.success ? 'Tournament updated successfully!' : 'Failed to update tournament.'),
     );
   }
 
   Future<void> _delete() async {
     if (!await showDeleteTournamentDialog(context) || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.pop(context);
-    if (await _controller.deleteTournament()) widget.onChanged();
+    final res = await _controller.deleteTournament();
+    if (res.success) widget.onChanged();
+    messenger.showSnackBar(SnackBar(
+      content: Text(res.message ?? (res.success ? 'Tournament deleted.' : 'Failed to delete tournament.')),
+    ));
   }
 
   Widget _buildParticipantsSection() {

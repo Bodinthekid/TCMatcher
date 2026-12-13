@@ -77,7 +77,8 @@ INSERT IGNORE INTO match_participant_statuses (id, code, name) VALUES
     (1, 'INVITED',  'Convidado'),
     (2, 'ACCEPTED', 'Aceitou'),
     (3, 'DECLINED', 'Recusou'),
-    (4, 'LEFT',     'Saiu');
+    (4, 'LEFT',     'Saiu'),
+    (5, 'ABANDONED', 'Abandonou (desistência)');
 
 -- 11. Como a partida foi criada
 INSERT IGNORE INTO match_origins (id, code, name) VALUES

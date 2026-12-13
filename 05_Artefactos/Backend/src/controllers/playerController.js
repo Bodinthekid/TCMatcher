@@ -53,6 +53,24 @@ function resolvePresenceStatusId(raw, fallback = null) {
   return fallback;
 }
 
+/**
+ * Normaliza a foto de perfil antes de gravar:
+ *  - fotos deste servidor ficam SEMPRE como caminho relativo (`/uploads/avatars/x.jpg`),
+ *    para não dependerem do IP do computador no momento do envio;
+ *  - links externos https/http são mantidos;
+ *  - vazio => null (remove a foto);
+ *  - qualquer outra coisa (ex.: caminho de ficheiro do telemóvel) => undefined (ignora).
+ */
+function normalizeAvatarUrl(raw) {
+  if (raw === null) return null;
+  const value = String(raw).trim();
+  if (!value) return null;
+  const uploadsIndex = value.indexOf('/uploads/avatars/');
+  if (uploadsIndex >= 0) return value.slice(uploadsIndex);
+  if (/^https?:\/\//i.test(value)) return value;
+  return undefined;
+}
+
 function presenceModeForStatus(statusId) {
   if (statusId === PRESENCE_STATUS.AVAILABLE_TO_PLAY) return 'available_to_play';
   if (statusId === PRESENCE_STATUS.OFFLINE) return 'offline';
@@ -328,7 +346,7 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
 
   if (!users.length) return null;
 
-  const [games, stats, matches, reviewsData, tournaments] = await Promise.all([
+  const [games, stats, matches, reviewsData, tournaments, allTime, abandonedCount] = await Promise.all([
     db
       .query(
         `SELECT g.id, g.name, g.description
@@ -343,6 +361,8 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
     PlayerStats.getConfirmedMatchHistory(targetUserId, viewerUserId),
     PlayerStats.getReviews(targetUserId),
     PlayerStats.getFinishedTournaments(targetUserId),
+    PlayerStats.getAllTimeStats(targetUserId),
+    PlayerStats.getAbandonedCount(targetUserId),
   ]);
 
   const row = users[0];
@@ -369,6 +389,10 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
     weekly_wins: stats.weekly_wins,
     weekly_win_rate: stats.weekly_win_rate,
     stats_week_start: stats.week_start,
+    // Estatísticas de sempre: geral, por jogo e por formato (empate = 0,5)
+    stats: allTime,
+    // Nº de partidas abandonadas (desistências), visível para todos
+    abandoned_count: abandonedCount,
     matches,
     rating: reviewsData.rating,
     rating_count: reviewsData.rating_count,
@@ -442,8 +466,12 @@ exports.updateMyProfile = async (req, res) => {
       userParams.push(cleanUsername.length > 0 ? cleanUsername : null);
     }
     if (avatar_url !== undefined) {
-      userUpdates.push('avatar_url = ?');
-      userParams.push(avatar_url || null);
+      const normalizedAvatar = normalizeAvatarUrl(avatar_url);
+      // undefined = valor inválido (ex.: caminho de ficheiro do telemóvel): não mexe na foto
+      if (normalizedAvatar !== undefined) {
+        userUpdates.push('avatar_url = ?');
+        userParams.push(normalizedAvatar);
+      }
     }
     if (is_visible !== undefined) {
       userUpdates.push('is_visible = ?');

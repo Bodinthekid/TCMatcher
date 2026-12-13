@@ -22,6 +22,56 @@ class _DiscoverScreenState extends State<DiscoverScreen>
   bool get wantKeepAlive => true;
 
   final DiscoverController _controller = DiscoverController();
+  final GlobalKey<DiscoverMapPreviewState> _mapKey = GlobalKey<DiscoverMapPreviewState>();
+  bool _isCentering = false;
+
+  Future<void> _recenterMap() async {
+    if (_isCentering) return;
+    setState(() => _isCentering = true);
+    final ok = await _mapKey.currentState?.recenter() ?? false;
+    if (!mounted) return;
+    setState(() => _isCentering = false);
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not get your location. Check the location permission.')),
+      );
+    }
+  }
+
+  /// Botão pequeno e semitransparente para voltar a centrar o mapa em mim.
+  Widget _recenterButton() {
+    return Tooltip(
+      message: 'Center on my location',
+      child: Material(
+        color: AppColors.surface.withValues(alpha: 0.82),
+        shape: const CircleBorder(side: BorderSide(color: AppColors.cardBorder)),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: _recenterMap,
+          child: SizedBox(
+            width: 38,
+            height: 38,
+            child: Center(
+              child: _isCentering
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: AppColors.accentCyan,
+                      ),
+                    )
+                  : const Icon(
+                      Icons.my_location_rounded,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 
   @override
   void initState() {
@@ -94,6 +144,7 @@ class _DiscoverScreenState extends State<DiscoverScreen>
             children: [
               Positioned.fill(
                 child: DiscoverMapPreview(
+                  key: _mapKey,
                   nearbyPlayers: activePlayers,
                   onPlayerSelected: _openPlayerProfile,
                 ),
@@ -108,6 +159,31 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                 onFilterSelected: _controller.toggleGameFilter,
                 onAvailableToPlayChanged: _controller.setAvailableToPlay,
               ),
+              // Botão de centrar: fica sempre logo acima da lista "Nearby Players"
+              if (!isKeyboardVisible)
+                Positioned.fill(
+                  // Camada só com o botão: os toques fora dele passam para o mapa
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => Stack(
+                      children: [
+                        AnimatedBuilder(
+                          animation: _controller.sheetController,
+                          builder: (context, child) {
+                            final sheetSize = _controller.sheetController.isAttached
+                                ? _controller.sheetController.size
+                                : _controller.lastSheetSize;
+                            return Positioned(
+                              right: 14,
+                              bottom: sheetSize * constraints.maxHeight + 12,
+                              child: child!,
+                            );
+                          },
+                          child: _recenterButton(),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
               if (!isKeyboardVisible)
                 DiscoverNearbyPlayersSheet(
                   controller: _controller.sheetController,

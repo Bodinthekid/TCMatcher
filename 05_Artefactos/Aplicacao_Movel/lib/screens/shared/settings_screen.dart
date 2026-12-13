@@ -7,6 +7,7 @@ import '../../widgets/shared/settings/settings_nav_tile.dart';
 import '../../widgets/shared/settings/settings_section_card.dart';
 import '../../widgets/shared/settings/settings_switch_tile.dart';
 import 'help_support_screen.dart';
+import 'onboarding_tutorial_screen.dart';
 import 'privacy_security_screen.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -111,6 +112,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                     icon: Icons.shield_outlined,
                     title: 'Privacy & Security',
                     onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PrivacySecurityScreen())),
+                  ),
+                  SettingsNavTile(
+                    icon: Icons.school_outlined,
+                    title: 'App Tutorial',
+                    onTap: () => OnboardingTutorialScreen.open(context),
                   ),
                   SettingsNavTile(
                     icon: Icons.help_outline_rounded,

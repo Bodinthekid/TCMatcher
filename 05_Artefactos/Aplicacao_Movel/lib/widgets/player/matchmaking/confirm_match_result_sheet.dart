@@ -4,6 +4,7 @@ import '../../../models/player/match_models.dart';
 import '../../../models/player/player_profile_data.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/shared_widgets.dart';
+import 'abandon_match_dialog.dart';
 import 'rate_opponents_sheet.dart';
 
 /// Folha real ligada ao backend para confirmar o vencedor (ou empate) de uma partida.
@@ -148,6 +149,16 @@ class _ConfirmMatchResultSheetState extends State<_ConfirmMatchResultSheet> {
     );
   }
 
+  /// "12h left to confirm" (o resultado deixa de contar depois das 24 h).
+  String? get _deadlineText {
+    final deadline = widget.match.reportDeadlineAt;
+    if (deadline == null) return null;
+    final left = deadline.difference(DateTime.now());
+    if (left.isNegative) return 'The 24h deadline has passed.';
+    final time = left.inHours >= 1 ? '${left.inHours}h' : '${left.inMinutes + 1} min';
+    return '$time left to confirm. After that the match does not count for stats.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final participants = widget.match.acceptedParticipants;
@@ -172,12 +183,29 @@ class _ConfirmMatchResultSheetState extends State<_ConfirmMatchResultSheet> {
             ),
             const SizedBox(height: 4),
             Text(
-              '${widget.match.title} · All players must confirm the same winner to update stats.',
+              widget.match.isOneVsOne
+                  ? '${widget.match.title} · Both players must pick the same result to update stats.'
+                  : '${widget.match.title} · Confirmed when more than half of the table picks the same result and nobody disagrees.',
               style: const TextStyle(
                 color: AppColors.textSecondary,
                 fontSize: 12.5,
               ),
             ),
+            if (_deadlineText != null) ...[
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  const Icon(Icons.timer_outlined, color: AppColors.textMuted, size: 14),
+                  const SizedBox(width: 4),
+                  Expanded(
+                    child: Text(
+                      _deadlineText!,
+                      style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             if (widget.match.isDisputed) ...[
               const SizedBox(height: 10),
               Container(
@@ -253,6 +281,25 @@ class _ConfirmMatchResultSheetState extends State<_ConfirmMatchResultSheet> {
                         'Confirm Result',
                         style: TextStyle(fontWeight: FontWeight.w700),
                       ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            // Desistir também durante a votação (conta como derrota)
+            Center(
+              child: TextButton.icon(
+                onPressed: _isSubmitting
+                    ? null
+                    : () async {
+                        final navigator = Navigator.of(context);
+                        final left = await confirmAndAbandonMatch(context, widget.match);
+                        if (left && navigator.mounted) navigator.pop(false);
+                      },
+                icon: const Icon(Icons.exit_to_app_rounded,
+                    color: AppColors.errorRed, size: 18),
+                label: const Text(
+                  'Abandon match',
+                  style: TextStyle(color: AppColors.errorRed, fontWeight: FontWeight.w600),
+                ),
               ),
             ),
           ],

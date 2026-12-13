@@ -5,6 +5,7 @@ import '../../../models/player/player_profile_data.dart';
 import '../../../theme/app_colors.dart';
 import '../matchmaking/confirm_match_result_sheet.dart';
 import '../matchmaking/rate_opponents_sheet.dart';
+import 'profile_all_time_stats.dart';
 
 class ProfileMatchesTab extends StatelessWidget {
   final PlayerProfileData profileData;
@@ -197,6 +198,26 @@ class ProfileMatchesTab extends StatelessWidget {
             ),
             const SizedBox(width: 6),
           ],
+          // Revanche: mesmos jogadores, jogo e formato (até 24 h depois)
+          if (isOwnProfile && m.canRematch) ...[
+            SizedBox(
+              width: 32,
+              height: 32,
+              child: IconButton(
+                tooltip: 'Rematch',
+                padding: EdgeInsets.zero,
+                icon: const Icon(Icons.replay_rounded, color: AppColors.accentCyan, size: 20),
+                onPressed: () async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  final error = await MatchController.instance.rematch(m.matchId!);
+                  messenger.showSnackBar(SnackBar(
+                    content: Text(error ?? 'Rematch invite sent. Check "Your matches".'),
+                  ));
+                },
+              ),
+            ),
+            const SizedBox(width: 6),
+          ],
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -266,6 +287,39 @@ class ProfileMatchesTab extends StatelessWidget {
                 _statCard('${profileData.winRate}%', 'win rate'),
               ],
             ),
+            const SizedBox(height: 22),
+            const Text(
+              'All time',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            const SizedBox(height: 12),
+            if (profileData.allTimeStats.isEmpty)
+              const Text(
+                'No confirmed matches yet.',
+                style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
+              )
+            else
+              ProfileAllTimeStats(stats: profileData.allTimeStats),
+            if (profileData.abandonedCount > 0) ...[
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  const Icon(Icons.exit_to_app_rounded, color: AppColors.errorRed, size: 16),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      '${profileData.abandonedCount} abandoned '
+                      '${profileData.abandonedCount == 1 ? 'match' : 'matches'} (counted as losses)',
+                      style: const TextStyle(color: AppColors.errorRed, fontSize: 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: 22),
             const Text(
               'Match history',

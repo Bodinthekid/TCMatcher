@@ -10,6 +10,15 @@ class StoreTournamentCard extends StatelessWidget {
     required this.tournament,
   });
 
+  Widget _chip(String text, Color color) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(text, style: TextStyle(color: color, fontSize: 10.5, fontWeight: FontWeight.w700)),
+      );
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -56,6 +65,16 @@ class StoreTournamentCard extends StatelessWidget {
                     fontSize: 11.5,
                   ),
                 ),
+                if (tournament.isOfficial || tournament.isPrivate) ...[
+                  const SizedBox(height: 5),
+                  Wrap(
+                    spacing: 6,
+                    children: [
+                      if (tournament.isOfficial) _chip('Official', AppColors.accentCyan),
+                      if (tournament.isPrivate) _chip('Private', AppColors.textSecondary),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

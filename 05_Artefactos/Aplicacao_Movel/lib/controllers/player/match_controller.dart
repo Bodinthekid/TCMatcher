@@ -3,6 +3,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/player/match_models.dart';
 import '../../models/player/matchmaking_models.dart';
 import '../../services/player/match_service.dart';
+export '../../services/player/match_service.dart' show MatchQrCode;
 import '../../services/shared/app_polling_manager.dart';
 
 enum PlayerMatchRelation {
@@ -237,6 +238,58 @@ class MatchController extends ChangeNotifier {
 
   bool _isCreating = false;
   bool get isCreating => _isCreating;
+
+  // ---------------------------------------------------------------------------
+  // QR code e revanche (devolvem a mensagem de erro, ou null se correu bem)
+  // ---------------------------------------------------------------------------
+
+  Future<({MatchQrCode? qr, String? error})> createQrMatch({
+    required int formatId,
+    required String playStyle,
+  }) async {
+    try {
+      final qr = await MatchService.createQrMatch(formatId: formatId, playStyle: playStyle);
+      await refresh();
+      return (qr: qr, error: null);
+    } catch (e) {
+      return (qr: null, error: e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<({MatchQrCode? qr, String? error})> refreshQrCode(int matchId) async {
+    try {
+      return (qr: await MatchService.refreshQrCode(matchId), error: null);
+    } catch (e) {
+      return (qr: null, error: e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<({bool started, String? error})> joinByQr(String scannedText) async {
+    try {
+      final result = await MatchService.joinByQr(scannedText);
+      await refresh();
+      return (started: result.started, error: null);
+    } catch (e) {
+      return (started: false, error: e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  /// Desistência: devolve null se correu bem, ou a mensagem de erro.
+  Future<String?> abandon(int matchId) =>
+      _run(matchId, () => MatchService.abandon(matchId));
+
+  Future<String?> rematch(int matchId) async {
+    try {
+      await MatchService.rematch(matchId);
+      await refresh();
+      return null;
+    } catch (e) {
+      return e.toString().replaceFirst('Exception: ', '');
+    }
+  }
+
+  ActiveMatch? matchById(int matchId) =>
+      _matches.where((m) => m.id == matchId).firstOrNull;
 
   Future<String?> createMatch({
     required int formatId,

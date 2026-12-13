@@ -16,6 +16,9 @@ const matchesLimiter = rateLimit({
 router.use(auth, matchesLimiter);
 
 router.post('/', matchController.createMatch);
+// QR code (antes das rotas com :id)
+router.post('/qr', matchController.createQrMatch);
+router.post('/join-qr', matchController.joinByQr);
 router.get('/active', matchController.getMyActiveMatches);
 router.get('/:id', matchController.getMatchById);
 router.post('/:id/accept', matchController.acceptMatch);
@@ -25,6 +28,9 @@ router.post('/:id/finish', matchController.finishMatch);
 router.post('/:id/report', matchController.reportResult);
 router.post('/:id/rate', matchController.rateMatch);
 router.post('/:id/cancel', matchController.cancelMatch);
+router.post('/:id/abandon', matchController.abandonMatch);
+router.post('/:id/qr-token', matchController.refreshQrToken);
+router.post('/:id/rematch', matchController.rematch);
 
 const chatLimiter = rateLimit({
   windowMs: 60 * 1000,

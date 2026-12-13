@@ -1,7 +1,20 @@
 import '../../services/shared/tournament_service.dart';
 
+/// Resultado de uma ação: sucesso + a mensagem do servidor (para mostrar ao utilizador).
+typedef TournamentActionResult = ({bool success, String? message});
+
+TournamentActionResult _result(dynamic response, String networkError) {
+  if (response is! Map) return (success: false, message: networkError);
+  return (
+    success: response['success'] == true,
+    message: response['message']?.toString(),
+  );
+}
+
+const _networkError = 'Could not reach the server. Check your connection.';
+
 class TournamentController {
-  static Future<bool> createCasualTournament({
+  static Future<TournamentActionResult> createCasualTournament({
     required int organizerId,
     required int gameId,
     required String title,
@@ -12,7 +25,6 @@ class TournamentController {
     required bool isPrivate,
   }) async {
     final bodyData = {
-      'organizer_id': organizerId,
       'type_id': 2,
       'game_id': gameId,
       'title': title,
@@ -25,19 +37,16 @@ class TournamentController {
     };
 
     final response = await TournamentService.postTournament(bodyData);
-    return response != null && response['success'] == true;
+    return _result(response, _networkError);
   }
 
   static Future<List<dynamic>> getTournamentsList() async {
     return await TournamentService.fetchTournaments();
   }
 
-  static Future<bool> joinTournament(int tournamentId, int userId) async {
-    final response = await TournamentService.post(
-      '/tournaments/$tournamentId/join',
-      {'user_id': userId},
-    );
-    return response != null && response['success'] == true;
+  static Future<TournamentActionResult> joinTournament(int tournamentId) async {
+    final response = await TournamentService.post('/tournaments/$tournamentId/join', {});
+    return _result(response, _networkError);
   }
 
   static Future<List<Map<String, dynamic>>> getTournamentParticipants(
@@ -65,7 +74,7 @@ class TournamentController {
     }
   }
 
-  static Future<bool> updateTournament({
+  static Future<TournamentActionResult> updateTournament({
     required int tournamentId,
     required String title,
     required String? description,
@@ -79,7 +88,7 @@ class TournamentController {
         'location_name': locationName,
       },
     );
-    return response != null && response['success'] == true;
+    return _result(response, _networkError);
   }
 
   static Future<({bool success, String? message})> finishTournament({
@@ -95,8 +104,8 @@ class TournamentController {
     return (success: ok, message: msg);
   }
 
-  static Future<bool> deleteTournament(int tournamentId) async {
+  static Future<TournamentActionResult> deleteTournament(int tournamentId) async {
     final response = await TournamentService.delete('/tournaments/$tournamentId');
-    return response != null && response['success'] == true;
+    return _result(response, _networkError);
   }
 }

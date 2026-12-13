@@ -25,10 +25,11 @@ class DiscoverMapPreview extends StatefulWidget {
   });
 
   @override
-  State<DiscoverMapPreview> createState() => _DiscoverMapPreviewState();
+  State<DiscoverMapPreview> createState() => DiscoverMapPreviewState();
 }
 
-class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
+/// Público para o ecrã poder chamar [recenter] (botão de centrar o mapa).
+class DiscoverMapPreviewState extends State<DiscoverMapPreview> {
   final _controller = DiscoverMapController();
   final _playerIconHelper = NearbyPlayerMapIconHelper();
   GoogleMapController? _googleMapController;
@@ -62,6 +63,16 @@ class _DiscoverMapPreviewState extends State<DiscoverMapPreview> {
     _playerIconHelper.clearCache();
     _controller.dispose();
     super.dispose();
+  }
+
+  /// O mapa está a procurar a localização para centrar.
+  bool get isCentering => _controller.isCenteringOnUser;
+
+  /// Centra o mapa na localização atual. Devolve `false` se não conseguir.
+  Future<bool> recenter() async {
+    final mapController = _googleMapController;
+    if (mapController == null) return false;
+    return _controller.centerOnUserLocation(mapController, force: true);
   }
 
   double get _pixelRatio =>

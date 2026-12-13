@@ -1,5 +1,10 @@
 const Match = require('../models/Match');
 const Notification = require('../models/Notification');
+const { evaluateVotes } = require('../services/matchResult');
+const { suggestStores } = require('../services/storeSuggestion');
+const PlayerLocation = require('../models/PlayerLocation');
+const { haversineMeters, roundedDistance } = require('../utils/geo');
+const crypto = require('crypto');
 const PlayerStats = require('../models/PlayerStats');
 
 const { STATUS, PARTICIPANT, ORIGIN } = Match;
@@ -98,7 +103,25 @@ async function inTransaction(work) {
   }
 }
 
-function toApiMatch(m, currentUserId) {
+/** Loja sugerida para a partida, com a distância (arredondada) até mim. */
+function toApiStore(m, myLocation) {
+  if (!m.suggested_store_id || !m.store_name) return null;
+  const lat = Number(m.store_lat);
+  const lon = Number(m.store_lon);
+  return {
+    id: m.suggested_store_id,
+    name: m.store_name,
+    address: m.store_address ?? null,
+    city: m.store_city ?? null,
+    lat,
+    lon,
+    distance_m: myLocation
+      ? roundedDistance(haversineMeters(myLocation.lat, myLocation.lon, lat, lon))
+      : null,
+  };
+}
+
+function toApiMatch(m, currentUserId, myLocation = null) {
   const participants = (m.participants || []).map((p) => ({
     user_id: Number(p.user_id),
     name: p.name,
@@ -135,6 +158,7 @@ function toApiMatch(m, currentUserId) {
     winner_id: m.winner_id ? Number(m.winner_id) : null,
     is_draw: Boolean(m.is_draw),
     rated_user_ids: m.rated_user_ids || [],
+    suggested_store: toApiStore(m, myLocation),
     participants,
   };
 }
@@ -230,10 +254,22 @@ exports.getMyActiveMatches = async (req, res) => {
   try {
     const userId = Number(req.user.id);
     await Match.expireStale();
-    const matches = await Match.findActiveForUser(userId);
+    await resolveExpiredReports();
+    let matches = await Match.findActiveForUser(userId);
+
+    // Sugere uma loja para as partidas que ainda não têm (não bloqueia a resposta se falhar)
+    try {
+      const before = matches.filter((m) => !m.suggested_store_id).map((m) => m.id);
+      if (before.length && (await suggestStores(before)) > 0) {
+        matches = await Match.findActiveForUser(userId);
+      }
+    } catch (error) {
+      console.error('Erro ao sugerir loja:', error.message);
+    }
+    const myLocation = await PlayerLocation.findByUserId(userId).catch(() => null);
     return res.status(200).json({
       success: true,
-      matches: matches.map((m) => toApiMatch(m, userId)),
+      matches: matches.map((m) => toApiMatch(m, userId, myLocation)),
     });
   } catch (error) {
     return sendError(res, error, 'Erro ao listar partidas ativas');
@@ -244,6 +280,7 @@ exports.getMatchById = async (req, res) => {
   try {
     const userId = Number(req.user.id);
     const matchId = matchIdFrom(req);
+    await resolveExpiredReports();
     const match = await Match.findByIdForUser(matchId, userId);
     if (!match) throw new HttpError(404, 'Partida não encontrada.');
     return res.status(200).json({
@@ -459,11 +496,120 @@ exports.finishMatch = async (req, res) => {
 };
 
 /**
+ * Aplica o resultado da votação (ver services/matchResult.js) e avisa os jogadores.
+ * Devolve o estado final da partida: CONFIRMED, DISPUTED, AWAITING_RESULTS ou UNCONFIRMED.
+ */
+async function applyOutcome(conn, match, acceptedVotes, result) {
+  const matchId = match.id;
+  const acceptedIds = acceptedVotes.map((p) => Number(p.user_id));
+  const label = `${match.game_name} · ${match.format_name}`;
+
+  if (result.outcome === 'CONFIRMED') {
+    await Match.confirmMatchResult(
+      matchId,
+      { winnerId: result.winnerId, isDraw: result.isDraw, participantIds: acceptedIds },
+      conn
+    );
+    for (const uid of acceptedIds) {
+      await PlayerStats.syncWeeklyStats(uid, conn);
+    }
+    const winnerName = result.isDraw
+      ? 'Empate'
+      : (acceptedVotes.find((p) => Number(p.user_id) === result.winnerId)?.name || 'Vencedor');
+    await Notification.createMany(
+      acceptedIds.map((uid) => ({
+        userId: uid,
+        typeId: Notification.TYPE.MATCH,
+        title: 'Resultado confirmado! Avalia o teu oponente',
+        subtitle: result.isDraw
+          ? `${label} terminou empatada. Toca para avaliar.`
+          : `Vencedor: ${winnerName} (${label}). Toca para avaliar.`,
+        actionType: 'RATE_MATCH',
+        referenceId: matchId,
+      })),
+      conn
+    );
+    return 'CONFIRMED';
+  }
+
+  if (result.outcome === 'DISPUTED') {
+    // Só avisa na primeira vez que entra em disputa (evita notificações repetidas)
+    if (match.status_id !== STATUS.DISPUTED) {
+      await Match.setStatusOnly(matchId, STATUS.DISPUTED, conn);
+      await Notification.createMany(
+        acceptedIds.map((uid) => ({
+          userId: uid,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Resultado em disputa',
+          subtitle: `Os votos em ${label} não coincidiram. Confirma novamente.`,
+          actionType: 'CONFIRM_MATCH',
+          referenceId: matchId,
+        })),
+        conn
+      );
+    }
+    return 'DISPUTED';
+  }
+
+  if (result.outcome === 'UNCONFIRMED') {
+    await Match.setMatchStatus(matchId, STATUS.UNCONFIRMED, conn);
+    await Notification.createMany(
+      acceptedIds.map((uid) => ({
+        userId: uid,
+        typeId: Notification.TYPE.MATCH,
+        title: 'Resultado não confirmado',
+        subtitle: `${label}: o prazo de 24 h terminou sem acordo. A partida não conta para as estatísticas.`,
+        actionType: 'MATCH_UNCONFIRMED',
+        referenceId: matchId,
+      })),
+      conn
+    );
+    return 'UNCONFIRMED';
+  }
+
+  // WAITING: se estava em disputa e os votos voltaram a coincidir, sai da disputa
+  if (match.status_id === STATUS.DISPUTED) {
+    await Match.setStatusOnly(matchId, STATUS.AWAITING_RESULTS, conn);
+  }
+  return 'AWAITING_RESULTS';
+}
+
+/**
+ * Fecha as partidas cujo prazo de 24 h para o resultado já passou:
+ * no Commander pode ainda confirmar por maioria; senão fica UNCONFIRMED.
+ * Corre ao listar partidas e periodicamente (ver server.js).
+ */
+async function resolveExpiredReports() {
+  const ids = await Match.findPastReportDeadline();
+  for (const matchId of ids) {
+    try {
+      await inTransaction(async (conn) => {
+        const match = await Match.lockMatch(matchId, conn);
+        if (!match || ![STATUS.AWAITING_RESULTS, STATUS.DISPUTED].includes(match.status_id)) {
+          return;
+        }
+        const participants = await Match.findParticipants(matchId, conn);
+        const acceptedVotes = participants.filter((p) => p.status_id === PARTICIPANT.ACCEPTED);
+        const result = evaluateVotes(acceptedVotes, {
+          isOneVsOne: match.max_players <= 2,
+          deadlinePassed: true,
+        });
+        await applyOutcome(conn, match, acceptedVotes, result);
+      });
+    } catch (error) {
+      console.error(`Erro ao fechar o prazo da partida ${matchId}:`, error.message);
+    }
+  }
+}
+exports.resolveExpiredReports = resolveExpiredReports;
+
+/**
  * POST /api/matches/:id/report
  * Body: { winner_id: number | null, is_draw: boolean }
- * Cada participante confirma o vencedor (ou empate). Se TODOS confirmarem o mesmo
- * resultado, a partida fica CONFIRMED, as estatísticas semanais são recalculadas e
- * persistidas no perfil, e todos recebem notificação para avaliar os oponentes.
+ * Cada participante vota no vencedor (ou empate). Regras em services/matchResult.js:
+ * 1x1 confirma quando os dois concordam; multiplayer confirma por maioria sem conflito;
+ * votos diferentes => DISPUTED; depois de 24 h sem acordo => UNCONFIRMED.
+ * Ao confirmar, as estatísticas são recalculadas e todos são convidados a avaliar.
  */
 exports.reportResult = async (req, res) => {
   try {
@@ -490,74 +636,21 @@ exports.reportResult = async (req, res) => {
         throw new HttpError(400, 'O vencedor escolhido não participou nesta partida.');
       }
 
+      if (Number(match.deadline_passed) === 1) {
+        throw new HttpError(
+          409,
+          'O prazo de 24 h para confirmar o resultado já terminou.',
+          'DEADLINE_PASSED'
+        );
+      }
+
       await Match.setParticipantReport(matchId, userId, { winnerId, isDraw }, conn);
 
-      // Re-lê os votos de todos os participantes aceites
+      // Re-lê os votos de todos os participantes aceites e aplica as regras
       const refreshed = await Match.findParticipants(matchId, conn);
       const acceptedVotes = refreshed.filter((p) => p.status_id === PARTICIPANT.ACCEPTED);
-      const allVoted = acceptedVotes.every((p) => p.reported_at !== null);
-
-      if (!allVoted) {
-        return { matchStatus: 'AWAITING_RESULTS' };
-      }
-
-      const voteKeys = new Set(
-        acceptedVotes.map((p) =>
-          p.reported_draw ? 'DRAW' : `W:${Number(p.reported_winner_id)}`
-        )
-      );
-
-      if (voteKeys.size === 1) {
-        const agreedDraw = Boolean(acceptedVotes[0].reported_draw);
-        const agreedWinnerId = agreedDraw ? null : Number(acceptedVotes[0].reported_winner_id);
-
-        await Match.confirmMatchResult(
-          matchId,
-          { winnerId: agreedWinnerId, isDraw: agreedDraw, participantIds: acceptedIds },
-          conn
-        );
-
-        // Atualiza e persiste permanentemente as estatísticas semanais de cada jogador
-        for (const uid of acceptedIds) {
-          await PlayerStats.syncWeeklyStats(uid, conn);
-        }
-
-        const winnerName = agreedDraw
-          ? 'Empate'
-          : (acceptedVotes.find((p) => Number(p.user_id) === agreedWinnerId)?.name || 'Vencedor');
-
-        await Notification.createMany(
-          acceptedIds.map((uid) => ({
-            userId: uid,
-            typeId: Notification.TYPE.MATCH,
-            title: 'Resultado confirmado! Avalia o teu oponente',
-            subtitle: agreedDraw
-              ? `${match.game_name} · ${match.format_name} terminou empatada. Toca para avaliar.`
-              : `Vencedor: ${winnerName} (${match.game_name} · ${match.format_name}). Toca para avaliar.`,
-            actionType: 'RATE_MATCH',
-            referenceId: matchId,
-          })),
-          conn
-        );
-
-        return { matchStatus: 'CONFIRMED' };
-      }
-
-      // Desacordo entre votos -> DISPUTED
-      await Match.setMatchStatus(matchId, STATUS.DISPUTED, conn);
-      await Notification.createMany(
-        acceptedIds.map((uid) => ({
-          userId: uid,
-          typeId: Notification.TYPE.MATCH,
-          title: 'Resultado em disputa',
-          subtitle: `Os votos em ${match.game_name} · ${match.format_name} não coincidiram. Confirma novamente.`,
-          actionType: 'CONFIRM_MATCH',
-          referenceId: matchId,
-        })),
-        conn
-      );
-
-      return { matchStatus: 'DISPUTED' };
+      const result = evaluateVotes(acceptedVotes, { isOneVsOne: match.max_players <= 2 });
+      return { matchStatus: await applyOutcome(conn, match, acceptedVotes, result) };
     });
 
     const updated = await Match.findByIdForUser(matchId, userId);
@@ -667,6 +760,9 @@ exports.cancelMatch = async (req, res) => {
       if (Number(match.created_by) !== userId) {
         throw new HttpError(403, 'Só quem criou a partida a pode cancelar.');
       }
+      if (me.status_id !== PARTICIPANT.ACCEPTED) {
+        throw new HttpError(403, 'Já saíste desta partida.');
+      }
       if (![STATUS.PENDING, STATUS.IN_PROGRESS].includes(match.status_id)) {
         throw new HttpError(409, 'Esta partida já terminou.', 'NOT_ACTIVE');
       }
@@ -689,6 +785,326 @@ exports.cancelMatch = async (req, res) => {
     return res.status(200).json({ success: true });
   } catch (error) {
     return sendError(res, error, 'Erro ao cancelar partida');
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Abandonar (desistência)
+// ---------------------------------------------------------------------------
+
+/**
+ * POST /api/matches/:id/abandon
+ * Desistência durante a partida ou durante a votação do resultado.
+ * Quem abandona fica com DERROTA (conta sempre para as estatísticas).
+ *  - 1x1 (ou se só sobrar 1 jogador): o outro fica logo com a vitória.
+ *  - Multiplayer: a mesa continua sem ele; os votos que lhe davam a vitória
+ *    são anulados e, se já estavam a votar, as regras normais voltam a ser aplicadas.
+ * Antes de a partida começar usa-se "decline" (sair) ou "cancel" (quem criou).
+ */
+exports.abandonMatch = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+
+    const matchStatus = await inTransaction(async (conn) => {
+      const { match, me, accepted } = await loadForAction(conn, matchId, userId);
+      if (me.status_id !== PARTICIPANT.ACCEPTED) {
+        throw new HttpError(403, 'Já não estás nesta partida.');
+      }
+      if (![STATUS.IN_PROGRESS, STATUS.AWAITING_RESULTS, STATUS.DISPUTED].includes(match.status_id)) {
+        throw new HttpError(
+          409,
+          'Só podes abandonar uma partida a decorrer ou à espera do resultado.',
+          'NOT_ABANDONABLE'
+        );
+      }
+
+      await Match.markAbandoned(matchId, userId, conn);
+      await Match.clearVotesFor(matchId, userId, conn);
+      await PlayerStats.syncWeeklyStats(userId, conn);
+
+      const remaining = accepted.filter((p) => Number(p.user_id) !== userId);
+      const label = `${match.game_name} · ${match.format_name}`;
+
+      await Notification.createMany(
+        remaining.map((p) => ({
+          userId: p.user_id,
+          typeId: Notification.TYPE.MATCH,
+          title: `${me.name} abandonou a partida`,
+          subtitle:
+            remaining.length <= 1
+              ? `${label}: a vitória é tua.`
+              : `${label}: a mesa continua sem ${me.name}.`,
+          actionType: 'MATCH_ABANDONED',
+          referenceId: matchId,
+        })),
+        conn
+      );
+
+      // Só sobrou 1 jogador: ganha por desistência
+      if (remaining.length <= 1) {
+        const remainingIds = remaining.map((p) => Number(p.user_id));
+        await Match.confirmMatchResult(
+          matchId,
+          { winnerId: remainingIds[0] ?? null, isDraw: false, participantIds: remainingIds },
+          conn
+        );
+        for (const uid of remainingIds) {
+          await PlayerStats.syncWeeklyStats(uid, conn);
+        }
+        return 'CONFIRMED';
+      }
+
+      // Mesa continua: se já estavam a votar, recalcula com quem ficou
+      if (match.status_id === STATUS.IN_PROGRESS) return 'IN_PROGRESS';
+      const refreshed = await Match.findParticipants(matchId, conn);
+      const acceptedVotes = refreshed.filter((p) => p.status_id === PARTICIPANT.ACCEPTED);
+      const result = evaluateVotes(acceptedVotes, { isOneVsOne: match.max_players <= 2 });
+      return applyOutcome(conn, match, acceptedVotes, result);
+    });
+
+    return res.status(200).json({ success: true, match_status: matchStatus });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao abandonar partida');
+  }
+};
+
+// ---------------------------------------------------------------------------
+// QR code
+// ---------------------------------------------------------------------------
+
+const QR_TOKEN_TTL_MS = 2 * 60 * 1000; // cada QR vale 2 minutos
+const QR_PREFIX = 'tcmatcher:join:';
+
+const hashToken = (token) => crypto.createHash('sha256').update(token).digest('hex');
+
+/** Gera um código novo para a partida (só o hash fica na base de dados). */
+async function issueJoinToken(matchId, conn) {
+  const token = crypto.randomBytes(24).toString('base64url');
+  const expiresAt = new Date(Date.now() + QR_TOKEN_TTL_MS);
+  await Match.setJoinToken(matchId, hashToken(token), expiresAt, conn);
+  return { token, qr_payload: `${QR_PREFIX}${token}`, expires_at: expiresAt };
+}
+
+/**
+ * POST /api/matches/qr
+ * Body: { format_id, play_style: 'casual'|'competitive' }
+ * Cria uma partida "presencial": quem cria mostra o QR e os outros leem-no.
+ */
+exports.createQrMatch = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const formatId = toPositiveInt(req.body?.format_id);
+    if (!formatId) throw new HttpError(400, 'Escolhe um formato.');
+    const isCompetitive = String(req.body?.play_style || '').toLowerCase() === 'competitive';
+
+    const result = await inTransaction(async (conn) => {
+      if (!(await Match.isPlayer(userId, conn))) {
+        throw new HttpError(403, 'Só contas de jogador podem criar partidas.');
+      }
+      const format = await Match.findFormatById(formatId, conn);
+      if (!format) throw new HttpError(400, 'Formato inválido.');
+
+      if ((await Match.countCreatedInLastHour(userId, conn)) >= MAX_CREATED_PER_HOUR) {
+        throw new HttpError(429, 'Criaste demasiadas partidas na última hora. Tenta mais tarde.');
+      }
+      await Match.expireStale(conn);
+      if ((await Match.countPendingCreatedBy(userId, conn)) >= MAX_PENDING_CREATED) {
+        throw new HttpError(
+          429,
+          `Já tens ${MAX_PENDING_CREATED} partidas à espera. Cancela uma antes de criar outra.`
+        );
+      }
+      if ((await Match.findUsersInProgress([userId], conn)).length) {
+        throw new HttpError(409, 'Já estás numa partida em andamento.', 'ALREADY_IN_MATCH');
+      }
+
+      const matchId = await Match.createWithParticipants(
+        {
+          gameId: format.game_id,
+          formatId: format.id,
+          originId: ORIGIN.QR_CODE,
+          createdBy: userId,
+          isCompetitive,
+          inviteExpiresAt: computeInviteExpiry('now'),
+          invitedIds: [],
+        },
+        conn
+      );
+      return { matchId, ...(await issueJoinToken(matchId, conn)) };
+    });
+
+    return res.status(201).json({ success: true, match_id: result.matchId, ...result });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao criar partida por QR');
+  }
+};
+
+/**
+ * POST /api/matches/:id/qr-token
+ * Novo QR para uma partida à espera que eu criei (o anterior deixa de valer).
+ * Serve para partidas criadas por QR e também para começar um desafio aceite
+ * quando os jogadores se encontram.
+ */
+exports.refreshQrToken = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+    const result = await inTransaction(async (conn) => {
+      const { match } = await loadForAction(conn, matchId, userId);
+      if (Number(match.created_by) !== userId) {
+        throw new HttpError(403, 'Só quem criou a partida pode mostrar o QR.');
+      }
+      if (match.status_id !== STATUS.PENDING) {
+        throw new HttpError(409, 'Esta partida já não está à espera de jogadores.', 'NOT_PENDING');
+      }
+      return issueJoinToken(matchId, conn);
+    });
+    return res.status(200).json({ success: true, match_id: matchId, ...result });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao gerar QR');
+  }
+};
+
+/**
+ * POST /api/matches/join-qr   Body: { token }  (ou o texto completo do QR)
+ * Entra na partida já como aceite. Num 1x1, a partida começa logo.
+ */
+exports.joinByQr = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const raw = String(req.body?.token || '').trim();
+    const token = raw.startsWith(QR_PREFIX) ? raw.slice(QR_PREFIX.length) : raw;
+    if (!/^[A-Za-z0-9_-]{20,64}$/.test(token)) {
+      throw new HttpError(400, 'Este QR não é de uma partida do TCMatcher.', 'INVALID_QR');
+    }
+
+    const outcome = await inTransaction(async (conn) => {
+      if (!(await Match.isPlayer(userId, conn))) {
+        throw new HttpError(403, 'Só contas de jogador podem entrar em partidas.');
+      }
+      await Match.expireStale(conn);
+      const match = await Match.lockByJoinToken(hashToken(token), conn);
+      if (!match || match.status_id !== STATUS.PENDING) {
+        throw new HttpError(404, 'Partida não encontrada ou já começou.', 'QR_NOT_FOUND');
+      }
+      if (Number(match.token_valid) !== 1) {
+        throw new HttpError(410, 'Este QR expirou. Pede um novo.', 'QR_EXPIRED');
+      }
+      if (Number(match.created_by) === userId) {
+        throw new HttpError(400, 'Este é o teu próprio QR.');
+      }
+      if ((await Match.findUsersInProgress([userId], conn)).length) {
+        throw new HttpError(409, 'Já estás numa partida em andamento.', 'ALREADY_IN_MATCH');
+      }
+
+      const participants = await Match.findParticipants(match.id, conn);
+      const me = participants.find((p) => Number(p.user_id) === userId);
+      const accepted = participants.filter((p) => p.status_id === PARTICIPANT.ACCEPTED);
+      const alreadyIn = me && me.status_id === PARTICIPANT.ACCEPTED;
+      if (!alreadyIn && accepted.length >= match.max_players) {
+        throw new HttpError(409, 'A mesa já está cheia.', 'TABLE_FULL');
+      }
+      if (!alreadyIn) await Match.upsertAcceptedParticipant(match.id, userId, conn);
+
+      // 1x1: os dois estão presentes => começa já
+      const acceptedNow = alreadyIn ? accepted.length : accepted.length + 1;
+      if (match.max_players <= 2 && acceptedNow >= 2) {
+        await Match.dropUnansweredInvites(match.id, conn);
+        await Match.setMatchStatus(match.id, STATUS.IN_PROGRESS, conn);
+        await Match.clearJoinToken(match.id, conn);
+        return { matchId: match.id, started: true };
+      }
+      return { matchId: match.id, started: false };
+    });
+
+    return res.status(200).json({
+      success: true,
+      match_id: outcome.matchId,
+      started: outcome.started,
+    });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao entrar por QR');
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Revanche
+// ---------------------------------------------------------------------------
+
+/**
+ * POST /api/matches/:id/rematch
+ * Até 24 h depois de uma partida terminar (confirmada ou não), cria outra com
+ * o mesmo jogo, formato e estilo e convida os mesmos jogadores.
+ */
+exports.rematch = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+
+    const newId = await inTransaction(async (conn) => {
+      const { match, me, accepted } = await loadForAction(conn, matchId, userId);
+      if (me.status_id !== PARTICIPANT.ACCEPTED) {
+        throw new HttpError(403, 'Só quem jogou pode pedir revanche.');
+      }
+      if (![STATUS.CONFIRMED, STATUS.UNCONFIRMED].includes(match.status_id)) {
+        throw new HttpError(409, 'Só podes pedir revanche depois de a partida terminar.');
+      }
+      if (Number(match.resolved_recently) !== 1) {
+        throw new HttpError(409, 'A revanche só está disponível nas 24 h seguintes.', 'TOO_LATE');
+      }
+
+      const opponents = accepted.map((p) => Number(p.user_id)).filter((id) => id !== userId);
+      if (!opponents.length) throw new HttpError(400, 'Não há jogadores para convidar.');
+
+      if ((await Match.countCreatedInLastHour(userId, conn)) >= MAX_CREATED_PER_HOUR) {
+        throw new HttpError(429, 'Criaste demasiadas partidas na última hora. Tenta mais tarde.');
+      }
+      await Match.expireStale(conn);
+      if ((await Match.countPendingCreatedBy(userId, conn)) >= MAX_PENDING_CREATED) {
+        throw new HttpError(
+          429,
+          `Já tens ${MAX_PENDING_CREATED} convites à espera. Cancela um ou espera que respondam.`
+        );
+      }
+      if ((await Match.findUsersInProgress([userId], conn)).length) {
+        throw new HttpError(409, 'Já estás numa partida em andamento.', 'ALREADY_IN_MATCH');
+      }
+      if ((await Match.findPendingWithUsers(userId, opponents, conn)).length) {
+        throw new HttpError(409, 'Já tens um convite pendente com estes jogadores.', 'DUPLICATE_INVITE');
+      }
+
+      const createdId = await Match.createWithParticipants(
+        {
+          gameId: match.game_id,
+          formatId: match.format_id,
+          originId: ORIGIN.REMATCH,
+          createdBy: userId,
+          isCompetitive: Boolean(match.is_competitive),
+          inviteExpiresAt: computeInviteExpiry('now'),
+          invitedIds: opponents,
+          rematchOfId: matchId,
+        },
+        conn
+      );
+
+      await Notification.createMany(
+        opponents.map((targetId) => ({
+          userId: targetId,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Pedido de revanche',
+          subtitle: `${me.name} quer revanche em ${match.game_name} · ${match.format_name}`,
+          actionType: 'MATCH_INVITE',
+          referenceId: createdId,
+        })),
+        conn
+      );
+      return createdId;
+    });
+
+    return res.status(201).json({ success: true, match_id: newId });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao criar revanche');
   }
 };
 

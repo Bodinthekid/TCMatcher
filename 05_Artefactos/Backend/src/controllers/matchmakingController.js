@@ -45,6 +45,7 @@ function toPublicPlayer(row, gamesByUser) {
     games: gamesByUser.get(row.id) ?? [],
     is_connection: Boolean(row.is_connection),
     in_match: Boolean(row.in_match),
+    abandoned_count: Number(row.abandoned_count || 0),
   };
 }
 

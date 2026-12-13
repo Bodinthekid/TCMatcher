@@ -50,7 +50,7 @@ class CreateTournamentController extends ChangeNotifier {
     isLoading = true;
     notifyListeners();
     final desc = descriptionController.text.trim();
-    final ok = await TournamentController.createCasualTournament(
+    final res = await TournamentController.createCasualTournament(
       organizerId: organizerId,
       gameId: selectedGameId,
       title: titleController.text.trim(),
@@ -63,9 +63,10 @@ class CreateTournamentController extends ChangeNotifier {
     isLoading = false;
     notifyListeners();
 
+    // Mostra a mensagem do servidor (ex.: "A data de início não pode estar no passado.")
     return (
-      success: ok,
-      error: ok ? null : 'Failed to create tournament. Try again.',
+      success: res.success,
+      error: res.success ? null : (res.message ?? 'Failed to create tournament. Try again.'),
       isSessionError: false,
     );
   }

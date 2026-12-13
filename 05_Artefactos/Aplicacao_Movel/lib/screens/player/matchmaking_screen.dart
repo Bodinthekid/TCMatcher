@@ -15,7 +15,11 @@ import '../../widgets/player/matchmaking/matchmaking_status_banner.dart';
 import '../../widgets/player/matchmaking/players_section.dart';
 import '../../widgets/player/matchmaking/strong_match_card.dart';
 import '../../widgets/player/matchmaking/table_bar.dart';
+import '../../widgets/player/matchmaking/in_person_card.dart';
+import '../../widgets/player/matchmaking/qr_format_sheet.dart';
 import '../shared/settings_screen.dart';
+import 'qr_host_screen.dart';
+import 'qr_scan_screen.dart';
 
 class MatchmakingScreen extends StatefulWidget {
   const MatchmakingScreen({super.key});
@@ -236,6 +240,43 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
     );
   }
 
+  // --- QR code (partida presencial) --------------------------------------
+
+  Future<void> _showQr() async {
+    final prefs = _controller.preferences;
+    await _controller.loadFormats();
+    if (!mounted) return;
+    final choice = await showQrFormatSheet(
+      context: context,
+      formats: _controller.formatsForGame(prefs.gameId),
+      initialFormatId: prefs.formatId,
+      initialStyle: prefs.playStyle,
+    );
+    if (choice == null || !mounted) return;
+
+    final result = await _matches.createQrMatch(
+      formatId: choice.formatId,
+      playStyle: choice.playStyle,
+    );
+    if (!mounted) return;
+    final qr = result.qr;
+    if (qr == null) {
+      _snack(result.error ?? 'Could not create the QR.');
+      return;
+    }
+    final started = await Navigator.of(context, rootNavigator: true).push<bool>(
+      MaterialPageRoute(builder: (_) => QrHostScreen(initialCode: qr)),
+    );
+    if (started == true && mounted) _snack('Match started. Good luck!');
+  }
+
+  Future<void> _scanQr() async {
+    final message = await Navigator.of(context, rootNavigator: true).push<String>(
+      MaterialPageRoute(builder: (_) => const QrScanScreen()),
+    );
+    if (message != null && mounted) _snack(message);
+  }
+
   Widget _loading() => const Padding(
         padding: EdgeInsets.symmetric(vertical: 32),
         child: Center(child: CircularProgressIndicator()),
@@ -412,6 +453,8 @@ class _MatchmakingScreenState extends State<MatchmakingScreen> {
                   ),
                   const SizedBox(height: 12),
                   MatchmakingFiltersBar(controller: _controller),
+                  const SizedBox(height: 16),
+                  InPersonCard(onShowQr: _showQr, onScanQr: _scanQr),
                   const SizedBox(height: 16),
                   KeyedSubtree(
                     key: _matchesSectionKey,

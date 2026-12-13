@@ -3,6 +3,7 @@ import '../../controllers/shared/auth_controller.dart';
 import '../../services/shared/auth_services.dart';
 import 'login_screen.dart';
 import '../player/main_shell.dart';
+import 'onboarding_tutorial_screen.dart';
 import '../store/store_shell_screen.dart';
 
 class SplashScreen extends StatefulWidget {
@@ -39,6 +40,15 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     if (!mounted) return;
+
+    // Primeira abertura do app neste telemóvel: tutorial antes do login/início.
+    // (Contas de loja com sessão aberta não o veem: os passos são de jogador.)
+    final isStoreSession = isAuthenticated &&
+        (widget.authController.accountType ?? AuthService.currentAccountType) == 'STORE';
+    if (!isStoreSession) {
+      await OnboardingTutorialScreen.showIfFirstTime(context);
+      if (!mounted) return;
+    }
 
     if (!isAuthenticated) {
       Navigator.of(context).pushReplacement(

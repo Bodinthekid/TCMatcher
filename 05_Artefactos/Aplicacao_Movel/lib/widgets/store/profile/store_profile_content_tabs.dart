@@ -36,7 +36,7 @@ class _StoreProfileContentTabsState extends State<StoreProfileContentTabs> {
   }
 
   Widget _selectedView() => switch (_selectedTab) {
-        1 => StoreReviewsTab(storeData: widget.storeData),
+        1 => StoreReviewsTab(storeData: widget.storeData, onRate: widget.onRate),
         2 => StoreAboutTab(storeData: widget.storeData),
         _ => StoreTournamentsTab(storeData: widget.storeData),
       };

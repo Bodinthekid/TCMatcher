@@ -7,7 +7,14 @@
 -- NOTA: sem ENUMs. Os valores fixos vivem em tabelas de referência (lookup)
 --       com ids explícitos, iguais em todos os ambientes.
 --
--- VERSÃO: 2.0 (matchmaking + chat da mesa + comunidades + notificações)
+-- VERSÃO: 2.4
+--   2.0  matchmaking (partidas 1x1/multiplayer, formatos), chat da mesa
+--   2.2  abandonar partida (desistência = derrota; nº de abandonos no perfil)
+--   2.4  perfil real das lojas (bio, banner, site, mesas, ligação ao Google
+--        Maps), avaliações de lojas (store_ratings)
+--   2.1  notificações, estilos de jogo, presença/estilo em player_locations,
+--        estatísticas semanais no perfil, fim e classificação de torneios,
+--        comentário nas avaliações (estrelas 0-5), índices das DMs
 -- USO:    só cria a estrutura (tabelas e índices), numa base de dados NOVA.
 --         Os dados de referência (tipos, estados, jogos, formatos) estão em
 --         seed.sql, que se corre a seguir. Ver README.md na pasta 05_Artefactos.
@@ -167,7 +174,12 @@ CREATE TABLE IF NOT EXISTS stores (
     address VARCHAR(255) NOT NULL,
     phone VARCHAR(20) NULL,
     opening_hours VARCHAR(100) NULL,
-    status VARCHAR(50) DEFAULT 'pending',
+    bio VARCHAR(500) NULL,
+    banner_url VARCHAR(255) NULL,
+    website VARCHAR(255) NULL,
+    tables_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    google_place_id VARCHAR(255) NULL UNIQUE,  -- loja do Google Maps reivindicada
+    status VARCHAR(50) DEFAULT 'pending',      -- 'pending' | 'approved' | 'rejected'
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (store_map_id) REFERENCES stores_map(id)
@@ -175,6 +187,30 @@ CREATE TABLE IF NOT EXISTS stores (
 ) ENGINE=InnoDB;
 
 CREATE INDEX idx_stores_map_id ON stores(store_map_id);
+
+-- ----------------------------------------------------------------------------
+-- 6.1 AVALIAÇÕES DE LOJAS (1 por jogador e loja; só quem jogou lá um torneio)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS store_ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    store_user_id INT NOT NULL,              -- conta da loja (users.id)
+    rater_id INT NOT NULL,
+    tournament_id INT NULL,                  -- torneio que deu direito a avaliar
+    stars TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(300) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_store_rating UNIQUE (store_user_id, rater_id),
+    CONSTRAINT chk_store_rating_stars CHECK (stars BETWEEN 0 AND 5),
+    FOREIGN KEY (store_user_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (rater_id) REFERENCES users(id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_store_ratings_store ON store_ratings(store_user_id, created_at);
 
 -- ----------------------------------------------------------------------------
 -- 7. ENTIDADE: tournaments
@@ -336,6 +372,7 @@ CREATE TABLE IF NOT EXISTS match_participants (
     user_id INT NOT NULL,
     status_id TINYINT UNSIGNED NOT NULL DEFAULT 1,          -- 1 = INVITED
     joined_at DATETIME NULL,
+    abandoned_at DATETIME NULL,                             -- desistência (conta como derrota)
     reported_winner_id INT NULL,                            -- quem o jogador diz que ganhou
     reported_draw TINYINT(1) NOT NULL DEFAULT 0,            -- ou empate
     reported_at DATETIME NULL,
@@ -425,7 +462,7 @@ CREATE TABLE IF NOT EXISTS player_locations (
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (play_style_id) REFERENCES play_styles(id)
+    CONSTRAINT fk_player_locations_play_style FOREIGN KEY (play_style_id) REFERENCES play_styles(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 

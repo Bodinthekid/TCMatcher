@@ -8,6 +8,9 @@ class TcgStoreModel {
   final String? phone;
   final String? openingHours;
 
+  /// Conta da loja na app (null = loja só do Google Maps).
+  final int? storeUserId;
+
   TcgStoreModel({
     required this.id,
     required this.name,
@@ -17,6 +20,7 @@ class TcgStoreModel {
     required this.isVerified,
     this.phone,
     this.openingHours,
+    this.storeUserId,
   });
 
   factory TcgStoreModel.fromJson(Map<String, dynamic> json) {
@@ -35,6 +39,7 @@ class TcgStoreModel {
       isVerified: json['is_verified'] == 1 || json['is_verified'] == true,
       phone: json['phone']?.toString(),
       openingHours: json['opening_hours']?.toString(),
+      storeUserId: (json['store_user_id'] as num?)?.toInt(),
     );
   }
 }

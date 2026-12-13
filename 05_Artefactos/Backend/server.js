@@ -43,6 +43,15 @@ app.get('/', (req, res) => {
   res.json({ message: 'API do TCMatcher a funcionar com sucesso!' });
 });
 
+// Fecha, a cada 5 minutos, as partidas cujo prazo de 24 h para o resultado já passou
+// (também é feito sempre que alguém abre as suas partidas).
+const { resolveExpiredReports } = require('./src/controllers/matchController');
+setInterval(() => {
+  resolveExpiredReports().catch((error) =>
+    console.error('Erro ao fechar prazos de resultado:', error.message)
+  );
+}, 5 * 60 * 1000);
+
 app.listen(PORT, '0.0.0.0', () => {
   console.log(`Servidor a correr na porta ${PORT} e acessível na rede local`);
 });

@@ -24,7 +24,12 @@ class AvatarService {
     if (lower == 'null' || lower == 'undefined') return null;
 
     final String candidate;
-    if (lower.startsWith('http://') || lower.startsWith('https://')) {
+    final uploadsIndex = trimmed.indexOf('/uploads/');
+    if (uploadsIndex >= 0 &&
+        (lower.startsWith('http://') || lower.startsWith('https://'))) {
+      // Foto deste servidor gravada com um IP antigo: usa sempre o servidor atual.
+      candidate = '$serverBaseUrl${trimmed.substring(uploadsIndex)}';
+    } else if (lower.startsWith('http://') || lower.startsWith('https://')) {
       candidate = trimmed;
     } else if (lower.contains('://') || lower.startsWith('file:')) {
       // Outro esquema (file://, content://, ...) não serve para NetworkImage.

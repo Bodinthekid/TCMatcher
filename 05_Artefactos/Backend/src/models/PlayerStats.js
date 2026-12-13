@@ -2,8 +2,40 @@ const db = require('../config/data_base');
 
 const MATCH_CONFIRMED = 4;
 const PARTICIPANT_ACCEPTED = 2;
+const PARTICIPANT_ABANDONED = 5;
+
+/**
+ * Linhas que contam para as estatísticas (para usar num WHERE com `mp` e `m`):
+ *  - partidas CONFIRMED em que o jogador ficou até ao fim; ou
+ *  - desistências (contam sempre como derrota, mesmo que a mesa não confirme).
+ * Parâmetros: [ACCEPTED, CONFIRMED, ABANDONED]
+ */
+const COUNTED_ROWS_SQL = `
+  m.counts_for_stats = 1
+  AND mp.result_id IS NOT NULL
+  AND ((mp.status_id = ? AND m.status_id = ?) OR mp.status_id = ?)`;
+const COUNTED_ROWS_PARAMS = [PARTICIPANT_ACCEPTED, MATCH_CONFIRMED, PARTICIPANT_ABANDONED];
+const PLAYED_AT_SQL = 'COALESCE(mp.abandoned_at, m.resolved_at, m.finished_at, m.created_at)';
 const RESULT_WIN = 1;
+const RESULT_LOSS = 2;
 const RESULT_DRAW = 3;
+
+/**
+ * Win rate combinado pelo grupo: (vitórias + 0,5 × empates) / partidas, em %.
+ * Ex.: 3V 1D 1E em 5 partidas => (3 + 0,5) / 5 = 70%.
+ */
+function winRate(wins, draws, matches) {
+  if (!matches) return 0;
+  return Math.round(((Number(wins) + 0.5 * Number(draws)) / Number(matches)) * 100);
+}
+
+function summarize(rows) {
+  const matches = rows.reduce((a, r) => a + Number(r.matches), 0);
+  const wins = rows.reduce((a, r) => a + Number(r.wins), 0);
+  const losses = rows.reduce((a, r) => a + Number(r.losses), 0);
+  const draws = rows.reduce((a, r) => a + Number(r.draws), 0);
+  return { matches, wins, losses, draws, win_rate: winRate(wins, draws, matches) };
+}
 
 function formatPlacement(placement) {
   const n = Number(placement);
@@ -24,6 +56,51 @@ function formatPlacement(placement) {
 
 const PlayerStats = {
   formatPlacement,
+  winRate,
+
+  /**
+   * Estatísticas de sempre (partidas CONFIRMED que contam), no geral,
+   * por jogo e por formato. Cada bloco: matches, wins, losses, draws, win_rate.
+   */
+  async getAllTimeStats(userId, conn = db) {
+    const [rows] = await conn.query(
+      `SELECT m.game_id, g.name AS game_name, m.format_id, f.name AS format_name,
+              COUNT(*) AS matches,
+              SUM(mp.result_id = ?) AS wins,
+              SUM(mp.result_id = ?) AS losses,
+              SUM(mp.result_id = ?) AS draws
+       FROM match_participants mp
+       INNER JOIN matches m ON m.id = mp.match_id
+       INNER JOIN tcg_games g ON g.id = m.game_id
+       INNER JOIN game_formats f ON f.id = m.format_id
+       WHERE mp.user_id = ?
+         AND ${COUNTED_ROWS_SQL}
+       GROUP BY m.game_id, g.name, m.format_id, f.name
+       ORDER BY m.game_id, m.format_id`,
+      [RESULT_WIN, RESULT_LOSS, RESULT_DRAW, userId, ...COUNTED_ROWS_PARAMS]
+    );
+
+    const byFormat = rows.map((r) => ({
+      game_id: Number(r.game_id),
+      game_name: r.game_name,
+      format_id: Number(r.format_id),
+      format_name: r.format_name,
+      ...summarize([r]),
+    }));
+
+    const gameIds = [...new Set(byFormat.map((r) => r.game_id))];
+    const byGame = gameIds.map((gameId) => {
+      const gameRows = rows.filter((r) => Number(r.game_id) === gameId);
+      return {
+        game_id: gameId,
+        game_name: gameRows[0].game_name,
+        ...summarize(gameRows),
+        formats: byFormat.filter((f) => f.game_id === gameId),
+      };
+    });
+
+    return { overall: summarize(rows), by_game: byGame, by_format: byFormat };
+  },
 
   /**
    * Recalcula as estatísticas da semana atual (segunda a domingo) a partir das
@@ -35,22 +112,22 @@ const PlayerStats = {
       `SELECT
          COUNT(*) AS weekly_matches,
          COALESCE(SUM(CASE WHEN mp.result_id = ? THEN 1 ELSE 0 END), 0) AS weekly_wins,
+         COALESCE(SUM(CASE WHEN mp.result_id = ? THEN 1 ELSE 0 END), 0) AS weekly_draws,
          DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY) AS week_start
        FROM match_participants mp
        INNER JOIN matches m ON m.id = mp.match_id
        WHERE mp.user_id = ?
-         AND mp.status_id = ?
-         AND m.status_id = ?
-         AND m.counts_for_stats = 1
-         AND COALESCE(m.resolved_at, m.finished_at, m.created_at)
+         AND ${COUNTED_ROWS_SQL}
+         AND ${PLAYED_AT_SQL}
              >= DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)`,
-      [RESULT_WIN, userId, PARTICIPANT_ACCEPTED, MATCH_CONFIRMED]
+      [RESULT_WIN, RESULT_DRAW, userId, ...COUNTED_ROWS_PARAMS]
     );
 
     const weeklyMatches = Number(agg?.weekly_matches || 0);
     const weeklyWins = Number(agg?.weekly_wins || 0);
-    const weeklyWinRate =
-      weeklyMatches > 0 ? Math.round((weeklyWins / weeklyMatches) * 100) : 0;
+    const weeklyDraws = Number(agg?.weekly_draws || 0);
+    // Empate vale meia vitória (regra combinada pelo grupo)
+    const weeklyWinRate = winRate(weeklyWins, weeklyDraws, weeklyMatches);
     const weekStart = agg?.week_start || null;
 
     try {
@@ -114,29 +191,29 @@ const PlayerStats = {
     const [matches] = await db.query(
       `SELECT m.id, m.game_id, g.name AS game_name, f.name AS format_name,
               m.is_draw, m.winner_id, m.resolved_at, m.finished_at, m.created_at,
-              mp.result_id
+              mp.result_id, mp.status_id AS my_participant_status,
+              ${PLAYED_AT_SQL} AS played_at
        FROM match_participants mp
        INNER JOIN matches m ON m.id = mp.match_id
        INNER JOIN tcg_games g ON g.id = m.game_id
        INNER JOIN game_formats f ON f.id = m.format_id
        WHERE mp.user_id = ?
-         AND mp.status_id = ?
-         AND m.status_id = ?
-       ORDER BY COALESCE(m.resolved_at, m.finished_at, m.created_at) DESC
+         AND ${COUNTED_ROWS_SQL}
+       ORDER BY ${PLAYED_AT_SQL} DESC
        LIMIT 30`,
-      [targetUserId, PARTICIPANT_ACCEPTED, MATCH_CONFIRMED]
+      [targetUserId, ...COUNTED_ROWS_PARAMS]
     );
 
     if (!matches.length) return [];
 
     const matchIds = matches.map((m) => m.id);
     const [participants] = await db.query(
-      `SELECT mp.match_id, mp.user_id, u.name, u.username, u.avatar_url
+      `SELECT mp.match_id, mp.user_id, mp.status_id, u.name, u.username, u.avatar_url
        FROM match_participants mp
        INNER JOIN users u ON u.id = mp.user_id
-       WHERE mp.match_id IN (?) AND mp.status_id = ?
+       WHERE mp.match_id IN (?) AND mp.status_id IN (?, ?)
        ORDER BY u.name ASC`,
-      [matchIds, PARTICIPANT_ACCEPTED]
+      [matchIds, PARTICIPANT_ACCEPTED, PARTICIPANT_ABANDONED]
     );
 
     const ratedSetByMatch = new Map();
@@ -161,12 +238,13 @@ const PlayerStats = {
           name: p.name,
           username: p.username ?? null,
           avatar_url: p.avatar_url ?? null,
+          abandoned: Number(p.status_id) === PARTICIPANT_ABANDONED,
         }));
 
       const ratedSet = ratedSetByMatch.get(m.id) || new Set();
       const unratedOpponents =
         Number(viewerUserId) === Number(targetUserId)
-          ? others.filter((o) => !ratedSet.has(o.user_id))
+          ? others.filter((o) => !o.abandoned && !ratedSet.has(o.user_id))
           : [];
 
       const isWin = Number(m.result_id) === RESULT_WIN;
@@ -180,11 +258,27 @@ const PlayerStats = {
         is_win: isWin,
         is_draw: isDraw,
         result: isDraw ? 'DRAW' : (isWin ? 'WIN' : 'LOSS'),
-        played_at: m.resolved_at || m.finished_at || m.created_at,
+        played_at: m.played_at || m.resolved_at || m.finished_at || m.created_at,
+        // Eu abandonei esta partida (desistência = derrota)
+        abandoned: Number(m.my_participant_status) === PARTICIPANT_ABANDONED,
         opponents: others,
         unrated_opponents: unratedOpponents,
       };
     });
+  },
+
+  /** Quantas partidas o jogador abandonou (aparece no perfil e nos cartões). */
+  async getAbandonedCount(userId, conn = db) {
+    try {
+      const [[row]] = await conn.query(
+        'SELECT COUNT(*) AS total FROM match_participants WHERE user_id = ? AND status_id = ?',
+        [userId, PARTICIPANT_ABANDONED]
+      );
+      return Number(row?.total || 0);
+    } catch (err) {
+      if (err.code === 'ER_BAD_FIELD_ERROR') return 0;
+      throw err;
+    }
   },
 
   /** Avaliações recebidas (0-5 estrelas + comentário) do jogador. */
