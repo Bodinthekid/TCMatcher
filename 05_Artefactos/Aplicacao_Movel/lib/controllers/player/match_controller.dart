@@ -29,7 +29,14 @@ class MatchController extends ChangeNotifier {
   bool get hasLoaded => _hasLoaded;
   bool isBusy(int matchId) => _busyMatchIds.contains(matchId);
 
-  int get incomingInviteCount => _matches.where((m) => m.isIncomingInvite).length;
+  List<ActiveMatch> get awaitingConfirmationMatches =>
+      _matches.where((m) => m.isAwaitingConfirmation).toList();
+
+  List<ActiveMatch> get incomingInviteMatches =>
+      _matches.where((m) => m.isIncomingInvite).toList();
+
+  int get incomingInviteCount =>
+      _matches.where((m) => m.isIncomingInvite || m.needsMyConfirmation).length;
 
   ActiveMatch? get inProgressMatch =>
       _matches.where((m) => m.isInProgress).firstOrNull;
@@ -49,9 +56,8 @@ class MatchController extends ChangeNotifier {
     try {
       _matches = await MatchService.fetchActiveMatches();
       _hasLoaded = true;
-      _openOnNewInvite();
+      _openOnNewAction();
     } catch (_) {
-      // Silencioso: o polling tenta de novo daqui a 8 s.
     } finally {
       _isLoading = false;
       notifyListeners();
@@ -62,7 +68,7 @@ class MatchController extends ChangeNotifier {
 
   bool _sectionExpanded = true;
   bool _expandedPrefLoaded = false;
-  final Set<int> _seenInviteIds = {};
+  final Set<String> _seenActionKeys = {};
 
   bool get sectionExpanded => _sectionExpanded;
 
@@ -88,10 +94,12 @@ class MatchController extends ChangeNotifier {
 
   void toggleSection() => setSectionExpanded(!_sectionExpanded);
 
-  void _openOnNewInvite() {
-    final incomingIds = _matches.where((m) => m.isIncomingInvite).map((m) => m.id);
-    final hasNew = incomingIds.any((id) => !_seenInviteIds.contains(id));
-    _seenInviteIds.addAll(incomingIds);
+  void _openOnNewAction() {
+    final keys = _matches
+        .where((m) => m.isIncomingInvite || m.needsMyConfirmation)
+        .map((m) => '${m.id}_${m.status}');
+    final hasNew = keys.any((k) => !_seenActionKeys.contains(k));
+    _seenActionKeys.addAll(keys);
     if (hasNew && !_sectionExpanded) {
       _sectionExpanded = true;
     }
@@ -111,6 +119,7 @@ class MatchController extends ChangeNotifier {
         }[r]!;
 
     for (final m in _matches) {
+      if (m.isAwaitingConfirmation) continue;
       final other = m.others.where((p) => p.userId == userId).firstOrNull;
       if (other == null) continue;
 
@@ -141,7 +150,12 @@ class MatchController extends ChangeNotifier {
       final names = playing.others.map((p) => p.name.split(' ').first).toList();
       return names.isEmpty ? 'Playing now' : 'Playing now with ${names.join(', ')}';
     }
-    final invites = incomingInviteCount;
+    final pendingConfirm =
+        _matches.where((m) => m.needsMyConfirmation).length;
+    if (pendingConfirm > 0) {
+      return '$pendingConfirm match${pendingConfirm == 1 ? '' : 'es'} awaiting winner confirmation';
+    }
+    final invites = _matches.where((m) => m.isIncomingInvite).length;
     final total = _matches.length;
     final base = '$total match${total == 1 ? '' : 'es'}';
     return invites == 0 ? base : '$base · $invites new invite${invites == 1 ? '' : 's'}';
@@ -162,10 +176,64 @@ class MatchController extends ChangeNotifier {
     }
   }
 
-  Future<String?> accept(int matchId) => _run(matchId, () => MatchService.accept(matchId));
-  Future<String?> decline(int matchId) => _run(matchId, () => MatchService.decline(matchId));
-  Future<String?> start(int matchId) => _run(matchId, () => MatchService.start(matchId));
-  Future<String?> cancel(int matchId) => _run(matchId, () => MatchService.cancel(matchId));
+  Future<String?> accept(int matchId) =>
+      _run(matchId, () => MatchService.accept(matchId));
+  Future<String?> decline(int matchId) =>
+      _run(matchId, () => MatchService.decline(matchId));
+  Future<String?> start(int matchId) =>
+      _run(matchId, () => MatchService.start(matchId));
+  Future<String?> cancel(int matchId) =>
+      _run(matchId, () => MatchService.cancel(matchId));
+
+  Future<({String? error, ActiveMatch? match})> finish(int matchId) async {
+    if (_busyMatchIds.contains(matchId)) return (error: null, match: null);
+    _busyMatchIds.add(matchId);
+    notifyListeners();
+    try {
+      final updated = await MatchService.finish(matchId);
+      return (error: null, match: updated);
+    } catch (e) {
+      return (error: e.toString().replaceFirst('Exception: ', ''), match: null);
+    } finally {
+      _busyMatchIds.remove(matchId);
+      await refresh();
+    }
+  }
+
+  Future<({String? error, String? matchStatus, ActiveMatch? match})> reportResult(
+    int matchId, {
+    int? winnerId,
+    bool isDraw = false,
+  }) async {
+    if (_busyMatchIds.contains(matchId)) {
+      return (error: null, matchStatus: null, match: null);
+    }
+    _busyMatchIds.add(matchId);
+    notifyListeners();
+    try {
+      final res = await MatchService.reportResult(
+        matchId,
+        winnerId: winnerId,
+        isDraw: isDraw,
+      );
+      return (error: null, matchStatus: res.matchStatus, match: res.match);
+    } catch (e) {
+      return (
+        error: e.toString().replaceFirst('Exception: ', ''),
+        matchStatus: null,
+        match: null,
+      );
+    } finally {
+      _busyMatchIds.remove(matchId);
+      await refresh();
+    }
+  }
+
+  Future<String?> rateOpponents(
+    int matchId,
+    List<Map<String, dynamic>> ratings,
+  ) =>
+      _run(matchId, () => MatchService.rateOpponents(matchId, ratings));
 
   bool _isCreating = false;
   bool get isCreating => _isCreating;
@@ -234,7 +302,7 @@ class MatchController extends ChangeNotifier {
     _hasLoaded = false;
     _isCreating = false;
     _busyMatchIds.clear();
-    _seenInviteIds.clear();
+    _seenActionKeys.clear();
     _table.clear();
     notifyListeners();
   }

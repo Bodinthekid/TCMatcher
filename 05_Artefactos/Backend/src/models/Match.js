@@ -1,6 +1,5 @@
 const db = require('../config/data_base');
 
-// IDs fixos das tabelas de referência (ver Base_Dados/seed.sql)
 const STATUS = {
   PENDING: 1,
   IN_PROGRESS: 2,
@@ -26,22 +25,24 @@ const ORIGIN = {
   REMATCH: 4,
 };
 
+const RESULT = {
+  WIN: 1,
+  LOSS: 2,
+  DRAW: 3,
+};
+
 const PLAYER_ACCOUNT_TYPE_ID = 1;
 
 const Match = {
   STATUS,
   PARTICIPANT,
   ORIGIN,
+  RESULT,
 
   getConnection() {
     return db.getConnection();
   },
 
-  /**
-   * Expira convites antigos:
-   *  - prazo do convite passou e ainda não há jogadores suficientes; ou
-   *  - prazo passou há mais de 24 h (mesmo com jogadores suficientes, ninguém começou).
-   */
   async expireStale(conn = db) {
     await conn.query(
       `UPDATE matches m
@@ -61,13 +62,20 @@ const Match = {
 
   async findFormatById(formatId, conn = db) {
     const [rows] = await conn.query(
-      'SELECT id, game_id, name, min_players, max_players FROM game_formats WHERE id = ?',
+      `SELECT f.id, f.game_id, g.name AS game_name, f.name, f.min_players, f.max_players
+       FROM game_formats f
+       INNER JOIN tcg_games g ON g.id = f.game_id
+       WHERE f.id = ?`,
       [formatId]
     );
     return rows[0] || null;
   },
 
-  // Quantos destes ids são jogadores existentes
+  async findUserName(userId, conn = db) {
+    const [rows] = await conn.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
+    return rows[0]?.name || 'Um jogador';
+  },
+
   async countPlayers(userIds, conn = db) {
     if (!userIds.length) return 0;
     const [rows] = await conn.query(
@@ -81,7 +89,6 @@ const Match = {
     return (await Match.countPlayers([userId], conn)) === 1;
   },
 
-  // Partidas criadas por mim na última hora (anti-spam)
   async countCreatedInLastHour(userId, conn = db) {
     const [rows] = await conn.query(
       `SELECT COUNT(*) AS total FROM matches
@@ -91,7 +98,6 @@ const Match = {
     return Number(rows[0].total);
   },
 
-  // Convites que criei e ainda estão à espera
   async countPendingCreatedBy(userId, conn = db) {
     const [rows] = await conn.query(
       'SELECT COUNT(*) AS total FROM matches WHERE created_by = ? AND status_id = ?',
@@ -100,7 +106,6 @@ const Match = {
     return Number(rows[0].total);
   },
 
-  // Destes utilizadores, quais estão numa partida em andamento
   async findUsersInProgress(userIds, conn = db) {
     if (!userIds.length) return [];
     const [rows] = await conn.query(
@@ -113,7 +118,6 @@ const Match = {
     return rows.map((r) => r.user_id);
   },
 
-  // Destes convidados, quais já têm um convite pendente comigo
   async findPendingWithUsers(creatorId, userIds, conn = db) {
     if (!userIds.length) return [];
     const [rows] = await conn.query(
@@ -160,12 +164,13 @@ const Match = {
     return matchId;
   },
 
-  // Lê a partida e bloqueia a linha até ao fim da transação
   async lockMatch(matchId, conn) {
     const [rows] = await conn.query(
-      `SELECT m.id, m.status_id, m.created_by, m.format_id,
+      `SELECT m.id, m.status_id, m.created_by, m.format_id, m.game_id,
+              g.name AS game_name, f.name AS format_name,
               f.min_players, f.max_players
        FROM matches m
+       INNER JOIN tcg_games g ON g.id = m.game_id
        INNER JOIN game_formats f ON f.id = m.format_id
        WHERE m.id = ?
        FOR UPDATE`,
@@ -176,7 +181,11 @@ const Match = {
 
   async findParticipants(matchId, conn = db) {
     const [rows] = await conn.query(
-      'SELECT user_id, status_id FROM match_participants WHERE match_id = ?',
+      `SELECT mp.user_id, mp.status_id, mp.reported_winner_id, mp.reported_draw,
+              mp.reported_at, mp.result_id, u.name
+       FROM match_participants mp
+       INNER JOIN users u ON u.id = mp.user_id
+       WHERE mp.match_id = ?`,
       [matchId]
     );
     return rows;
@@ -192,19 +201,83 @@ const Match = {
   },
 
   async setMatchStatus(matchId, statusId, conn) {
-    const extra =
-      statusId === STATUS.IN_PROGRESS
-        ? ', started_at = NOW(), invite_expires_at = NULL'
-        : [STATUS.CANCELLED, STATUS.EXPIRED].includes(statusId)
-          ? ', resolved_at = NOW()'
-          : '';
+    let extra = '';
+    if (statusId === STATUS.IN_PROGRESS) {
+      extra = ', started_at = NOW(), invite_expires_at = NULL';
+    } else if (statusId === STATUS.AWAITING_RESULTS) {
+      extra = ', finished_at = NOW(), report_deadline_at = DATE_ADD(NOW(), INTERVAL 24 HOUR)';
+    } else if ([STATUS.CANCELLED, STATUS.EXPIRED].includes(statusId)) {
+      extra = ', resolved_at = NOW()';
+    }
     await conn.query(`UPDATE matches SET status_id = ?${extra} WHERE id = ?`, [
       statusId,
       matchId,
     ]);
   },
 
-  // Quem não respondeu ao convite fica de fora quando a partida começa
+  async setParticipantReport(matchId, userId, { winnerId, isDraw }, conn) {
+    await conn.query(
+      `UPDATE match_participants
+       SET reported_winner_id = ?, reported_draw = ?, reported_at = NOW()
+       WHERE match_id = ? AND user_id = ?`,
+      [isDraw ? null : winnerId, isDraw ? 1 : 0, matchId, userId]
+    );
+  },
+
+  async confirmMatchResult(matchId, { winnerId, isDraw, participantIds }, conn) {
+    await conn.query(
+      `UPDATE matches
+       SET status_id = ?, winner_id = ?, is_draw = ?, resolved_at = NOW()
+       WHERE id = ?`,
+      [STATUS.CONFIRMED, isDraw ? null : winnerId, isDraw ? 1 : 0, matchId]
+    );
+
+    for (const uid of participantIds) {
+      const resultId = isDraw
+        ? RESULT.DRAW
+        : Number(uid) === Number(winnerId)
+          ? RESULT.WIN
+          : RESULT.LOSS;
+      await conn.query(
+        `UPDATE match_participants
+         SET result_id = ?
+         WHERE match_id = ? AND user_id = ?`,
+        [resultId, matchId, uid]
+      );
+    }
+  },
+
+  async upsertRating({ matchId, raterId, ratedId, stars, comment }, conn = db) {
+    const cleanComment =
+      typeof comment === 'string' && comment.trim().length > 0
+        ? comment.trim().slice(0, 300)
+        : null;
+    try {
+      await conn.query(
+        `INSERT INTO match_ratings (match_id, rater_id, rated_id, stars, comment)
+         VALUES (?, ?, ?, ?, ?)
+         ON DUPLICATE KEY UPDATE
+           stars = VALUES(stars),
+           comment = VALUES(comment),
+           created_at = NOW()`,
+        [matchId, raterId, ratedId, stars, cleanComment]
+      );
+    } catch (err) {
+      if (err.code === 'ER_BAD_FIELD_ERROR') {
+        await conn.query(
+          `INSERT INTO match_ratings (match_id, rater_id, rated_id, stars)
+           VALUES (?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE
+             stars = VALUES(stars),
+             created_at = NOW()`,
+          [matchId, raterId, ratedId, stars]
+        );
+      } else {
+        throw err;
+      }
+    }
+  },
+
   async dropUnansweredInvites(matchId, conn) {
     await conn.query(
       'UPDATE match_participants SET status_id = ? WHERE match_id = ? AND status_id = ?',
@@ -216,13 +289,6 @@ const Match = {
   // Chat da mesa
   // ---------------------------------------------------------------------------
 
-  /**
-   * Acesso ao chat da partida para este utilizador:
-   *  - só quem aceitou (não convidados pendentes nem quem saiu);
-   *  - pode escrever enquanto a partida está ativa;
-   *  - pode ler até 24 h depois de a partida terminar.
-   * Devolve { canRead, canSend } ou null se a partida não existir / não participo.
-   */
   async findChatAccess(matchId, userId) {
     const [rows] = await db.query(
       `SELECT m.status_id, mp.status_id AS my_status_id,
@@ -237,9 +303,12 @@ const Match = {
     if (!row) return null;
 
     const accepted = row.my_status_id === PARTICIPANT.ACCEPTED;
-    const active = [STATUS.PENDING, STATUS.IN_PROGRESS, STATUS.AWAITING_RESULTS].includes(
-      row.status_id
-    );
+    const active = [
+      STATUS.PENDING,
+      STATUS.IN_PROGRESS,
+      STATUS.AWAITING_RESULTS,
+      STATUS.DISPUTED,
+    ].includes(row.status_id);
     return {
       canRead: accepted && (active || Boolean(row.recently_ended)),
       canSend: accepted && active,
@@ -269,51 +338,88 @@ const Match = {
     return result.insertId;
   },
 
-  /**
-   * Partidas ativas em que participo (convidado ou aceite):
-   * à espera de jogadores ou em andamento.
-   */
-  async findActiveForUser(userId) {
-    const [matches] = await db.query(
-      `SELECT m.id, m.status_id, ms.code AS status_code, mo.code AS origin_code,
-              m.game_id, g.name AS game_name,
-              m.format_id, f.name AS format_name, f.min_players, f.max_players,
-              m.is_competitive, m.created_by, m.created_at, m.invite_expires_at,
-              m.started_at, me.status_id AS my_status_id
-       FROM matches m
-       INNER JOIN match_participants me ON me.match_id = m.id AND me.user_id = ?
-       INNER JOIN match_statuses ms ON ms.id = m.status_id
-       INNER JOIN match_origins mo ON mo.id = m.origin_id
-       INNER JOIN tcg_games g ON g.id = m.game_id
-       INNER JOIN game_formats f ON f.id = m.format_id
-       WHERE m.status_id IN (?, ?)
-         AND me.status_id IN (?, ?)
-       ORDER BY m.created_at DESC`,
-      [
-        userId,
-        STATUS.PENDING,
-        STATUS.IN_PROGRESS,
-        PARTICIPANT.INVITED,
-        PARTICIPANT.ACCEPTED,
-      ]
-    );
+  async _hydrateMatches(matches, userId) {
     if (!matches.length) return [];
+    const matchIds = matches.map((m) => m.id);
 
     const [participants] = await db.query(
       `SELECT mp.match_id, mp.user_id, mp.status_id, mps.code AS status_code,
+              mp.reported_winner_id, mp.reported_draw, mp.reported_at, mp.result_id,
               u.name, u.username, u.avatar_url
        FROM match_participants mp
        INNER JOIN match_participant_statuses mps ON mps.id = mp.status_id
        INNER JOIN users u ON u.id = mp.user_id
        WHERE mp.match_id IN (?)
        ORDER BY mp.match_id, (mp.status_id = ?) DESC, u.name`,
-      [matches.map((m) => m.id), PARTICIPANT.ACCEPTED]
+      [matchIds, PARTICIPANT.ACCEPTED]
+    );
+
+    const [myRatings] = await db.query(
+      `SELECT match_id, rated_id
+       FROM match_ratings
+       WHERE match_id IN (?) AND rater_id = ?`,
+      [matchIds, userId]
     );
 
     return matches.map((m) => ({
       ...m,
       participants: participants.filter((p) => p.match_id === m.id),
+      rated_user_ids: myRatings
+        .filter((r) => r.match_id === m.id)
+        .map((r) => Number(r.rated_id)),
     }));
+  },
+
+  async findByIdForUser(matchId, userId) {
+    const [matches] = await db.query(
+      `SELECT m.id, m.status_id, ms.code AS status_code, mo.code AS origin_code,
+              m.game_id, g.name AS game_name,
+              m.format_id, f.name AS format_name, f.min_players, f.max_players,
+              m.is_competitive, m.created_by, m.created_at, m.invite_expires_at,
+              m.started_at, m.finished_at, m.report_deadline_at,
+              m.winner_id, m.is_draw, me.status_id AS my_status_id
+       FROM matches m
+       INNER JOIN match_participants me ON me.match_id = m.id AND me.user_id = ?
+       INNER JOIN match_statuses ms ON ms.id = m.status_id
+       INNER JOIN match_origins mo ON mo.id = m.origin_id
+       INNER JOIN tcg_games g ON g.id = m.game_id
+       INNER JOIN game_formats f ON f.id = m.format_id
+       WHERE m.id = ?
+       LIMIT 1`,
+      [userId, matchId]
+    );
+    const hydrated = await Match._hydrateMatches(matches, userId);
+    return hydrated[0] || null;
+  },
+
+  async findActiveForUser(userId) {
+    const [matches] = await db.query(
+      `SELECT m.id, m.status_id, ms.code AS status_code, mo.code AS origin_code,
+              m.game_id, g.name AS game_name,
+              m.format_id, f.name AS format_name, f.min_players, f.max_players,
+              m.is_competitive, m.created_by, m.created_at, m.invite_expires_at,
+              m.started_at, m.finished_at, m.report_deadline_at,
+              m.winner_id, m.is_draw, me.status_id AS my_status_id
+       FROM matches m
+       INNER JOIN match_participants me ON me.match_id = m.id AND me.user_id = ?
+       INNER JOIN match_statuses ms ON ms.id = m.status_id
+       INNER JOIN match_origins mo ON mo.id = m.origin_id
+       INNER JOIN tcg_games g ON g.id = m.game_id
+       INNER JOIN game_formats f ON f.id = m.format_id
+       WHERE m.status_id IN (?, ?, ?, ?)
+         AND me.status_id IN (?, ?)
+       ORDER BY m.created_at DESC`,
+      [
+        userId,
+        STATUS.PENDING,
+        STATUS.IN_PROGRESS,
+        STATUS.AWAITING_RESULTS,
+        STATUS.DISPUTED,
+        PARTICIPANT.INVITED,
+        PARTICIPANT.ACCEPTED,
+      ]
+    );
+    return Match._hydrateMatches(matches, userId);
   },
 };
 

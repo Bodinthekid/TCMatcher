@@ -1,24 +1,18 @@
-const db = require('../config/data_base'); // ajusta se o ficheiro em src/config/ tiver outro nome
+const Notification = require('../models/Notification');
 
 exports.getMyNotifications = async (req, res) => {
-  const userId = req.user.id;
+  const userId = Number(req.user.id);
 
   try {
-    const [rows] = await db.query(
-      `SELECT n.id, nt.code AS type, n.title, n.subtitle, n.is_read, n.created_at
-       FROM notifications n
-       JOIN notification_types nt ON nt.id = n.type_id
-       WHERE n.user_id = ?
-         AND n.created_at >= DATE_SUB(NOW(), INTERVAL 30 DAY)
-       ORDER BY n.created_at DESC`,
-      [userId]
-    );
+    const rows = await Notification.findForUser(userId);
 
     const sevenDaysAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
     const lastWeek = [];
     const lastMonth = [];
+    let unreadCount = 0;
 
     for (const row of rows) {
+      if (!row.is_read) unreadCount += 1;
       const createdAt = new Date(row.created_at);
       if (createdAt >= sevenDaysAgo) {
         lastWeek.push(row);
@@ -27,12 +21,24 @@ exports.getMyNotifications = async (req, res) => {
       }
     }
 
-    return res.json({
+    return res.status(200).json({
+      success: true,
+      unread_count: unreadCount,
       last_week: lastWeek,
       last_month: lastMonth,
     });
   } catch (err) {
     console.error('Erro ao carregar notificações:', err);
     return res.status(500).json({ message: 'Failed to load notifications.' });
+  }
+};
+
+exports.markAllRead = async (req, res) => {
+  try {
+    await Notification.markAllRead(Number(req.user.id));
+    return res.status(200).json({ success: true });
+  } catch (err) {
+    console.error('Erro ao marcar notificações como lidas:', err);
+    return res.status(500).json({ message: 'Failed to mark notifications as read.' });
   }
 };

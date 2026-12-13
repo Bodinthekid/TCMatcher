@@ -5,6 +5,7 @@ import '../../../controllers/shared/tournament_controller.dart';
 import '../../../controllers/shared/tournament_details_controller.dart';
 import '../../../screens/player/profile_screen.dart';
 import '../../../theme/app_colors.dart';
+import 'finish_tournament_sheet.dart';
 import 'tournament_delete_dialog.dart';
 import 'tournament_details_body.dart';
 import 'tournament_edit_form.dart';
@@ -76,8 +77,8 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
       return;
     }
 
-    final rawId = participant['id'] ??
-        participant['user_id'] ??
+    final rawId = participant['user_id'] ??
+        participant['id'] ??
         participant['player_id'];
     final playerId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
 
@@ -130,11 +131,34 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
     _showSnack(
       ok
           ? 'Successfully joined the tournament!'
-          : 'You are already registered for this tournament.',
+          : 'You are already registered or the tournament is full.',
       bg: ok ? Colors.green : Colors.orangeAccent,
     );
     if (ok) {
       unawaited(_loadParticipants());
+      widget.onChanged();
+    }
+  }
+
+  Future<void> _finish() async {
+    final placements = await showFinishTournamentSheet(
+      context: context,
+      tournamentTitle: (widget.tournament['title'] ?? 'Tournament').toString(),
+      participants: _participants,
+    );
+    if (placements == null || !mounted) return;
+
+    final res = await _controller.finishTournament(placements);
+    if (!mounted) return;
+    _showSnack(
+      res.message ??
+          (res.success
+              ? 'Tournament finished and placements saved!'
+              : 'Failed to finish tournament.'),
+      bg: res.success ? Colors.green : Colors.redAccent,
+    );
+    if (res.success) {
+      await _loadParticipants();
       widget.onChanged();
     }
   }
@@ -144,9 +168,7 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
     if (!mounted) return;
     if (ok) widget.onChanged();
     _showSnack(
-      ok
-          ? 'Tournament updated successfully!'
-          : 'Failed to update tournament.',
+      ok ? 'Tournament updated successfully!' : 'Failed to update tournament.',
     );
   }
 
@@ -171,9 +193,9 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            const Text(
-              'PARTICIPANTS',
-              style: TextStyle(
+            Text(
+              _controller.isFinished ? 'FINAL STANDINGS' : 'PARTICIPANTS',
+              style: const TextStyle(
                 color: AppColors.accentCyan,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
@@ -224,6 +246,7 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
                 final username = p['username']?.toString();
                 final avatarUrl = p['avatar_url']?.toString().trim() ?? '';
                 final levelCode = p['experience_level_code']?.toString();
+                final placement = int.tryParse('${p['placement'] ?? ''}');
                 final hasAvatar = avatarUrl.startsWith('http://') ||
                     avatarUrl.startsWith('https://');
                 final initial =
@@ -246,6 +269,27 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
                       ),
                       child: Row(
                         children: [
+                          if (placement != null) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.pokemonGold.withValues(alpha: 0.18),
+                                borderRadius: BorderRadius.circular(8),
+                              ),
+                              child: Text(
+                                '#$placement',
+                                style: const TextStyle(
+                                  color: AppColors.pokemonGold,
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                          ],
                           CircleAvatar(
                             radius: 16,
                             backgroundColor: AppColors.primaryPurple.withValues(
@@ -323,7 +367,7 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               TournamentModalHeader(
-                badgeLabel: gameName,
+                badgeLabel: _controller.isFinished ? '$gameName · FINISHED' : gameName,
                 onClose: () => Navigator.pop(context),
               ),
               const SizedBox(height: 10),
@@ -344,10 +388,12 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
                 TournamentDetailsBody(
                   tournament: widget.tournament,
                   isCreator: _controller.isCreator,
+                  isFinished: _controller.isFinished,
                   isLoading: _controller.isLoading,
                   onEditTap: () => _controller.setEditing(true),
                   onDeleteTap: _delete,
                   onJoinTap: _join,
+                  onFinishTap: _finish,
                 ),
                 Expanded(child: _buildParticipantsSection()),
               ],

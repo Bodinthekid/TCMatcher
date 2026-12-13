@@ -25,6 +25,25 @@ class PlayerService {
     return profile is Map<String, dynamic> ? profile : data;
   }
 
+  static Future<JsonMap> getPlayerProfile(int userId) async {
+    final uri = Uri.parse('$baseUrl/players/$userId/profile');
+    final response = await ApiHttpClient.send(
+      () => http.get(
+        uri,
+        headers: ApiHttpClient.authHeaders(AuthService.currentToken),
+      ),
+      timeoutMessage: 'Timeout ao carregar o perfil do jogador.',
+    );
+
+    final data = ApiHttpClient.parseResponse(
+      response,
+      200,
+      'Erro ao carregar o perfil do jogador.',
+    );
+    final profile = data['profile'];
+    return profile is Map<String, dynamic> ? profile : data;
+  }
+
   static Future<JsonMap> updateMyProfile({
     String? name,
     String? username,

@@ -111,12 +111,17 @@ class EventsScreenScaffold extends StatelessWidget {
         itemBuilder: (_, i) {
           final t = controller.filteredTournaments[i];
           final isPrivate = t['is_private'] == 1 || t['is_private'] == true;
+          final isFinished =
+              (t['status'] ?? 'OPEN').toString().toUpperCase() == 'FINISHED';
+          final tag = isFinished
+              ? 'FINISHED'
+              : (isPrivate ? 'PRIVATE EVENT' : 'PUBLIC EVENT');
 
           return GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _openDetails(context, t),
             child: DiscoverFeaturedEventCard(
-              tag: isPrivate ? 'PRIVATE EVENT' : 'PUBLIC EVENT',
+              tag: tag,
               title: (t['title'] ?? 'Casual Tournament').toString(),
               storeDetails: (t['location_name'] ?? 'TBD').toString(),
               seatsLeft: _buildRemainingSlotsLabel(t),

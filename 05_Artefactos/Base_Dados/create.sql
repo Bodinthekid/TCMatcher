@@ -111,6 +111,10 @@ CREATE TABLE IF NOT EXISTS player_profiles (
     experience_level_id TINYINT UNSIGNED NOT NULL DEFAULT 2,  -- 2 = CASUAL
     presence_status_id TINYINT UNSIGNED NOT NULL DEFAULT 2,   -- 2 = AVAILABLE_TO_PLAY
     bio TEXT NULL,
+    weekly_matches_count INT UNSIGNED NOT NULL DEFAULT 0,
+    weekly_wins_count INT UNSIGNED NOT NULL DEFAULT 0,
+    weekly_win_rate TINYINT UNSIGNED NOT NULL DEFAULT 0,
+    stats_week_start DATE NULL,
     FOREIGN KEY (user_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (experience_level_id) REFERENCES experience_levels(id)
@@ -190,6 +194,8 @@ CREATE TABLE IF NOT EXISTS tournaments (
     max_slots INT DEFAULT 16,
     entry_fee DECIMAL(8, 2) DEFAULT 0.00,
     is_private TINYINT(1) DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'OPEN',              -- 'OPEN' ou 'FINISHED'
+    finished_at DATETIME NULL,
     invite_token VARCHAR(64) UNIQUE NULL,
     FOREIGN KEY (organizer_id) REFERENCES users(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
@@ -225,6 +231,7 @@ CREATE TABLE IF NOT EXISTS tournament_participants (
     id INT AUTO_INCREMENT PRIMARY KEY,
     tournament_id INT NOT NULL,
     user_id INT NOT NULL,
+    placement INT UNSIGNED NULL,                             -- 1 = 1º lugar, 2 = 2º lugar, etc.
     joined_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     CONSTRAINT unique_participation UNIQUE (tournament_id, user_id),
     FOREIGN KEY (tournament_id) REFERENCES tournaments(id)
@@ -354,9 +361,10 @@ CREATE TABLE IF NOT EXISTS match_ratings (
     rater_id INT NOT NULL,
     rated_id INT NOT NULL,
     stars TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(300) NULL,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (match_id, rater_id, rated_id),
-    CONSTRAINT chk_rating_stars CHECK (stars BETWEEN 1 AND 5),
+    CONSTRAINT chk_rating_stars CHECK (stars BETWEEN 0 AND 5),
     -- (rater_id <> rated_id é validado no backend: o MySQL 8 não aceita CHECK
     --  em colunas com ON DELETE/UPDATE CASCADE)
     FOREIGN KEY (match_id) REFERENCES matches(id)
@@ -455,6 +463,8 @@ CREATE TABLE IF NOT EXISTS notifications (
     type_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- 1 = GENERAL
     title VARCHAR(150) NOT NULL,
     subtitle VARCHAR(255) NOT NULL,
+    action_type VARCHAR(40) NULL,
+    reference_id INT NULL,
     is_read TINYINT(1) NOT NULL DEFAULT 0,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)

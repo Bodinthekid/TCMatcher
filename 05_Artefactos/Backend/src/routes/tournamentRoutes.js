@@ -11,5 +11,6 @@ router.post('/', auth, tournamentController.createTournament);
 router.put('/:id', auth, tournamentController.updateTournament);
 router.delete('/:id', auth, tournamentController.deleteTournament);
 router.post('/:id/join', auth, tournamentController.joinTournament);
+router.post('/:id/finish', auth, tournamentController.finishTournament);
 
 module.exports = router;

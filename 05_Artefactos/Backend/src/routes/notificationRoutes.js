@@ -13,9 +13,9 @@ const notificationsLimiter = rateLimit({
   message: { message: 'Demasiados pedidos. Tenta novamente dentro de instantes.' },
 });
 
-// Todas as rotas abaixo exigem token JWT válido (req.user.id)
 router.use(auth, notificationsLimiter);
 
 router.get('/me', notificationController.getMyNotifications);
+router.patch('/me/read', notificationController.markAllRead);
 
 module.exports = router;

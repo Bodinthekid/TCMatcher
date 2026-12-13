@@ -9,6 +9,7 @@ class NotificationsService {
   static Future<({
     List<NotificationItemModel> lastWeek,
     List<NotificationItemModel> lastMonth,
+    int unreadCount,
   })> fetchMyNotifications() async {
     final uri = Uri.parse('$_baseUrl/notifications/me');
     final response = await ApiHttpClient.send(
@@ -26,24 +27,35 @@ class NotificationsService {
     );
 
     final rawWeek = (data['last_week'] as List? ?? [])
-        .whereType<Map<String, dynamic>>();
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e));
     final rawMonth = (data['last_month'] as List? ?? [])
-        .whereType<Map<String, dynamic>>();
+        .whereType<Map>()
+        .map((e) => Map<String, dynamic>.from(e));
 
-    final lastWeek = <NotificationItemModel>[];
-    for (final item in rawWeek) {
-      lastWeek.add(
-        NotificationItemModel.fromJson(item, NotificationPeriod.lastWeek),
+    final lastWeek = rawWeek
+        .map((item) =>
+            NotificationItemModel.fromJson(item, NotificationPeriod.lastWeek))
+        .toList();
+    final lastMonth = rawMonth
+        .map((item) =>
+            NotificationItemModel.fromJson(item, NotificationPeriod.lastMonth))
+        .toList();
+    final unreadCount =
+        int.tryParse('${data['unread_count'] ?? 0}') ?? 0;
+
+    return (lastWeek: lastWeek, lastMonth: lastMonth, unreadCount: unreadCount);
+  }
+
+  static Future<void> markAllRead() async {
+    try {
+      final uri = Uri.parse('$_baseUrl/notifications/me/read');
+      await ApiHttpClient.send(
+        () => http.patch(
+          uri,
+          headers: ApiHttpClient.authHeaders(AuthService.currentToken),
+        ),
       );
-    }
-
-    final lastMonth = <NotificationItemModel>[];
-    for (final item in rawMonth) {
-      lastMonth.add(
-        NotificationItemModel.fromJson(item, NotificationPeriod.lastMonth),
-      );
-    }
-
-    return (lastWeek: lastWeek, lastMonth: lastMonth);
+    } catch (_) {}
   }
 }

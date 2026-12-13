@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const db = require('../config/data_base');
 const PlayerLocation = require('../models/PlayerLocation');
+const PlayerStats = require('../models/PlayerStats');
 const { haversineMeters, roundedDistance } = require('../utils/geo');
 
 const LOCATION_SECRET = process.env.LOCATION_SECRET || process.env.JWT_SECRET;
@@ -296,76 +297,114 @@ exports.getNearbyPlayers = async (req, res) => {
 };
 
 // ============================================================================
-// PERFIL DO JOGADOR
+// PERFIL DO JOGADOR (próprio e de outros jogadores)
 // ============================================================================
+
+async function buildProfilePayload(targetUserId, viewerUserId) {
+  const [users] = await db.query(
+    `SELECT
+        u.id,
+        u.name,
+        u.username,
+        u.email,
+        u.avatar_url,
+        u.account_type_id,
+        u.is_visible,
+        u.visibility_radius_km,
+        pp.bio,
+        pp.experience_level_id,
+        el.code AS experience_code,
+        el.name AS experience_name,
+        pp.presence_status_id,
+        ps.code AS presence_status_code,
+        ps.name AS presence_status_name
+     FROM users u
+     LEFT JOIN player_profiles pp ON pp.user_id = u.id
+     LEFT JOIN experience_levels el ON el.id = pp.experience_level_id
+     LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
+     WHERE u.id = ?`,
+    [targetUserId]
+  );
+
+  if (!users.length) return null;
+
+  const [games, stats, matches, reviewsData, tournaments] = await Promise.all([
+    db
+      .query(
+        `SELECT g.id, g.name, g.description
+         FROM player_games pg
+         INNER JOIN tcg_games g ON g.id = pg.game_id
+         WHERE pg.user_id = ?
+         ORDER BY g.name ASC`,
+        [targetUserId]
+      )
+      .then(([rows]) => rows),
+    PlayerStats.ensureFreshWeeklyStats(targetUserId),
+    PlayerStats.getConfirmedMatchHistory(targetUserId, viewerUserId),
+    PlayerStats.getReviews(targetUserId),
+    PlayerStats.getFinishedTournaments(targetUserId),
+  ]);
+
+  const row = users[0];
+  const isSelf = Number(targetUserId) === Number(viewerUserId);
+
+  return {
+    id: row.id,
+    name: row.name,
+    username: row.username ?? null,
+    email: isSelf ? row.email : null,
+    avatar_url: row.avatar_url,
+    account_type_id: row.account_type_id,
+    is_visible: Boolean(row.is_visible),
+    visibility_radius_km: Number(row.visibility_radius_km ?? 5.0),
+    bio: row.bio ?? '',
+    experience_level_id: row.experience_level_id ?? 2,
+    experience_code: row.experience_code ?? 'CASUAL',
+    experience_name: row.experience_name ?? 'Casual',
+    presence_status_id: row.presence_status_id ?? 2,
+    presence_status_code: row.presence_status_code ?? 'AVAILABLE_TO_PLAY',
+    presence_status_name: row.presence_status_name ?? 'Available to Play',
+    favorite_games: games,
+    weekly_matches: stats.weekly_matches,
+    weekly_wins: stats.weekly_wins,
+    weekly_win_rate: stats.weekly_win_rate,
+    stats_week_start: stats.week_start,
+    matches,
+    rating: reviewsData.rating,
+    rating_count: reviewsData.rating_count,
+    reviews: reviewsData.reviews,
+    tournaments,
+  };
+}
 
 exports.getMyProfile = async (req, res) => {
   try {
-    const userId = req.user.id;
-
-    const [users] = await db.query(
-      `SELECT
-          u.id,
-          u.name,
-          u.username,
-          u.email,
-          u.avatar_url,
-          u.account_type_id,
-          u.is_visible,
-          u.visibility_radius_km,
-          pp.bio,
-          pp.experience_level_id,
-          el.code AS experience_code,
-          el.name AS experience_name,
-          pp.presence_status_id,
-          ps.code AS presence_status_code,
-          ps.name AS presence_status_name
-       FROM users u
-       LEFT JOIN player_profiles pp ON pp.user_id = u.id
-       LEFT JOIN experience_levels el ON el.id = pp.experience_level_id
-       LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
-       WHERE u.id = ?`,
-      [userId]
-    );
-
-    if (!users.length) {
+    const userId = Number(req.user.id);
+    const profile = await buildProfilePayload(userId, userId);
+    if (!profile) {
       return res.status(404).json({ message: 'Utilizador não encontrado.' });
     }
-
-    const [games] = await db.query(
-      `SELECT g.id, g.name, g.description
-       FROM player_games pg
-       INNER JOIN tcg_games g ON g.id = pg.game_id
-       WHERE pg.user_id = ?
-       ORDER BY g.name ASC`,
-      [userId]
-    );
-
-    const row = users[0];
-
-    return res.status(200).json({
-      success: true,
-      profile: {
-        id: row.id,
-        name: row.name,
-        username: row.username ?? null,
-        email: row.email,
-        avatar_url: row.avatar_url,
-        account_type_id: row.account_type_id,
-        is_visible: Boolean(row.is_visible),
-        visibility_radius_km: Number(row.visibility_radius_km ?? 5.0),
-        bio: row.bio ?? '',
-        experience_level_id: row.experience_level_id ?? 2,
-        experience_code: row.experience_code ?? 'CASUAL',
-        experience_name: row.experience_name ?? 'Casual',
-        presence_status_id: row.presence_status_id ?? 2,
-        presence_status_code: row.presence_status_code ?? 'AVAILABLE_TO_PLAY',
-        presence_status_name: row.presence_status_name ?? 'Available to Play',
-        favorite_games: games,
-      },
-    });
+    return res.status(200).json({ success: true, profile });
   } catch (error) {
     console.error('Erro ao buscar perfil do jogador:', error);
+    return res.status(500).json({ message: 'Erro interno ao buscar perfil.' });
+  }
+};
+
+exports.getPlayerProfile = async (req, res) => {
+  try {
+    const targetUserId = Number(req.params.userId);
+    const viewerUserId = Number(req.user.id);
+    if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
+      return res.status(400).json({ message: 'ID de utilizador inválido.' });
+    }
+    const profile = await buildProfilePayload(targetUserId, viewerUserId);
+    if (!profile) {
+      return res.status(404).json({ message: 'Utilizador não encontrado.' });
+    }
+    return res.status(200).json({ success: true, profile });
+  } catch (error) {
+    console.error('Erro ao buscar perfil de outro jogador:', error);
     return res.status(500).json({ message: 'Erro interno ao buscar perfil.' });
   }
 };

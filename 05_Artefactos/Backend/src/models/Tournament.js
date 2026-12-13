@@ -59,7 +59,11 @@ class Tournament {
 
   static async findById(id) {
     const [rows] = await db.execute(
-      `SELECT * FROM tournaments WHERE id = ? LIMIT 1`,
+      `SELECT t.*, g.name AS game_name
+       FROM tournaments t
+       JOIN tcg_games g ON g.id = t.game_id
+       WHERE t.id = ?
+       LIMIT 1`,
       [id]
     );
     return rows[0] || null;
@@ -118,25 +122,27 @@ class Tournament {
     return result.affectedRows > 0;
   }
 
-  /**
-   * Inscreve um utilizador num torneio garantindo atomicamente que ainda há vagas.
-   * Devolve: 'joined' | 'already_joined' | 'full' | 'not_found'
-   */
   static async join(tournamentId, userId) {
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
 
       const [tRows] = await conn.execute(
-        'SELECT id, max_slots FROM tournaments WHERE id = ? FOR UPDATE',
+        'SELECT id, organizer_id, title, max_slots, status FROM tournaments WHERE id = ? FOR UPDATE',
         [tournamentId]
       );
       if (!tRows.length) {
         await conn.rollback();
-        return 'not_found';
+        return { status: 'not_found' };
       }
 
-      const maxSlots = Number(tRows[0].max_slots) || 0;
+      const tournament = tRows[0];
+      if (String(tournament.status || 'OPEN').toUpperCase() === 'FINISHED') {
+        await conn.rollback();
+        return { status: 'finished' };
+      }
+
+      const maxSlots = Number(tournament.max_slots) || 0;
 
       const [existing] = await conn.execute(
         'SELECT 1 FROM tournament_participants WHERE tournament_id = ? AND user_id = ? LIMIT 1',
@@ -144,7 +150,7 @@ class Tournament {
       );
       if (existing.length > 0) {
         await conn.rollback();
-        return 'already_joined';
+        return { status: 'already_joined' };
       }
 
       const [countRows] = await conn.execute(
@@ -154,7 +160,7 @@ class Tournament {
       const currentCount = Number(countRows[0].total);
       if (maxSlots > 0 && currentCount >= maxSlots) {
         await conn.rollback();
-        return 'full';
+        return { status: 'full' };
       }
 
       await conn.execute(
@@ -163,7 +169,66 @@ class Tournament {
       );
 
       await conn.commit();
-      return 'joined';
+      return { status: 'joined', tournament };
+    } catch (error) {
+      await conn.rollback();
+      throw error;
+    } finally {
+      conn.release();
+    }
+  }
+
+  /**
+   * Termina o torneio e grava a posição (1º, 2º, 3º...) de cada participante.
+   */
+  static async finishWithPlacements(tournamentId, placements) {
+    const conn = await db.getConnection();
+    try {
+      await conn.beginTransaction();
+
+      const [tRows] = await conn.execute(
+        'SELECT id, organizer_id, title, status FROM tournaments WHERE id = ? FOR UPDATE',
+        [tournamentId]
+      );
+      if (!tRows.length) {
+        await conn.rollback();
+        return { status: 'not_found' };
+      }
+      if (String(tRows[0].status || 'OPEN').toUpperCase() === 'FINISHED') {
+        await conn.rollback();
+        return { status: 'already_finished' };
+      }
+
+      const [pRows] = await conn.execute(
+        'SELECT user_id FROM tournament_participants WHERE tournament_id = ?',
+        [tournamentId]
+      );
+      const validIds = new Set(pRows.map((r) => Number(r.user_id)));
+
+      for (const item of placements) {
+        if (!validIds.has(Number(item.user_id))) {
+          await conn.rollback();
+          return { status: 'invalid_participant' };
+        }
+        await conn.execute(
+          `UPDATE tournament_participants
+           SET placement = ?
+           WHERE tournament_id = ? AND user_id = ?`,
+          [Number(item.placement), tournamentId, Number(item.user_id)]
+        );
+      }
+
+      await conn.execute(
+        `UPDATE tournaments
+         SET status = 'FINISHED',
+             finished_at = NOW(),
+             end_time = COALESCE(end_time, NOW())
+         WHERE id = ?`,
+        [tournamentId]
+      );
+
+      await conn.commit();
+      return { status: 'finished', tournament: tRows[0] };
     } catch (error) {
       await conn.rollback();
       throw error;
@@ -178,6 +243,7 @@ class Tournament {
         tp.id AS registration_id,
         tp.tournament_id,
         tp.user_id,
+        tp.placement,
         tp.joined_at,
         u.name,
         u.username,
@@ -193,7 +259,7 @@ class Tournament {
       LEFT JOIN player_profiles pp ON pp.user_id = u.id
       LEFT JOIN experience_levels el ON pp.experience_level_id = el.id
       WHERE tp.tournament_id = ?
-      ORDER BY tp.joined_at ASC, u.name ASC
+      ORDER BY (tp.placement IS NULL) ASC, tp.placement ASC, tp.joined_at ASC, u.name ASC
     `;
     const [rows] = await db.execute(sql, [tournamentId]);
     return rows;

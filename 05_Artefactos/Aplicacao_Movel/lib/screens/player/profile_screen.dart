@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../controllers/player/connection_controller.dart';
+import '../../controllers/player/match_controller.dart';
 import '../../controllers/player/player_presence_controller.dart';
-import '../../data/player/mock_player_profiles.dart';
 import '../../models/player/connection_models.dart';
+import '../../models/player/player_profile_data.dart';
 import '../../services/player/dm_thread_service.dart';
 import '../../services/player/player_service.dart';
 import '../../services/shared/auth_services.dart';
@@ -29,11 +30,10 @@ class ProfileScreen extends StatefulWidget {
     this.userId,
     this.name,
     this.handleAndLocation,
-    this.avatarUrl = 'https://i.pravatar.cc/150?img=47',
+    this.avatarUrl = '',
     this.statusLabel = 'Available to Play',
     this.statusColor = AppColors.statusAvailable,
-    this.bio =
-        'Competitive Standard player & casual Commander enthusiast. Always down for local matches!',
+    this.bio = '',
     this.showBackButton = false,
   });
 
@@ -48,6 +48,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
   late String _displayHandle;
   late String _displayAvatarUrl;
   late String _displayBio;
+  late String _displayStatusLabel;
+  late Color _displayStatusColor;
+  PlayerProfileData? _remoteProfileData;
 
   bool get _isOwnProfile => !widget.showBackButton;
   int? get _targetUserId =>
@@ -60,6 +63,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         '@${resolvedName.toLowerCase().replaceAll(' ', '')}';
     _displayAvatarUrl = widget.avatarUrl;
     _displayBio = widget.bio;
+    _displayStatusLabel = widget.statusLabel;
+    _displayStatusColor = widget.statusColor;
   }
 
   @override
@@ -92,34 +97,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _loadProfileDetails() async {
-    if (!_isOwnProfile) return;
+    final targetId = _targetUserId;
+    if (!_isOwnProfile && (targetId == null || targetId <= 0)) return;
+
     try {
-      final profile = await PlayerService.getMyProfile();
-      PlayerPresenceController.instance.syncFromProfileMap(profile);
-      if (!mounted) return;
-      final name = (profile['name'] as String?)?.trim();
-      final username = (profile['username'] as String?)?.trim();
-      final bio = profile['bio'] as String?;
-      final avatar = (profile['avatar_url'] as String?)?.trim();
-      final rawGames = profile['favorite_games'];
-      if (rawGames is List) {
-        final apiIds = rawGames
-            .whereType<Map>()
-            .map((g) => int.tryParse('${g['id']}'))
-            .whereType<int>();
-        ProfileFavoriteGames.selectedGameIds.value =
-            favoriteGameOptionIds(apiIds);
+      final profile = _isOwnProfile
+          ? await PlayerService.getMyProfile()
+          : await PlayerService.getPlayerProfile(targetId!);
+
+      if (_isOwnProfile) {
+        PlayerPresenceController.instance.syncFromProfileMap(profile);
       }
+
+      if (!mounted) return;
+      final parsed = PlayerProfileData.fromApiJson(profile);
+
+      if (_isOwnProfile) {
+        ProfileFavoriteGames.selectedGameIds.value = {...parsed.favoriteGameIds};
+        if (parsed.name.isNotEmpty) {
+          AuthService.currentUserName = parsed.name;
+        }
+      }
+
       setState(() {
-        if (name != null && name.isNotEmpty) {
-          _displayName = name;
-          AuthService.currentUserName = name;
+        _remoteProfileData = parsed;
+        if (parsed.name.isNotEmpty) _displayName = parsed.name;
+        if (parsed.username.isNotEmpty) _displayHandle = '@${parsed.username}';
+        _displayBio = parsed.bio;
+        if (parsed.avatarUrl.trim().isNotEmpty) {
+          _displayAvatarUrl = parsed.avatarUrl.trim();
         }
-        if (username != null && username.isNotEmpty) {
-          _displayHandle = username.startsWith('@') ? username : '@$username';
+        if (!_isOwnProfile) {
+          _displayStatusLabel = parsed.statusLabel;
+          _displayStatusColor = parsed.statusColor;
         }
-        if (bio != null) _displayBio = bio;
-        if (avatar != null && avatar.isNotEmpty) _displayAvatarUrl = avatar;
       });
     } catch (_) {}
   }
@@ -128,6 +139,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final targetId = _targetUserId;
     await Future.wait([
       _loadProfileDetails(),
+      if (_isOwnProfile) MatchController.instance.refresh(),
       if (targetId != null && targetId > 0)
         _connectionController.loadConnectionsForUser(
           targetId,
@@ -180,8 +192,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       playerName: _displayName,
       handle: _displayHandle,
       avatarUrl: _displayAvatarUrl,
-      statusLabel: widget.statusLabel,
-      statusColor: widget.statusColor,
+      statusLabel: _displayStatusLabel,
+      statusColor: _displayStatusColor,
     );
     Navigator.push(
       context,
@@ -207,8 +219,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final profileData = MockPlayerProfiles.byName(_displayName) ??
-        MockPlayerProfiles.currentUserFallback;
+    final profileData = _remoteProfileData ??
+        PlayerProfileData.empty(
+          name: _displayName,
+          username: _displayHandle.replaceFirst('@', ''),
+          avatarUrl: _displayAvatarUrl,
+          statusLabel: _displayStatusLabel,
+          statusColor: _displayStatusColor,
+          bio: _displayBio,
+        );
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -248,8 +267,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   name: _displayName,
                   handleAndLocation: _displayHandle,
                   avatarUrl: _displayAvatarUrl,
-                  statusLabel: widget.statusLabel,
-                  statusColor: widget.statusColor,
+                  statusLabel: _displayStatusLabel,
+                  statusColor: _displayStatusColor,
                   bio: _displayBio,
                   connectionsCount: _connectionController.connectionsCount,
                   isEditable: _isOwnProfile,
@@ -269,6 +288,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ProfileContentTabs(
                   profileData: profileData,
                   isOwnProfile: _isOwnProfile,
+                  onDataChanged: _refreshAll,
                 ),
                 const SizedBox(height: 24),
               ],
