@@ -93,7 +93,7 @@ class StoreService {
     try {
       data = jsonDecode(response.body);
     } catch (_) {
-      throw StoreApiException('Resposta inválida do servidor (HTTP ${response.statusCode}).');
+      throw StoreApiException('Invalid server response (HTTP ${response.statusCode}).');
     }
     if (response.statusCode < 200 || response.statusCode >= 300) {
       final msg = data is Map ? data['message']?.toString() : null;
@@ -111,7 +111,7 @@ class StoreService {
     try {
       final url = Uri.parse('$baseUrl/stores/nearby?lat=$lat&lon=$lon');
       final response = await ApiHttpClient.send(() => http.get(url));
-      final data = _decode(response, 'Erro ao carregar lojas próximas.');
+      final data = _decode(response, 'Error loading nearby stores.');
       final rawStores = data['stores'];
       if (rawStores is! List) return [];
       return rawStores
@@ -119,7 +119,7 @@ class StoreService {
           .map((j) => TcgStoreModel.fromJson(Map<String, dynamic>.from(j)))
           .toList();
     } catch (e) {
-      debugPrint('Erro no StoreService: $e');
+      debugPrint('StoreService error: $e');
       return [];
     }
   }
@@ -133,7 +133,7 @@ class StoreService {
     final response = await ApiHttpClient.send(
       () => http.get(Uri.parse('$baseUrl/stores/me'), headers: _auth),
     );
-    final data = _decode(response, 'Não foi possível carregar a loja.');
+    final data = _decode(response, 'Could not load the store.');
     return StoreProfileData.fromApiJson(Map<String, dynamic>.from(data['store'] as Map));
   }
 
@@ -142,7 +142,7 @@ class StoreService {
     final response = await ApiHttpClient.send(
       () => http.get(Uri.parse('$baseUrl/stores/$storeUserId/profile'), headers: _optionalAuth),
     );
-    final data = _decode(response, 'Não foi possível carregar a loja.');
+    final data = _decode(response, 'Could not load the store.');
     return StoreProfileData.fromApiJson(Map<String, dynamic>.from(data['store'] as Map));
   }
 
@@ -151,7 +151,7 @@ class StoreService {
     final response = await ApiHttpClient.send(
       () => http.put(Uri.parse('$baseUrl/stores/me'), headers: _auth, body: jsonEncode(body)),
     );
-    final data = _decode(response, 'Não foi possível guardar a loja.');
+    final data = _decode(response, 'Could not save the store.');
     return StoreProfileData.fromApiJson(Map<String, dynamic>.from(data['store'] as Map));
   }
 
@@ -162,9 +162,9 @@ class StoreService {
       ..files.add(await http.MultipartFile.fromPath('banner', file.path));
     final streamed = await request.send().timeout(const Duration(seconds: 30));
     final response = await http.Response.fromStream(streamed);
-    final data = _decode(response, 'Falha ao enviar o banner.');
+    final data = _decode(response, 'Failed to upload the banner.');
     final url = data['banner_url']?.toString();
-    if (url == null || url.isEmpty) throw const StoreApiException('O servidor não devolveu o banner.');
+    if (url == null || url.isEmpty) throw const StoreApiException('The server did not return the banner.');
     return url;
   }
 
@@ -183,7 +183,7 @@ class StoreService {
         body: jsonEncode({'place_id': placeId, 'name': name, 'address': address, 'lat': lat, 'lon': lon}),
       ),
     );
-    final data = _decode(response, 'Não foi possível ligar a loja ao mapa.');
+    final data = _decode(response, 'Could not link the store to the map.');
     return StoreProfileData.fromApiJson(Map<String, dynamic>.from(data['store'] as Map));
   }
 
@@ -196,7 +196,7 @@ class StoreService {
     final response = await ApiHttpClient.send(
       () => http.get(Uri.parse('$baseUrl/stores/me/players-nearby?$query'), headers: _auth),
     );
-    final data = _decode(response, 'Não foi possível carregar os jogadores.');
+    final data = _decode(response, 'Could not load the players.');
     final summary = data['summary'] is Map ? data['summary'] as Map : const {};
     final byGameRaw = summary['by_game'] is Map ? summary['by_game'] as Map : const {};
     return StoreNearbyPlayersResult(
@@ -222,7 +222,7 @@ class StoreService {
         body: jsonEncode({'stars': stars, 'comment': comment ?? ''}),
       ),
     );
-    final data = _decode(response, 'Não foi possível enviar a avaliação.');
-    return (data['message'] ?? 'Obrigado pela avaliação!').toString();
+    final data = _decode(response, 'Could not send the rating.');
+    return (data['message'] ?? 'Thanks for your rating!').toString();
   }
 }

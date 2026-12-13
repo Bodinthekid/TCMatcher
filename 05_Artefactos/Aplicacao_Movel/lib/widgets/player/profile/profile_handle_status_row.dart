@@ -1,3 +1,4 @@
+// Linha com o @ do jogador e o estado de presença.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

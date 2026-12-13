@@ -23,7 +23,7 @@ class NearbyPlayerService {
   static Map<String, String> _authHeaders() {
     final String? token = AuthService.currentToken;
     if (token == null || token.trim().isEmpty) {
-      throw Exception('Sessão não autenticada. Inicia sessão novamente.');
+      throw Exception('Not signed in. Please sign in again.');
     }
 
     return {
@@ -37,7 +37,7 @@ class NearbyPlayerService {
   static Future<Position> getCurrentPosition() async {
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
     if (!serviceEnabled) {
-      throw Exception('Ativa o GPS/localização do dispositivo.');
+      throw Exception('Turn on the device GPS/location.');
     }
 
     var permission = await Geolocator.checkPermission();
@@ -46,12 +46,12 @@ class NearbyPlayerService {
     }
 
     if (permission == LocationPermission.denied) {
-      throw Exception('Permissão de localização negada.');
+      throw Exception('Location permission denied.');
     }
 
     if (permission == LocationPermission.deniedForever) {
       throw Exception(
-        'Permissão de localização bloqueada nas definições do dispositivo.',
+        'Location permission is blocked in the device settings.',
       );
     }
 
@@ -97,13 +97,13 @@ class NearbyPlayerService {
         final data = _decodeMap(response.body);
         throw Exception(
           data?['message'] ??
-              'Erro ao atualizar localização (${response.statusCode}).',
+              'Error updating location (${response.statusCode}).',
         );
       }
     } on TimeoutException {
-      throw Exception('Tempo esgotado ao atualizar a localização.');
+      throw Exception('Timed out updating the location.');
     } on http.ClientException catch (e) {
-      throw Exception('Erro de rede ao enviar localização: ${e.message}');
+      throw Exception('Network error sending location: ${e.message}');
     }
   }
 
@@ -122,13 +122,13 @@ class NearbyPlayerService {
         final data = _decodeMap(response.body);
         throw Exception(
           data?['message'] ??
-              'Erro ao parar partilha de localização (${response.statusCode}).',
+              'Error stopping location sharing (${response.statusCode}).',
         );
       }
     } on TimeoutException {
-      throw Exception('Tempo esgotado ao parar a partilha de localização.');
+      throw Exception('Timed out stopping location sharing.');
     } on http.ClientException catch (e) {
-      throw Exception('Erro de rede ao parar partilha: ${e.message}');
+      throw Exception('Network error stopping location sharing: ${e.message}');
     }
   }
 
@@ -160,7 +160,7 @@ class NearbyPlayerService {
       if (response.statusCode != 200 || data == null) {
         throw Exception(
           data?['message'] ??
-              'Erro ao buscar jogadores próximos (${response.statusCode}).',
+              'Error fetching nearby players (${response.statusCode}).',
         );
       }
 
@@ -175,9 +175,9 @@ class NearbyPlayerService {
           .where((player) => player.userId > 0)
           .toList();
     } on TimeoutException {
-      throw Exception('Tempo esgotado ao carregar jogadores próximos.');
+      throw Exception('Timed out loading nearby players.');
     } on http.ClientException catch (e) {
-      throw Exception('Erro de rede ao carregar jogadores: ${e.message}');
+      throw Exception('Network error loading players: ${e.message}');
     }
   }
 

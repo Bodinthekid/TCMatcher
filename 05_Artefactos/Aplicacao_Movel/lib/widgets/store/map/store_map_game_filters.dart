@@ -1,3 +1,4 @@
+// Filtros por jogo do mapa da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/circular_game_icon.dart';

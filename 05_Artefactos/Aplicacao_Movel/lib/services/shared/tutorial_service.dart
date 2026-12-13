@@ -10,10 +10,10 @@ class TutorialService {
     try {
       final prefs = await SharedPreferences.getInstance();
       final seen = prefs.getBool(_key) ?? false;
-      debugPrint('[TUTORIAL] já visto: $seen');
+      debugPrint('[TUTORIAL] already seen: $seen');
       return !seen;
     } catch (e) {
-      debugPrint('[TUTORIAL] erro a ler preferências: $e');
+      debugPrint('[TUTORIAL] error reading preferences: $e');
       return false; // se falhar, não bloqueia a entrada no app
     }
   }

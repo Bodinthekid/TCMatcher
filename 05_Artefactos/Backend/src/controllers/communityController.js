@@ -1,3 +1,7 @@
+/**
+ * Comunidades: listar, ver, criar, entrar, sair, editar, mudar ícone, apagar e gerir
+ * membros. As operações de gestão só são permitidas ao dono (owner_id).
+ */
 const fs = require('fs');
 const path = require('path');
 const db = require('../config/data_base');
@@ -20,8 +24,8 @@ exports.listCommunities = async (req, res) => {
       communities,
     });
   } catch (error) {
-    console.error('Erro ao listar comunidades:', error);
-    return res.status(500).json({ message: 'Erro interno ao listar comunidades.' });
+    console.error('Error listing communities:', error);
+    return res.status(500).json({ message: 'Internal error listing communities.' });
   }
 };
 
@@ -32,12 +36,12 @@ exports.getCommunityById = async (req, res) => {
     const currentUserId = req.user?.id ? Number(req.user.id) : null;
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, currentUserId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     const members = await Community.findMembers(communityId);
@@ -48,8 +52,8 @@ exports.getCommunityById = async (req, res) => {
       members,
     });
   } catch (error) {
-    console.error('Erro ao buscar comunidade:', error);
-    return res.status(500).json({ message: 'Erro interno ao buscar comunidade.' });
+    console.error('Error fetching community:', error);
+    return res.status(500).json({ message: 'Internal error fetching community.' });
   }
 };
 
@@ -60,7 +64,7 @@ exports.createCommunity = async (req, res) => {
     const { name, description, game_id, is_private } = req.body;
 
     if (typeof name !== 'string' || name.trim().length < 2) {
-      return res.status(400).json({ message: 'O nome da comunidade é obrigatório.' });
+      return res.status(400).json({ message: 'The community name is required.' });
     }
 
     const parsedGameId =
@@ -69,7 +73,7 @@ exports.createCommunity = async (req, res) => {
         : Number(game_id);
 
     if (parsedGameId !== null && (!Number.isInteger(parsedGameId) || parsedGameId <= 0)) {
-      return res.status(400).json({ message: 'game_id inválido.' });
+      return res.status(400).json({ message: 'Invalid game_id.' });
     }
 
     const community = await Community.create({
@@ -85,8 +89,8 @@ exports.createCommunity = async (req, res) => {
       community,
     });
   } catch (error) {
-    console.error('Erro ao criar comunidade:', error);
-    return res.status(500).json({ message: 'Erro interno ao criar comunidade.' });
+    console.error('Error creating community:', error);
+    return res.status(500).json({ message: 'Internal error creating community.' });
   }
 };
 
@@ -97,12 +101,12 @@ exports.joinCommunity = async (req, res) => {
     const communityId = Number(req.params.id);
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     const added = await Community.addMember(communityId, userId, 'MEMBER');
@@ -110,12 +114,12 @@ exports.joinCommunity = async (req, res) => {
 
     if (added > 0 && Number(community.owner_id) !== userId) {
       const [uRows] = await db.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
-      const memberName = uRows[0]?.name || 'Um jogador';
+      const memberName = uRows[0]?.name || 'A player';
       await Notification.create({
         userId: community.owner_id,
         typeId: Notification.TYPE.GENERAL,
-        title: 'Novo membro na comunidade',
-        subtitle: `${memberName} entrou em "${community.name}".`,
+        title: 'New community member',
+        subtitle: `${memberName} joined "${community.name}".`,
         actionType: 'COMMUNITY_JOINED',
         referenceId: communityId,
       });
@@ -126,8 +130,8 @@ exports.joinCommunity = async (req, res) => {
       community: updated,
     });
   } catch (error) {
-    console.error('Erro ao entrar na comunidade:', error);
-    return res.status(500).json({ message: 'Erro interno ao entrar na comunidade.' });
+    console.error('Error joining community:', error);
+    return res.status(500).json({ message: 'Internal error joining community.' });
   }
 };
 
@@ -138,17 +142,17 @@ exports.leaveCommunity = async (req, res) => {
     const communityId = Number(req.params.id);
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     if (Number(community.owner_id) === userId) {
       return res.status(400).json({
-        message: 'O criador não pode sair da própria comunidade; pode apagá-la.',
+        message: "The creator can't leave their own community; they can delete it instead.",
       });
     }
 
@@ -160,8 +164,8 @@ exports.leaveCommunity = async (req, res) => {
       community: updated,
     });
   } catch (error) {
-    console.error('Erro ao sair da comunidade:', error);
-    return res.status(500).json({ message: 'Erro interno ao sair da comunidade.' });
+    console.error('Error leaving community:', error);
+    return res.status(500).json({ message: 'Internal error leaving community.' });
   }
 };
 
@@ -173,22 +177,22 @@ exports.updateCommunity = async (req, res) => {
     const { name, description, game_id, is_private } = req.body;
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     if (Number(community.owner_id) !== userId) {
       return res.status(403).json({
-        message: 'Apenas o criador pode editar esta comunidade.',
+        message: 'Only the creator can edit this community.',
       });
     }
 
     if (typeof name !== 'string' || name.trim().length < 2) {
-      return res.status(400).json({ message: 'O nome da comunidade é obrigatório.' });
+      return res.status(400).json({ message: 'The community name is required.' });
     }
 
     const parsedGameId =
@@ -210,8 +214,8 @@ exports.updateCommunity = async (req, res) => {
       community: updated,
     });
   } catch (error) {
-    console.error('Erro ao atualizar comunidade:', error);
-    return res.status(500).json({ message: 'Erro interno ao atualizar comunidade.' });
+    console.error('Error updating community:', error);
+    return res.status(500).json({ message: 'Internal error updating community.' });
   }
 };
 
@@ -222,21 +226,21 @@ exports.uploadCommunityIcon = async (req, res) => {
     const communityId = Number(req.params.id);
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     if (!req.file) {
-      return res.status(400).json({ message: 'Nenhuma imagem enviada.' });
+      return res.status(400).json({ message: 'No image was uploaded.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     if (Number(community.owner_id) !== userId) {
       return res.status(403).json({
-        message: 'Apenas o criador pode alterar a imagem da comunidade.',
+        message: 'Only the creator can change the community image.',
       });
     }
 
@@ -261,14 +265,14 @@ exports.uploadCommunityIcon = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Imagem da comunidade atualizada com sucesso.',
+      message: 'Community image updated successfully.',
       icon_url: relativeUrl,
       community: updated,
     });
   } catch (error) {
-    console.error('Erro ao atualizar imagem da comunidade:', error);
+    console.error('Error updating community image:', error);
     return res.status(500).json({
-      message: 'Erro interno ao guardar a imagem da comunidade.',
+      message: 'Internal error saving the community image.',
     });
   }
 };
@@ -280,17 +284,17 @@ exports.deleteCommunity = async (req, res) => {
     const communityId = Number(req.params.id);
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     if (Number(community.owner_id) !== userId) {
       return res.status(403).json({
-        message: 'Apenas o criador pode apagar esta comunidade.',
+        message: 'Only the creator can delete this community.',
       });
     }
 
@@ -301,8 +305,8 @@ exports.deleteCommunity = async (req, res) => {
       deleted_id: communityId,
     });
   } catch (error) {
-    console.error('Erro ao apagar comunidade:', error);
-    return res.status(500).json({ message: 'Erro interno ao apagar comunidade.' });
+    console.error('Error deleting community:', error);
+    return res.status(500).json({ message: 'Internal error deleting community.' });
   }
 };
 
@@ -313,12 +317,12 @@ exports.getCommunityMembers = async (req, res) => {
     const communityId = Number(req.params.id);
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     const members = await Community.findMembers(communityId);
@@ -328,10 +332,10 @@ exports.getCommunityMembers = async (req, res) => {
       members,
     });
   } catch (error) {
-    console.error('Erro ao listar membros da comunidade:', error);
+    console.error('Error listing community members:', error);
     return res
       .status(500)
-      .json({ message: 'Erro interno ao listar membros.' });
+      .json({ message: 'Internal error listing members.' });
   }
 };
 
@@ -343,26 +347,26 @@ exports.removeCommunityMember = async (req, res) => {
     const memberId = Number(req.params.memberId);
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
     if (!Number.isInteger(memberId) || memberId <= 0) {
-      return res.status(400).json({ message: 'ID de membro inválido.' });
+      return res.status(400).json({ message: 'Invalid member ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     if (Number(community.owner_id) !== userId) {
       return res.status(403).json({
-        message: 'Apenas o criador pode retirar membros desta comunidade.',
+        message: 'Only the creator can remove members from this community.',
       });
     }
 
     if (memberId === userId) {
       return res.status(400).json({
-        message: 'O criador não pode ser retirado da própria comunidade.',
+        message: "The creator can't be removed from their own community.",
       });
     }
 
@@ -377,9 +381,9 @@ exports.removeCommunityMember = async (req, res) => {
       community: updated,
     });
   } catch (error) {
-    console.error('Erro ao retirar membro da comunidade:', error);
+    console.error('Error removing community member:', error);
     return res
       .status(500)
-      .json({ message: 'Erro interno ao retirar membro da comunidade.' });
+      .json({ message: 'Internal error removing community member.' });
   }
 };

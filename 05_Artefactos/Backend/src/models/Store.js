@@ -1,10 +1,14 @@
+/**
+ * Acesso à BD das lojas: perfil (stores + users), edição, banner, ligação a uma
+ * loja do Google, estado de verificação, lojas por perto, torneios e avaliações.
+ */
 const db = require('../config/data_base');
 
 const STORE_ACCOUNT_TYPE_ID = 2;
 
 /** Colunas do perfil público de uma loja (stores + users). */
 const PROFILE_SELECT = `
-  SELECT s.id AS store_id, s.user_id, s.store_name, s.address, s.phone,
+  SELECT s.user_id AS store_id, s.user_id, s.store_name, s.address, s.phone,
          s.opening_hours, s.bio, s.banner_url, s.website, s.tables_count,
          s.google_place_id, s.status,
          u.name AS owner_name, u.username, u.avatar_url,
@@ -26,7 +30,8 @@ class Store {
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
       [user_id, store_map_id, store_name, address, phone ?? null, opening_hours ?? null, status]
     );
-    return result.insertId;
+    // A PK de stores é o próprio user_id (subclasse de users)
+    return result.affectedRows > 0 ? user_id : null;
   }
 
   /** Dados da loja de um utilizador (sem email, para poder ser público). */
@@ -54,7 +59,7 @@ class Store {
     const conn = await db.getConnection();
     try {
       await conn.beginTransaction();
-      const [existing] = await conn.query('SELECT id FROM stores WHERE user_id = ? FOR UPDATE', [userId]);
+      const [existing] = await conn.query('SELECT user_id FROM stores WHERE user_id = ? FOR UPDATE', [userId]);
       const cols = ['store_name', 'address', 'phone', 'opening_hours', 'bio', 'website', 'tables_count', 'banner_url'];
       if (existing.length) {
         const sets = cols.filter((c) => fields[c] !== undefined);
@@ -139,7 +144,7 @@ class Store {
         await conn.rollback();
         return { status: 'taken' };
       }
-      const [mine] = await conn.query('SELECT id FROM stores WHERE user_id = ? FOR UPDATE', [userId]);
+      const [mine] = await conn.query('SELECT user_id FROM stores WHERE user_id = ? FOR UPDATE', [userId]);
       if (mine.length) {
         await conn.query(
           `UPDATE stores SET google_place_id = ?, store_name = COALESCE(?, store_name),
@@ -151,7 +156,7 @@ class Store {
         await conn.query(
           `INSERT INTO stores (user_id, store_name, address, google_place_id, status)
            VALUES (?, ?, ?, ?, 'pending')`,
-          [userId, name || 'Loja', address || 'Morada não especificada', placeId]
+          [userId, name || 'Store', address || 'Address not specified', placeId]
         );
       }
       if (Number.isFinite(lat) && Number.isFinite(lon)) {
@@ -173,7 +178,7 @@ class Store {
   }
 
   static async findPending() {
-    const [rows] = await db.query(`${PROFILE_SELECT} WHERE s.status = 'pending' ORDER BY s.id`);
+    const [rows] = await db.query(`${PROFILE_SELECT} WHERE s.status = 'pending' ORDER BY s.user_id`);
     return rows;
   }
 
@@ -317,14 +322,14 @@ class Store {
               pp.presence_status_id, ps.name AS status_name,
               pls.code AS play_style_code
        FROM player_locations pl
-       JOIN users u ON u.id = pl.user_id AND u.account_type_id = 1
-       LEFT JOIN player_profiles pp ON pp.user_id = pl.user_id
+       JOIN users u ON u.id = pl.user_id
+       JOIN players pp ON pp.user_id = pl.user_id
        LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
        LEFT JOIN play_styles pls ON pls.id = pl.play_style_id
        WHERE pl.updated_at > (NOW() - INTERVAL ? MINUTE)
          AND pl.lat BETWEEN ? AND ? AND pl.lon BETWEEN ? AND ?
          AND COALESCE(pp.presence_status_id, 1) <> 3
-         AND COALESCE(u.is_visible, 1) = 1
+         AND pp.is_visible = 1
        LIMIT ?`,
       [maxAgeMinutes, lat - dLat, lat + dLat, lon - dLon, lon + dLon, limit]
     );

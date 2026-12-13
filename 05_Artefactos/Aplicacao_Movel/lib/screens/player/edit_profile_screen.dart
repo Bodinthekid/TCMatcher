@@ -1,3 +1,5 @@
+// Ecrã de edição do perfil do jogador (nome, @, bio, avatar, jogos favoritos).
+// Grava com PUT /api/players/me/profile.
 import 'package:flutter/material.dart';
 import '../../controllers/player/edit_profile_controller.dart';
 import '../../theme/app_colors.dart';

@@ -1,3 +1,5 @@
+// Definições do jogador (notificações, privacidade, unidades). Lê e grava as
+// preferências localmente (SharedPreferences) através do SettingsService.
 import 'package:flutter/material.dart';
 import '../../models/shared/app_settings_model.dart';
 import '../../services/shared/settings_service.dart';

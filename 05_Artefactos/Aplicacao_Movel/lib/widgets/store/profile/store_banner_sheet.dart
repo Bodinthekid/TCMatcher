@@ -1,3 +1,4 @@
+// Folha para escolher o banner da loja.
 import 'package:flutter/material.dart';
 import '../../player/profile/profile_avatar_sheet.dart';
 

@@ -47,7 +47,11 @@ class StoreProfileController extends ChangeNotifier {
   /// Depois de editar (o ecrã de edição já guardou no servidor).
   void apply(StoreProfileData updated) {
     store = updated;
-    if (storeUserId == null) _cachedMine = updated;
+    if (storeUserId == null) {
+      _cachedMine = updated;
+      // Mantém o nome da sessão igual ao da loja (usado na comunidade, etc.).
+      if (updated.name.trim().isNotEmpty) AuthService.currentUserName = updated.name;
+    }
     _notify();
   }
 

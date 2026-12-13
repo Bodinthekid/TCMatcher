@@ -1,3 +1,4 @@
+// Cartão de um torneio da loja.
 import 'package:flutter/material.dart';
 import '../../../models/store/store_profile_data.dart';
 import '../../../theme/app_colors.dart';

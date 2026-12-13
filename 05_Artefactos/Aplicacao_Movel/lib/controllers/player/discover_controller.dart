@@ -1,3 +1,5 @@
+// Controller do ecrã Discover: gere a pesquisa, os filtros de jogo e a folha deslizante
+// (DraggableScrollableSheet) com a lista de jogadores por perto por cima do mapa.
 import 'package:flutter/material.dart';
 
 import '../../models/player/nearby_player_model.dart';

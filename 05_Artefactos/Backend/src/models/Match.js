@@ -1,3 +1,7 @@
+/**
+ * Acesso à BD das partidas: criação com participantes, bloqueio para transações,
+ * estados, votos do resultado, avaliações, QR code e chat da mesa.
+ */
 const db = require('../config/data_base');
 
 const STATUS = {
@@ -74,7 +78,7 @@ const Match = {
 
   async findUserName(userId, conn = db) {
     const [rows] = await conn.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
-    return rows[0]?.name || 'Um jogador';
+    return rows[0]?.name || 'A player';
   },
 
   async countPlayers(userIds, conn = db) {

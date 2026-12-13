@@ -1,3 +1,4 @@
+// Secção de uma categoria de canais (título que abre/fecha e os canais dentro dela).
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';

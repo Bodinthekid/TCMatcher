@@ -1,3 +1,5 @@
+// Ecrã de perfil do jogador (o próprio ou de outro jogador): estatísticas, partidas,
+// avaliações, torneios, conexões e botão de mensagem direta.
 import 'package:flutter/material.dart';
 import '../../controllers/player/connection_controller.dart';
 import '../../controllers/player/match_controller.dart';

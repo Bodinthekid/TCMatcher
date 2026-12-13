@@ -1,3 +1,5 @@
+// Converte o código de presença vindo da API (online / available / offline) no texto
+// e na cor mostrados na interface.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 

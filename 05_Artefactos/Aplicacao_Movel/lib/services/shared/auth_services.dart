@@ -1,3 +1,5 @@
+// Pedidos HTTP de autenticação (registo de jogador/loja e login) e acesso aos dados
+// da sessão atual (token, id, nome, tipo de conta).
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../utils/jwt_token_helper.dart';
@@ -43,7 +45,7 @@ class AuthService {
       'password': password,
       'account_type': 'PLAYER',
     });
-    ApiHttpClient.parseResponse(response, 201, 'Erro ao registar jogador.');
+    ApiHttpClient.parseResponse(response, 201, 'Error registering player.');
   }
 
   static Future<void> registerStoreAPI({
@@ -64,7 +66,7 @@ class AuthService {
       'phone': phone,
       'opening_hours': openingHours,
     });
-    ApiHttpClient.parseResponse(response, 201, 'Erro ao registar loja.');
+    ApiHttpClient.parseResponse(response, 201, 'Error registering store.');
   }
 
   static Future<JsonMap> loginAPI({
@@ -78,14 +80,14 @@ class AuthService {
     final data = ApiHttpClient.parseResponse(
       response,
       200,
-      'Email ou palavra-passe incorretos.',
+      'Incorrect email or password.',
     );
 
     final user = data['user'];
-    if (user is! Map<String, dynamic>) throw Exception('Dados do utilizador inválidos.');
+    if (user is! Map<String, dynamic>) throw Exception('Invalid user data.');
     final token = data['token'];
     if (token is! String || token.isEmpty) {
-      throw Exception('Token de autenticação não recebido do servidor.');
+      throw Exception('Authentication token not received from the server.');
     }
 
     await AuthSessionManager.applyLogin(user, token);

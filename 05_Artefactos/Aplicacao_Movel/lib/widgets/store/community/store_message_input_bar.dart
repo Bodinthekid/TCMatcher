@@ -1,3 +1,4 @@
+// Caixa de texto e botão de enviar mensagem.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

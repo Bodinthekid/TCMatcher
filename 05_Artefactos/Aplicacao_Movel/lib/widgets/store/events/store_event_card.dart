@@ -1,3 +1,4 @@
+// Cartão de um evento da loja.
 import 'package:flutter/material.dart';
 import '../../shared/detailed_store_event_card.dart';
 

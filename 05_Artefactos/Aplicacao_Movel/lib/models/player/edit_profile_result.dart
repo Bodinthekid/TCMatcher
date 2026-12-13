@@ -1,3 +1,4 @@
+// Resultado devolvido pelo ecrã de edição de perfil (os novos dados do jogador).
 class EditProfileResult {
   final String name;
   final String username;

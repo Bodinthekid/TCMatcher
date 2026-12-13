@@ -1,3 +1,4 @@
+// Separador "About" do perfil da loja (morada, horário, contactos, mesas).
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../../../models/store/store_profile_data.dart';

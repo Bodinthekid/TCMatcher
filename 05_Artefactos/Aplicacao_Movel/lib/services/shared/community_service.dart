@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import 'api_http_client.dart';
 import 'auth_services.dart';
@@ -277,6 +278,36 @@ class CommunityService {
     if (response.statusCode < 200 || response.statusCode >= 300) {
       throw Exception(_extractErrorMessage(decoded, response.statusCode));
     }
+  }
+
+  /// Envia o ícone da comunidade (só o dono). Devolve o icon_url guardado.
+  static Future<String> uploadCommunityIcon({
+    required int communityId,
+    required File file,
+  }) async {
+    final token = AuthService.currentToken;
+    if (token == null || token.isEmpty) {
+      throw Exception('Session expired. Please sign in again.');
+    }
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse('$baseUrl/communities/$communityId/icon'),
+    )
+      ..headers['Authorization'] = 'Bearer $token'
+      ..files.add(await http.MultipartFile.fromPath('icon', file.path));
+
+    final streamed = await request.send().timeout(const Duration(seconds: 20));
+    final response = await http.Response.fromStream(streamed);
+    final decoded = _tryDecode(response.body);
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw Exception(_extractErrorMessage(decoded, response.statusCode));
+    }
+    final url = decoded is Map ? decoded['icon_url']?.toString() : null;
+    if (url == null || url.isEmpty) {
+      throw Exception('The server did not return the community image.');
+    }
+    return url;
   }
 
   // --- MENSAGENS DE CANAL ---

@@ -1,3 +1,4 @@
+// Cartão de uma conversa de DM ativa.
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../theme/app_colors.dart';

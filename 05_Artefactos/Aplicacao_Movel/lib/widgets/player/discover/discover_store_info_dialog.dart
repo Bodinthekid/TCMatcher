@@ -1,3 +1,4 @@
+// Diálogo com as informações de uma loja tocada no mapa.
 import 'package:flutter/material.dart';
 import '../../../models/store/tcg_store_model.dart';
 import '../../../theme/app_colors.dart';
@@ -15,7 +16,7 @@ void showDiscoverStoreDialog(BuildContext context, TcgStoreModel store) {
           Text('Morada: ${store.address}', style: const TextStyle(color: Colors.white70)),
           const SizedBox(height: 8),
           const Text(
-            'Dados obtidos dinamicamente do Google Maps',
+            'Data fetched live from Google Maps',
             style: TextStyle(color: AppColors.accentCyan, fontSize: 12),
           ),
         ],
@@ -23,7 +24,7 @@ void showDiscoverStoreDialog(BuildContext context, TcgStoreModel store) {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(ctx),
-          child: const Text('Fechar', style: TextStyle(color: AppColors.accentCyan)),
+          child: const Text('Close', style: TextStyle(color: AppColors.accentCyan)),
         ),
       ],
     ),

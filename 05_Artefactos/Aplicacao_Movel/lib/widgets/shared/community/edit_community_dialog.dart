@@ -1,3 +1,4 @@
+// Diálogo para editar ou apagar uma comunidade (usado pelo dono).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
@@ -28,7 +29,7 @@ Future<String?> showEditCommunityModal({
       builder: (ctx, setModalState) => AlertDialog(
         backgroundColor: AppColors.surface,
         title: const Text(
-          'Editar comunidade',
+          'Edit community',
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
         ),
         content: SingleChildScrollView(
@@ -41,7 +42,7 @@ Future<String?> showEditCommunityModal({
                 enabled: !isSaving,
                 style: const TextStyle(color: Colors.white),
                 decoration: const InputDecoration(
-                  labelText: 'Nome da comunidade',
+                  labelText: 'Community name',
                 ),
               ),
               const SizedBox(height: 8),
@@ -50,14 +51,14 @@ Future<String?> showEditCommunityModal({
                 enabled: !isSaving,
                 style: const TextStyle(color: Colors.white),
                 decoration: const InputDecoration(
-                  labelText: 'Descrição',
+                  labelText: 'Description',
                 ),
               ),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text(
-                  'Comunidade privada',
+                  'Private community',
                   style: TextStyle(color: Colors.white),
                 ),
                 value: isPrivate,
@@ -75,7 +76,7 @@ Future<String?> showEditCommunityModal({
                             await onOpenMembers();
                           },
                     icon: const Icon(Icons.group_outlined),
-                    label: const Text('Membros (pesquisar / retirar)'),
+                    label: const Text('Members (search / remove)'),
                   ),
                 if (onDeleteCommunity != null) ...[
                   const SizedBox(height: 8),
@@ -92,11 +93,11 @@ Future<String?> showEditCommunityModal({
                                   builder: (confirmCtx) => AlertDialog(
                                     backgroundColor: AppColors.surface,
                                     title: const Text(
-                                      'Apagar comunidade',
+                                      'Delete community',
                                       style: TextStyle(color: Colors.white),
                                     ),
                                     content: Text(
-                                      'Tens a certeza de que queres apagar "$initialName"?',
+                                      'Are you sure you want to delete "$initialName"?',
                                       style: const TextStyle(
                                         color: Colors.white70,
                                       ),
@@ -105,7 +106,7 @@ Future<String?> showEditCommunityModal({
                                       TextButton(
                                         onPressed: () =>
                                             Navigator.pop(confirmCtx, false),
-                                        child: const Text('Cancelar'),
+                                        child: const Text('Cancel'),
                                       ),
                                       ElevatedButton(
                                         style: ElevatedButton.styleFrom(
@@ -114,7 +115,7 @@ Future<String?> showEditCommunityModal({
                                         ),
                                         onPressed: () =>
                                             Navigator.pop(confirmCtx, true),
-                                        child: const Text('Apagar'),
+                                        child: const Text('Delete'),
                                       ),
                                     ],
                                   ),
@@ -134,7 +135,7 @@ Future<String?> showEditCommunityModal({
                             }
                           },
                     icon: const Icon(Icons.delete_outline),
-                    label: const Text('Apagar comunidade'),
+                    label: const Text('Delete community'),
                   ),
                 ],
               ],
@@ -144,7 +145,7 @@ Future<String?> showEditCommunityModal({
         actions: [
           TextButton(
             onPressed: isSaving ? null : () => Navigator.pop(ctx),
-            child: const Text('Cancelar'),
+            child: const Text('Cancel'),
           ),
           ElevatedButton(
             onPressed: isSaving
@@ -169,7 +170,7 @@ Future<String?> showEditCommunityModal({
                     height: 16,
                     child: CircularProgressIndicator(strokeWidth: 2),
                   )
-                : const Text('Guardar'),
+                : const Text('Save'),
           ),
         ],
       ),

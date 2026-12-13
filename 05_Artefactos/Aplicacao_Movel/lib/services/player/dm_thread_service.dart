@@ -1,3 +1,5 @@
+// Guarda em memória as conversas de mensagens diretas abertas no telemóvel
+// (para abrir/atualizar uma conversa a partir do perfil de um jogador).
 import 'package:flutter/material.dart';
 import '../../data/player/player_community_dms_mock.dart';
 import '../../models/player/player_community_models.dart';

@@ -1,3 +1,5 @@
+// Perfis fictícios usados como reserva no ecrã de perfil quando ainda não há dados
+// do servidor (e nos exemplos de avaliações).
 import '../../models/player/player_profile_data.dart';
 import 'mock_profiles_group_a.dart';
 import 'mock_profiles_group_b.dart';

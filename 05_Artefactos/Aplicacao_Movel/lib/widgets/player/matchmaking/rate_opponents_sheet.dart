@@ -1,3 +1,5 @@
+// Folha para avaliar os adversários depois de uma partida (0–5 estrelas e comentário).
+// Envia para POST /api/matches/:id/rate.
 import 'package:flutter/material.dart';
 import '../../../controllers/player/match_controller.dart';
 import '../../../models/player/player_profile_data.dart';

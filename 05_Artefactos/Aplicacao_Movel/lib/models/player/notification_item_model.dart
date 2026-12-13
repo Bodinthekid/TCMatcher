@@ -1,3 +1,5 @@
+// Modelo de uma notificação (título, texto, tipo de ação e data), convertido a partir
+// da resposta de GET /api/notifications/me.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 

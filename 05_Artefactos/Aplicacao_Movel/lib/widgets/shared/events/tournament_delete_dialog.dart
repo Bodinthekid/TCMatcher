@@ -1,3 +1,4 @@
+// Diálogo de confirmação para apagar um torneio.
 import 'package:flutter/material.dart';
 
 Future<bool> showDeleteTournamentDialog(BuildContext context) async {

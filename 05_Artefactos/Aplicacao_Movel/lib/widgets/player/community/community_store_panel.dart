@@ -1,3 +1,4 @@
+// Painel de uma comunidade: categorias e canais.
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../models/store/store_community_models.dart';

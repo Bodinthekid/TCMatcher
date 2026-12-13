@@ -1,3 +1,4 @@
+// Lista dos jogos favoritos no perfil.
 import 'package:flutter/material.dart';
 import '../../../models/shared/favorite_game_option.dart';
 import '../../../theme/app_colors.dart';

@@ -1,3 +1,6 @@
+/**
+ * Rotas dos torneios: /api/tournaments (leitura pública; criar/editar exige sessão).
+ */
 const express = require('express');
 const router = express.Router();
 const auth = require('../middleware/auth');

@@ -1,3 +1,4 @@
+// Seletor de canal da comunidade da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

@@ -35,7 +35,7 @@ class _SplashScreenState extends State<SplashScreen> {
           .tryAutoLogin()
           .timeout(const Duration(seconds: 5), onTimeout: () => false);
     } catch (e) {
-      debugPrint('[SPLASH] Erro no tryAutoLogin: $e');
+      debugPrint('[SPLASH] tryAutoLogin error: $e');
       isAuthenticated = false;
     }
 

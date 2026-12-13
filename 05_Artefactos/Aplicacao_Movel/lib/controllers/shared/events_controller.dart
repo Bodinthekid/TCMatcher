@@ -1,3 +1,5 @@
+// Estado da lista de eventos/torneios: carrega os torneios da API, aplica a pesquisa,
+// as categorias (All/Mine/Public/Private) e os filtros por jogo.
 import 'package:flutter/material.dart';
 import '../../widgets/shared/events/tournament_filter_helper.dart';
 import 'auth_controller.dart';

@@ -1,3 +1,6 @@
+// Presença do jogador (Online / Available to play / Offline). Ao ficar disponível,
+// lê o GPS, envia a localização aproximada (PUT /api/players/me/location) e vai
+// buscar os jogadores por perto (GET /api/players/nearby). Singleton partilhado pela app.
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 

@@ -28,14 +28,14 @@ class TcgStoreModel {
     final rawLon = json['lon'];
     return TcgStoreModel(
       id: (json['id'] ?? '').toString(),
-      name: (json['name'] ?? 'Loja de TCG').toString(),
+      name: (json['name'] ?? 'TCG Store').toString(),
       lat: rawLat is num
           ? rawLat.toDouble()
           : double.tryParse(rawLat?.toString() ?? '') ?? 0.0,
       lon: rawLon is num
           ? rawLon.toDouble()
           : double.tryParse(rawLon?.toString() ?? '') ?? 0.0,
-      address: (json['address'] ?? 'Morada não especificada').toString(),
+      address: (json['address'] ?? 'Address not specified').toString(),
       isVerified: json['is_verified'] == 1 || json['is_verified'] == true,
       phone: json['phone']?.toString(),
       openingHours: json['opening_hours']?.toString(),

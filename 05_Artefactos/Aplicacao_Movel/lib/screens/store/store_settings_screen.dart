@@ -1,3 +1,4 @@
+// Definições da conta de loja.
 import 'package:flutter/material.dart';
 import '../../controllers/store/store_settings_controller.dart';
 import '../../theme/app_colors.dart';

@@ -1,3 +1,4 @@
+// Folha com os membros de uma comunidade; o dono pode retirar membros.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 
@@ -53,7 +54,7 @@ Future<void> showCommunityMembersSheet({
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Membros · $communityName',
+                  'Members · $communityName',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(
@@ -67,7 +68,7 @@ Future<void> showCommunityMembersSheet({
                   controller: searchCtrl,
                   style: const TextStyle(color: Colors.white),
                   decoration: InputDecoration(
-                    hintText: 'Pesquisar por nome ou @username...',
+                    hintText: 'Search by name or @username...',
                     hintStyle: const TextStyle(color: Colors.white54),
                     prefixIcon: const Icon(Icons.search, color: Colors.white70),
                     suffixIcon: query.isNotEmpty
@@ -93,7 +94,7 @@ Future<void> showCommunityMembersSheet({
                   child: filtered.isEmpty
                       ? const Center(
                           child: Text(
-                            'Nenhum membro encontrado.',
+                            'No members found.',
                             style: TextStyle(color: Colors.white70),
                           ),
                         )
@@ -110,7 +111,7 @@ Future<void> showCommunityMembersSheet({
                                 : <String, dynamic>{};
                             final memberId =
                                 parseId(map['user_id'] ?? map['id']);
-                            final name = (map['name'] ?? 'Utilizador').toString();
+                            final name = (map['name'] ?? 'User').toString();
                             final username = (map['username'] ?? '').toString();
                             final role = (map['role'] ?? 'MEMBER').toString();
                             final isTargetOwner =
@@ -168,7 +169,7 @@ Future<void> showCommunityMembersSheet({
                                               ),
                                             )
                                           : const Text(
-                                              'Retirar',
+                                              'Remove',
                                               style: TextStyle(
                                                 color: Colors.redAccent,
                                                 fontWeight: FontWeight.w600,
@@ -177,7 +178,7 @@ Future<void> showCommunityMembersSheet({
                                     )
                                   : (role.toUpperCase() == 'OWNER'
                                       ? const Chip(
-                                          label: Text('Criador'),
+                                          label: Text('Owner'),
                                           visualDensity: VisualDensity.compact,
                                         )
                                       : null),

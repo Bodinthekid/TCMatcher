@@ -1,3 +1,6 @@
+/**
+ * Acesso à BD das localizações aproximadas dos jogadores (player_locations).
+ */
 const db = require('../config/data_base');
 
 const PlayerLocation = {

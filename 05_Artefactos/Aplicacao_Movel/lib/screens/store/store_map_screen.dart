@@ -1,3 +1,4 @@
+// Ecrã de mapa da loja (protótipo de visualização de jogadores por perto).
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/shared_widgets.dart';

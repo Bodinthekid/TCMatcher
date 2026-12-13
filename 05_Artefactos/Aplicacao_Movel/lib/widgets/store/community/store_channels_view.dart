@@ -1,3 +1,4 @@
+// Lista de canais da comunidade da loja, por categoria.
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';
@@ -12,6 +13,7 @@ class StoreChannelsView extends StatefulWidget {
   final int totalMembers;
   final ValueChanged<CommunityChannel> onChannelSelected;
   final VoidCallback onAddChannelTap;
+  final VoidCallback? onSettingsTap;
 
   const StoreChannelsView({
     super.key,
@@ -22,6 +24,7 @@ class StoreChannelsView extends StatefulWidget {
     required this.totalMembers,
     required this.onChannelSelected,
     required this.onAddChannelTap,
+    this.onSettingsTap,
   });
 
   @override
@@ -62,6 +65,7 @@ class _StoreChannelsViewState extends State<StoreChannelsView> {
             searchController: _searchController,
             onSearchChanged: (_) => setState(() {}),
             onAddChannelTap: widget.onAddChannelTap,
+            onSettingsTap: widget.onSettingsTap,
           ),
           const Divider(color: AppColors.cardBorder, height: 1),
           Expanded(

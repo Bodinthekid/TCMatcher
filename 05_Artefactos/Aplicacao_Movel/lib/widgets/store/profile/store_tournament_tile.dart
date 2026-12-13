@@ -1,3 +1,4 @@
+// Linha de um torneio da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../common/store_avatar_badge.dart';

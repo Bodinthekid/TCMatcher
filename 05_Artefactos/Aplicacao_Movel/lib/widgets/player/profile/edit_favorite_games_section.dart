@@ -1,3 +1,4 @@
+// Secção para escolher os jogos favoritos na edição do perfil.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'profile_favorite_games.dart';

@@ -1,3 +1,4 @@
+// Cartão com a data e hora de um torneio.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

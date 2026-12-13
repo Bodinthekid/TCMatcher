@@ -55,7 +55,7 @@ class AvatarService {
   static Future<String> uploadAvatar(File imageFile) async {
     final token = AuthService.currentToken;
     if (token == null || token.isEmpty) {
-      throw Exception('Sessão expirada. Faz login novamente.');
+      throw Exception('Session expired. Please log in again.');
     }
 
     final uri = Uri.parse('$apiBaseUrl/users/me/avatar');
@@ -73,12 +73,12 @@ class AvatarService {
     } catch (_) {}
 
     if (response.statusCode != 200) {
-      throw Exception(data['message'] ?? 'Falha ao enviar a foto de perfil.');
+      throw Exception(data['message'] ?? 'Failed to upload the profile picture.');
     }
 
     final savedUrl = data['avatar_url']?.toString();
     if (savedUrl == null || savedUrl.isEmpty) {
-      throw Exception('O servidor não devolveu o avatar_url.');
+      throw Exception('The server did not return the avatar_url.');
     }
     return savedUrl;
   }

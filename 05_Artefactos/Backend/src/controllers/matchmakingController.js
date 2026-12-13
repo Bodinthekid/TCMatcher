@@ -1,3 +1,7 @@
+/**
+ * Matchmaking: formatos de jogo, jogadores disponíveis por perto (com "fit" de
+ * nível/jogo) e pesquisa de jogadores por nome ou @.
+ */
 const Matchmaking = require('../models/Matchmaking');
 const PlayerLocation = require('../models/PlayerLocation');
 const { haversineMeters, roundedDistance } = require('../utils/geo');
@@ -20,14 +24,14 @@ function playStyleFromExperience(code) {
 // Resposta clara quando a migração do matchmaking ainda não foi aplicada
 function handleDbError(res, error, context) {
   if (error && error.code === 'ER_NO_SUCH_TABLE') {
-    console.error(`${context}: tabela em falta (${error.sqlMessage}).`);
+    console.error(`${context}: missing table (${error.sqlMessage}).`);
     return res.status(503).json({
       message:
-        'Matchmaking indisponível: falta criar as tabelas (Base_Dados/create.sql e seed.sql).',
+        'Matchmaking unavailable: the tables have not been created (Base_Dados/create.sql and seed.sql).',
     });
   }
   console.error(`${context}:`, error);
-  return res.status(500).json({ message: 'Erro interno no matchmaking.' });
+  return res.status(500).json({ message: 'Internal matchmaking error.' });
 }
 
 // Dados públicos de um jogador para o app
@@ -80,7 +84,7 @@ exports.getFormats = async (req, res) => {
     const formats = await Matchmaking.findFormats();
     return res.status(200).json({ success: true, formats });
   } catch (error) {
-    return handleDbError(res, error, 'Erro ao listar formatos');
+    return handleDbError(res, error, 'Error listing formats');
   }
 };
 
@@ -100,7 +104,7 @@ exports.getCandidates = async (req, res) => {
     if (!me) {
       return res.status(403).json({
         code: 'LOCATION_REQUIRED',
-        message: 'Ativa a tua disponibilidade (Available to play) para ver jogadores por perto.',
+        message: 'Turn on your availability (Available to play) to see nearby players.',
       });
     }
 
@@ -109,10 +113,10 @@ exports.getCandidates = async (req, res) => {
     if (formatId) {
       const format = await Matchmaking.findFormatById(formatId);
       if (!format) {
-        return res.status(400).json({ message: 'Formato inválido.' });
+        return res.status(400).json({ message: 'Invalid format.' });
       }
       if (gameId && gameId !== format.game_id) {
-        return res.status(400).json({ message: 'O formato não pertence a esse jogo.' });
+        return res.status(400).json({ message: 'That format does not belong to this game.' });
       }
       gameId = format.game_id;
     }
@@ -174,7 +178,7 @@ exports.getCandidates = async (req, res) => {
       candidates,
     });
   } catch (error) {
-    return handleDbError(res, error, 'Erro ao listar candidatos do matchmaking');
+    return handleDbError(res, error, 'Error listing matchmaking candidates');
   }
 };
 
@@ -190,10 +194,10 @@ exports.searchPlayers = async (req, res) => {
     const query = String(req.query.q ?? '').trim().replace(/^@+/, '');
 
     if (query.length < 2) {
-      return res.status(400).json({ message: 'Escreve pelo menos 2 carateres.' });
+      return res.status(400).json({ message: 'Type at least 2 characters.' });
     }
     if (query.length > 50) {
-      return res.status(400).json({ message: 'Pesquisa demasiado longa.' });
+      return res.status(400).json({ message: 'Search is too long.' });
     }
 
     const rows = await Matchmaking.searchPlayers({ query, currentUserId: userId, limit: 20 });
@@ -202,6 +206,6 @@ exports.searchPlayers = async (req, res) => {
 
     return res.status(200).json({ success: true, count: players.length, players });
   } catch (error) {
-    return handleDbError(res, error, 'Erro na pesquisa de jogadores');
+    return handleDbError(res, error, 'Error searching players');
   }
 };

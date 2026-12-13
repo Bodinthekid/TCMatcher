@@ -1,3 +1,5 @@
+// Mantém a sessão em memória e no telemóvel (SessionStorage): guardar, restaurar
+// ao abrir a app e limpar no logout.
 import '../../utils/jwt_token_helper.dart';
 import 'session_storage.dart';
 

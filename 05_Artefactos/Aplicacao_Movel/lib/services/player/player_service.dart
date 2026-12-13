@@ -1,3 +1,5 @@
+// Pedidos HTTP do perfil do jogador: ler o próprio perfil, o de outro jogador e
+// gravar alterações (/api/players/...).
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../shared/api_http_client.dart';
@@ -13,13 +15,13 @@ class PlayerService {
         uri,
         headers: ApiHttpClient.authHeaders(AuthService.currentToken),
       ),
-      timeoutMessage: 'Timeout ao carregar o perfil.',
+      timeoutMessage: 'Timed out loading the profile.',
     );
 
     final data = ApiHttpClient.parseResponse(
       response,
       200,
-      'Erro ao carregar o perfil do jogador.',
+      'Error loading the player profile.',
     );
     final profile = data['profile'];
     return profile is Map<String, dynamic> ? profile : data;
@@ -32,13 +34,13 @@ class PlayerService {
         uri,
         headers: ApiHttpClient.authHeaders(AuthService.currentToken),
       ),
-      timeoutMessage: 'Timeout ao carregar o perfil do jogador.',
+      timeoutMessage: 'Timed out loading the player profile.',
     );
 
     final data = ApiHttpClient.parseResponse(
       response,
       200,
-      'Erro ao carregar o perfil do jogador.',
+      'Error loading the player profile.',
     );
     final profile = data['profile'];
     return profile is Map<String, dynamic> ? profile : data;
@@ -74,13 +76,13 @@ class PlayerService {
         headers: ApiHttpClient.authHeaders(AuthService.currentToken),
         body: jsonEncode(payload),
       ),
-      timeoutMessage: 'Timeout ao guardar o perfil.',
+      timeoutMessage: 'Timed out saving the profile.',
     );
 
     final data = ApiHttpClient.parseResponse(
       response,
       200,
-      'Erro ao atualizar o perfil do jogador.',
+      'Error updating the player profile.',
     );
     final profile = data['profile'];
     return profile is Map<String, dynamic> ? profile : data;

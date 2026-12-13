@@ -1,3 +1,7 @@
+/**
+ * Upload da foto de perfil (multer): aceita JPG/PNG/WEBP/HEIC até ao limite
+ * definido e guarda em uploads/avatars.
+ */
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -46,7 +50,7 @@ const fileFilter = (req, file, cb) => {
   } else {
     cb(
       new Error(
-        `Formato de imagem inválido (mime: ${mime || 'desconhecido'}, ext: ${ext || 'nenhuma'}). Usa JPG, PNG, WEBP ou HEIC.`
+        `Invalid image format (mime: ${mime || 'unknown'}, ext: ${ext || 'none'}). Use JPG, PNG, WEBP or HEIC.`
       ),
       false
     );
@@ -65,7 +69,7 @@ module.exports = (req, res, next) => {
   upload.single('avatar')(req, res, (err) => {
     if (err) {
       return res.status(400).json({
-        message: err.message || 'Erro ao processar o ficheiro de imagem.',
+        message: err.message || 'Error processing the image file.',
       });
     }
     return next();

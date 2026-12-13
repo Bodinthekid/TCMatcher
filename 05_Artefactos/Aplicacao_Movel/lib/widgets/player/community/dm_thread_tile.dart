@@ -1,3 +1,4 @@
+// Linha de uma conversa de DM na lista (última mensagem, hora, não lidas).
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../theme/app_colors.dart';

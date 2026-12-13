@@ -1,3 +1,5 @@
+// Perfil de loja fictício do protótipo inicial. Já não é usado: o perfil vem de
+// GET /api/stores/me.
 import '../../models/player/player_profile_data.dart';
 import '../../models/store/store_profile_data.dart';
 import '../../theme/app_colors.dart';

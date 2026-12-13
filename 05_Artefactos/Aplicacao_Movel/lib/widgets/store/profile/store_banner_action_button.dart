@@ -1,3 +1,4 @@
+// Botão sobre o banner do perfil da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

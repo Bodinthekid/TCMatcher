@@ -1,3 +1,4 @@
+// Paleta de cores e tema escuro (ThemeData) usados em toda a app.
 import 'package:flutter/material.dart';
 
 class AppColors {

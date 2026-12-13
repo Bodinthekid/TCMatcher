@@ -1,3 +1,7 @@
+/**
+ * Mensagens: mensagens de canal (só membros da comunidade) e mensagens diretas (DM)
+ * entre utilizadores.
+ */
 const db = require('../config/data_base');
 const Message = require('../models/Message');
 const Channel = require('../models/Channel');
@@ -15,19 +19,19 @@ exports.getChannelMessages = async (req, res) => {
       !Number.isInteger(channelId) ||
       channelId <= 0
     ) {
-      return res.status(400).json({ message: 'IDs inválidos.' });
+      return res.status(400).json({ message: 'Invalid IDs.' });
     }
 
     const isMember = await Message.isCommunityMember(communityId, userId);
     if (!isMember) {
       return res.status(403).json({
-        message: 'Precisa de pertencer à comunidade para ver as mensagens deste canal.',
+        message: "You need to be a community member to see this channel's messages.",
       });
     }
 
     const channel = await Channel.findById(channelId);
     if (!channel || Number(channel.community_id) !== communityId) {
-      return res.status(404).json({ message: 'Canal não encontrado nesta comunidade.' });
+      return res.status(404).json({ message: 'Channel not found in this community.' });
     }
 
     // Marca o canal como lido para o utilizador atual antes de retornar as mensagens.
@@ -41,8 +45,8 @@ exports.getChannelMessages = async (req, res) => {
       messages,
     });
   } catch (error) {
-    console.error('Erro ao buscar mensagens do canal:', error);
-    return res.status(500).json({ message: 'Erro interno ao buscar mensagens do canal.' });
+    console.error('Error fetching channel messages:', error);
+    return res.status(500).json({ message: 'Internal error fetching channel messages.' });
   }
 };
 
@@ -60,23 +64,23 @@ exports.sendChannelMessage = async (req, res) => {
       !Number.isInteger(channelId) ||
       channelId <= 0
     ) {
-      return res.status(400).json({ message: 'IDs inválidos.' });
+      return res.status(400).json({ message: 'Invalid IDs.' });
     }
 
     if (typeof content !== 'string' || content.trim().length === 0) {
-      return res.status(400).json({ message: 'A mensagem não pode estar vazia.' });
+      return res.status(400).json({ message: 'The message cannot be empty.' });
     }
 
     const isMember = await Message.isCommunityMember(communityId, userId);
     if (!isMember) {
       return res.status(403).json({
-        message: 'Precisa de pertencer à comunidade para enviar mensagens neste canal.',
+        message: 'You need to be a community member to send messages in this channel.',
       });
     }
 
     const channel = await Channel.findById(channelId);
     if (!channel || Number(channel.community_id) !== communityId) {
-      return res.status(404).json({ message: 'Canal não encontrado nesta comunidade.' });
+      return res.status(404).json({ message: 'Channel not found in this community.' });
     }
 
     const message = await Message.createChannelMessage({
@@ -90,8 +94,8 @@ exports.sendChannelMessage = async (req, res) => {
       message,
     });
   } catch (error) {
-    console.error('Erro ao enviar mensagem no canal:', error);
-    return res.status(500).json({ message: 'Erro interno ao enviar mensagem no canal.' });
+    console.error('Error sending channel message:', error);
+    return res.status(500).json({ message: 'Internal error sending channel message.' });
   }
 };
 
@@ -105,8 +109,8 @@ exports.getDirectThreads = async (req, res) => {
       threads,
     });
   } catch (error) {
-    console.error('Erro ao listar conversas de DM:', error);
-    return res.status(500).json({ message: 'Erro interno ao listar conversas de DM.' });
+    console.error('Error listing DM conversations:', error);
+    return res.status(500).json({ message: 'Internal error listing DM conversations.' });
   }
 };
 
@@ -120,8 +124,8 @@ exports.getDmContacts = async (req, res) => {
       contacts,
     });
   } catch (error) {
-    console.error('Erro ao listar contactos para DM:', error);
-    return res.status(500).json({ message: 'Erro interno ao listar contactos para DM.' });
+    console.error('Error listing DM contacts:', error);
+    return res.status(500).json({ message: 'Internal error listing DM contacts.' });
   }
 };
 
@@ -132,7 +136,7 @@ exports.getDirectMessages = async (req, res) => {
     const otherUserId = Number(req.params.otherUserId);
 
     if (!Number.isInteger(otherUserId) || otherUserId <= 0) {
-      return res.status(400).json({ message: 'ID de utilizador inválido.' });
+      return res.status(400).json({ message: 'Invalid user ID.' });
     }
 
     await Message.markDirectMessagesAsRead(currentUserId, otherUserId);
@@ -147,8 +151,8 @@ exports.getDirectMessages = async (req, res) => {
       messages,
     });
   } catch (error) {
-    console.error('Erro ao buscar mensagens diretas:', error);
-    return res.status(500).json({ message: 'Erro interno ao buscar mensagens diretas.' });
+    console.error('Error fetching direct messages:', error);
+    return res.status(500).json({ message: 'Internal error fetching direct messages.' });
   }
 };
 
@@ -160,17 +164,17 @@ exports.sendDirectMessage = async (req, res) => {
     const { content } = req.body;
 
     if (!Number.isInteger(receiverId) || receiverId <= 0) {
-      return res.status(400).json({ message: 'ID de destinatário inválido.' });
+      return res.status(400).json({ message: 'Invalid recipient ID.' });
     }
 
     if (senderId === receiverId) {
       return res.status(400).json({
-        message: 'Não é possível enviar mensagem direta para si mesmo.',
+        message: "You can't send a direct message to yourself.",
       });
     }
 
     if (typeof content !== 'string' || content.trim().length === 0) {
-      return res.status(400).json({ message: 'A mensagem não pode estar vazia.' });
+      return res.status(400).json({ message: 'The message cannot be empty.' });
     }
 
     const [targetRows] = await db.query(
@@ -178,7 +182,7 @@ exports.sendDirectMessage = async (req, res) => {
       [receiverId]
     );
     if (!targetRows.length) {
-      return res.status(404).json({ message: 'Destinatário não encontrado.' });
+      return res.status(404).json({ message: 'Recipient not found.' });
     }
 
     const message = await Message.createDirectMessage({
@@ -192,7 +196,7 @@ exports.sendDirectMessage = async (req, res) => {
       message,
     });
   } catch (error) {
-    console.error('Erro ao enviar mensagem direta:', error);
-    return res.status(500).json({ message: 'Erro interno ao enviar mensagem direta.' });
+    console.error('Error sending direct message:', error);
+    return res.status(500).json({ message: 'Internal error sending direct message.' });
   }
 };

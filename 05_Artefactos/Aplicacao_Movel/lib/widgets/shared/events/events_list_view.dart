@@ -1,3 +1,4 @@
+// Lista de torneios com mensagem quando não há resultados.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'event_list_item.dart';

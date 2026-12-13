@@ -1,3 +1,7 @@
+/**
+ * Estatísticas do jogador: totais (por jogo e formato), estatísticas da semana,
+ * histórico de partidas confirmadas, abandonos, avaliações e torneios terminados.
+ */
 const db = require('../config/data_base');
 
 const MATCH_CONFIRMED = 4;
@@ -104,7 +108,7 @@ const PlayerStats = {
 
   /**
    * Recalcula as estatísticas da semana atual (segunda a domingo) a partir das
-   * partidas CONFIRMED e persiste-as permanentemente em `player_profiles`.
+   * partidas CONFIRMED e persiste-as permanentemente em `players`.
    * Quando muda a semana, os contadores voltam automaticamente a 0.
    */
   async syncWeeklyStats(userId, conn = db) {
@@ -131,17 +135,14 @@ const PlayerStats = {
     const weekStart = agg?.week_start || null;
 
     try {
+      // Todo o jogador tem linha em `players` (criada no registo); para outras
+      // contas (lojas) não há linha e o UPDATE simplesmente não altera nada.
       await conn.query(
-        `INSERT INTO player_profiles
-           (user_id, experience_level_id, presence_status_id, bio,
-            weekly_matches_count, weekly_wins_count, weekly_win_rate, stats_week_start)
-         VALUES (?, 2, 2, '', ?, ?, ?, ?)
-         ON DUPLICATE KEY UPDATE
-           weekly_matches_count = VALUES(weekly_matches_count),
-           weekly_wins_count = VALUES(weekly_wins_count),
-           weekly_win_rate = VALUES(weekly_win_rate),
-           stats_week_start = VALUES(stats_week_start)`,
-        [userId, weeklyMatches, weeklyWins, weeklyWinRate, weekStart]
+        `UPDATE players
+            SET weekly_matches_count = ?, weekly_wins_count = ?,
+                weekly_win_rate = ?, stats_week_start = ?
+          WHERE user_id = ?`,
+        [weeklyMatches, weeklyWins, weeklyWinRate, weekStart, userId]
       );
     } catch (err) {
       if (err.code !== 'ER_BAD_FIELD_ERROR') throw err;
@@ -164,7 +165,7 @@ const PlayerStats = {
       const [rows] = await db.query(
         `SELECT weekly_matches_count, weekly_wins_count, weekly_win_rate, stats_week_start,
                 (stats_week_start IS NULL OR stats_week_start < DATE_SUB(CURDATE(), INTERVAL WEEKDAY(CURDATE()) DAY)) AS needs_reset
-         FROM player_profiles
+         FROM players
          WHERE user_id = ?
          LIMIT 1`,
         [userId]

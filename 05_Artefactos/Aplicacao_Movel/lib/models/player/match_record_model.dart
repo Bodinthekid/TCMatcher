@@ -1,3 +1,5 @@
+// Modelo de uma partida no histórico do perfil (adversários, resultado, data e
+// estado de validação).
 import 'player_profile_data.dart';
 
 enum MatchValidationStatus { pending, validated, disputed }

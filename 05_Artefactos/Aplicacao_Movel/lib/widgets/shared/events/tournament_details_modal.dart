@@ -83,7 +83,7 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
     final playerId = rawId is int ? rawId : int.tryParse(rawId?.toString() ?? '');
 
     if (playerId == null || playerId <= 0) {
-      _showSnack('Não foi possível identificar o jogador.');
+      _showSnack('Could not identify the player.');
       return;
     }
 

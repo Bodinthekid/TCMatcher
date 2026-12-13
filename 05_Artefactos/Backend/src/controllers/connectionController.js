@@ -1,10 +1,14 @@
+/**
+ * Conexões entre utilizadores (pedido -> aceite/recusado). Cria notificações quando
+ * alguém envia ou aceita um pedido.
+ */
 const db = require('../config/data_base');
 const Connection = require('../models/Connection');
 const Notification = require('../models/Notification');
 
 async function getUserName(userId) {
   const [rows] = await db.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
-  return rows[0]?.name || 'Um jogador';
+  return rows[0]?.name || 'A player';
 }
 
 // POST /api/connections/request/:targetUserId
@@ -43,8 +47,8 @@ exports.sendRequest = async (req, res) => {
           await Notification.create({
             userId: addresseeId,
             typeId: Notification.TYPE.CONNECTION,
-            title: 'Pedido de conexão aceite!',
-            subtitle: `${requesterName} aceitou o teu pedido de conexão.`,
+            title: 'Connection request accepted!',
+            subtitle: `${requesterName} accepted your connection request.`,
             actionType: 'CONNECTION_ACCEPTED',
             referenceId: existing.id,
           });
@@ -68,8 +72,8 @@ exports.sendRequest = async (req, res) => {
     await Notification.create({
       userId: addresseeId,
       typeId: Notification.TYPE.CONNECTION,
-      title: 'Novo pedido de conexão',
-      subtitle: `${requesterName} quer conectar-se contigo.`,
+      title: 'New connection request',
+      subtitle: `${requesterName} wants to connect with you.`,
       actionType: 'CONNECTION_REQUEST',
       referenceId: connectionId,
     });
@@ -120,8 +124,8 @@ exports.respondRequest = async (req, res) => {
       await Notification.create({
         userId: conn.requester_id,
         typeId: Notification.TYPE.CONNECTION,
-        title: 'Conexão aceite!',
-        subtitle: `${responderName} aceitou o teu pedido de conexão.`,
+        title: 'Connection accepted!',
+        subtitle: `${responderName} accepted your connection request.`,
         actionType: 'CONNECTION_ACCEPTED',
         referenceId: connectionId,
       });

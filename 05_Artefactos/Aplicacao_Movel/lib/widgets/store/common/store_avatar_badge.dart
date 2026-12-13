@@ -1,3 +1,4 @@
+// Avatar da loja com o selo de verificada.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

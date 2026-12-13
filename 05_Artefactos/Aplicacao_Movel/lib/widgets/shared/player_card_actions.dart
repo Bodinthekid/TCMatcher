@@ -1,3 +1,4 @@
+// Botões de ação nos cartões de jogador.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 

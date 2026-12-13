@@ -1,3 +1,7 @@
+/**
+ * Sugestão de loja para uma partida: escolhe a loja do mapa (OSM) mais perto do
+ * ponto médio das localizações aproximadas dos jogadores (até 15 km).
+ */
 const Match = require('../models/Match');
 const { haversineMeters } = require('../utils/geo');
 

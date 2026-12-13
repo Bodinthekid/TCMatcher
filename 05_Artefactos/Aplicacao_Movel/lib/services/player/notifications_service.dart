@@ -1,3 +1,5 @@
+// Pedidos HTTP das notificações: GET /api/notifications/me e
+// PATCH /api/notifications/me/read.
 import 'package:http/http.dart' as http;
 import '../../models/player/notification_item_model.dart';
 import '../shared/api_http_client.dart';

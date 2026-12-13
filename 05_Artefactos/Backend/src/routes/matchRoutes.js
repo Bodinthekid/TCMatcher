@@ -1,3 +1,6 @@
+/**
+ * Rotas das partidas: /api/matches (sessão obrigatória e limite de pedidos por minuto).
+ */
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
@@ -10,7 +13,7 @@ const matchesLimiter = rateLimit({
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: 'Demasiados pedidos. Tenta novamente dentro de instantes.' },
+  message: { message: 'Too many requests. Please try again in a moment.' },
 });
 
 router.use(auth, matchesLimiter);
@@ -37,7 +40,7 @@ const chatLimiter = rateLimit({
   max: 40,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: 'Demasiadas mensagens. Espera um pouco.' },
+  message: { message: 'Too many messages. Please wait a moment.' },
 });
 router.get('/:id/messages', matchController.getChatMessages);
 router.post('/:id/messages', chatLimiter, matchController.sendChatMessage);

@@ -1,3 +1,4 @@
+// Separadores dos eventos da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/tab_item.dart';

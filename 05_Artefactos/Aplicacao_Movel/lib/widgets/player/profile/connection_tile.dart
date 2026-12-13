@@ -1,3 +1,4 @@
+// Linhas da lista de conexões (conexão aceite e pedido pendente).
 import 'package:flutter/material.dart';
 import '../../../models/player/connection_models.dart';
 import '../../../services/shared/avatar_services.dart';

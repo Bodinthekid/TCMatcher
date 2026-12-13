@@ -1,3 +1,5 @@
+// Aba Community do jogador: barra lateral com as comunidades, canais, chat e DMs.
+// Os dados vêm do PlayerCommunityController.
 import 'package:flutter/material.dart';
 import '../../controllers/player/player_community_controller.dart';
 import '../../models/player/player_community_api_mapper.dart';

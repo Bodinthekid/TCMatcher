@@ -1,3 +1,8 @@
+/**
+ * Lojas: perfil público e da própria loja, edição, banner, ligação a uma loja do
+ * mapa, aprovação pelo admin, lojas por perto (Google Places + registadas),
+ * jogadores perto da loja e avaliações de lojas.
+ */
 const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
@@ -31,7 +36,7 @@ function sendError(res, error, context) {
     });
   }
   console.error(`${context}:`, error);
-  return res.status(500).json({ success: false, message: 'Erro interno nas lojas.' });
+  return res.status(500).json({ success: false, message: 'Internal store error.' });
 }
 
 function toPositiveInt(raw) {
@@ -47,14 +52,14 @@ async function accountTypeOf(userId) {
 async function requireStoreAccount(req) {
   const userId = Number(req.user.id);
   if ((await accountTypeOf(userId)) !== Store.STORE_ACCOUNT_TYPE_ID) {
-    throw new HttpError(403, 'Esta funcionalidade é só para contas de loja.');
+    throw new HttpError(403, 'This feature is only available for store accounts.');
   }
   return userId;
 }
 
 async function requireAdmin(req) {
   if ((await accountTypeOf(Number(req.user.id))) !== ADMIN_ACCOUNT_TYPE_ID) {
-    throw new HttpError(403, 'Apenas administradores.');
+    throw new HttpError(403, 'Administrators only.');
   }
 }
 
@@ -75,9 +80,9 @@ function text(raw, { field, max, min = 0, required = false }) {
   if (raw === undefined) return undefined;
   const value = raw === null ? '' : String(raw).trim();
   if (required && value.length < Math.max(1, min)) {
-    throw new HttpError(400, `${field} tem de ter pelo menos ${Math.max(1, min)} carateres.`);
+    throw new HttpError(400, `${field} must have at least ${Math.max(1, min)} characters.`);
   }
-  if (value.length > max) throw new HttpError(400, `${field} pode ter no máximo ${max} carateres.`);
+  if (value.length > max) throw new HttpError(400, `${field} can have at most ${max} characters.`);
   return value.length ? value : null;
 }
 
@@ -86,7 +91,7 @@ function parseLatLon(lat, lon) {
   const la = Number(lat);
   const lo = Number(lon);
   if (!Number.isFinite(la) || !Number.isFinite(lo) || Math.abs(la) > 90 || Math.abs(lo) > 180) {
-    throw new HttpError(400, 'Localização inválida.');
+    throw new HttpError(400, 'Invalid location.');
   }
   return { lat: la, lon: lo };
 }
@@ -186,7 +191,7 @@ exports.getAllStores = async (req, res) => {
     const stores = await Store.findAll();
     return res.status(200).json(stores.map((s) => toApiStore(s)));
   } catch (error) {
-    return sendError(res, error, 'Erro ao listar lojas');
+    return sendError(res, error, 'Error listing stores');
   }
 };
 
@@ -194,12 +199,12 @@ exports.getAllStores = async (req, res) => {
 exports.getStoreByUserId = async (req, res) => {
   try {
     const userId = toPositiveInt(req.params.userId);
-    if (!userId) throw new HttpError(400, 'ID de utilizador inválido.');
+    if (!userId) throw new HttpError(400, 'Invalid user ID.');
     const store = await Store.findByUserId(userId);
-    if (!store) throw new HttpError(404, 'Loja não encontrada para este utilizador.');
+    if (!store) throw new HttpError(404, 'No store found for this user.');
     return res.status(200).json(toApiStore(store));
   } catch (error) {
-    return sendError(res, error, 'Erro ao buscar loja');
+    return sendError(res, error, 'Error fetching store');
   }
 };
 
@@ -207,12 +212,12 @@ exports.getStoreByUserId = async (req, res) => {
 exports.getStoreProfile = async (req, res) => {
   try {
     const userId = toPositiveInt(req.params.userId);
-    if (!userId) throw new HttpError(400, 'ID de loja inválido.');
+    if (!userId) throw new HttpError(400, 'Invalid store ID.');
     const profile = await buildProfile(userId, req.user?.id ? Number(req.user.id) : null);
-    if (!profile) throw new HttpError(404, 'Loja não encontrada.');
+    if (!profile) throw new HttpError(404, 'Store not found.');
     return res.status(200).json({ success: true, store: profile });
   } catch (error) {
-    return sendError(res, error, 'Erro ao buscar perfil da loja');
+    return sendError(res, error, 'Error fetching store profile');
   }
 };
 
@@ -226,14 +231,14 @@ exports.getMyStore = async (req, res) => {
       const [u] = await db.query('SELECT name FROM users WHERE id = ?', [userId]);
       await Store.create({
         user_id: userId,
-        store_name: u[0]?.name || 'Loja',
-        address: 'Morada por definir',
+        store_name: u[0]?.name || 'Store',
+        address: 'Address to be defined',
       });
       profile = await buildProfile(userId, userId);
     }
     return res.status(200).json({ success: true, store: profile });
   } catch (error) {
-    return sendError(res, error, 'Erro ao buscar a minha loja');
+    return sendError(res, error, 'Error fetching my store');
   }
 };
 
@@ -253,28 +258,28 @@ exports.updateMyStore = async (req, res) => {
     const b = req.body || {};
 
     const fields = {
-      store_name: text(b.store_name ?? b.storeName, { field: 'O nome da loja', min: 2, max: 150, required: true }),
-      address: text(b.address, { field: 'A morada', min: 3, max: 255, required: true }),
-      phone: text(b.phone, { field: 'O telefone', max: 20 }),
-      opening_hours: text(b.opening_hours ?? b.openingHours, { field: 'O horário', max: 100 }),
-      bio: text(b.bio, { field: 'A descrição', max: 500 }),
-      website: text(b.website, { field: 'O site', max: 255 }),
+      store_name: text(b.store_name ?? b.storeName, { field: 'The store name', min: 2, max: 150, required: true }),
+      address: text(b.address, { field: 'The address', min: 3, max: 255, required: true }),
+      phone: text(b.phone, { field: 'The phone number', max: 20 }),
+      opening_hours: text(b.opening_hours ?? b.openingHours, { field: 'The opening hours', max: 100 }),
+      bio: text(b.bio, { field: 'The description', max: 500 }),
+      website: text(b.website, { field: 'The website', max: 255 }),
       // Banner: caminho de /uploads/banners (upload) ou https; '' remove
       banner_url: normalizeImageUrl(b.banner_url, 'banners'),
     };
     if (fields.phone && !/^[+()\d\s-]{6,20}$/.test(fields.phone)) {
-      throw new HttpError(400, 'Telefone inválido.');
+      throw new HttpError(400, 'Invalid phone number.');
     }
     if (fields.website && !/^https?:\/\//i.test(fields.website)) {
       fields.website = `https://${fields.website}`;
     }
     if (fields.website && !/^https?:\/\/[^\s/$.?#][^\s]*\.[^\s]{2,}$/i.test(fields.website)) {
-      throw new HttpError(400, 'Endereço do site inválido.');
+      throw new HttpError(400, 'Invalid website address.');
     }
     if (b.tables_count !== undefined && b.tables_count !== null && b.tables_count !== '') {
       const n = Number(b.tables_count);
       if (!Number.isInteger(n) || n < 0 || n > 500) {
-        throw new HttpError(400, 'O nº de mesas tem de estar entre 0 e 500.');
+        throw new HttpError(400, 'The number of tables must be between 0 and 500.');
       }
       fields.tables_count = n;
     }
@@ -283,10 +288,10 @@ exports.updateMyStore = async (req, res) => {
     if (b.username !== undefined) {
       username = String(b.username || '').trim().replace(/^@/, '').toLowerCase();
       if (!/^[a-z0-9_.]{3,30}$/.test(username)) {
-        throw new HttpError(400, 'O @ da loja tem de ter 3–30 carateres (letras, números, _ ou .).');
+        throw new HttpError(400, 'The store handle must have 3–30 characters (letters, numbers, _ or .).');
       }
       if (await Store.isUsernameTaken(username, userId)) {
-        throw new HttpError(409, 'Esse @ já está a ser usado.');
+        throw new HttpError(409, 'That handle is already taken.');
       }
     }
 
@@ -301,14 +306,14 @@ exports.updateMyStore = async (req, res) => {
     const profile = await buildProfile(userId, userId);
     return res.status(200).json({
       success: true,
-      message: 'Perfil da loja atualizado com sucesso.',
+      message: 'Store profile updated successfully.',
       store: profile,
     });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ success: false, message: 'Esse @ já está a ser usado.' });
+      return res.status(409).json({ success: false, message: 'That handle is already taken.' });
     }
-    return sendError(res, error, 'Erro ao atualizar perfil da loja');
+    return sendError(res, error, 'Error updating store profile');
   }
 };
 
@@ -316,17 +321,17 @@ exports.updateMyStore = async (req, res) => {
 exports.uploadMyBanner = async (req, res) => {
   try {
     const userId = await requireStoreAccount(req);
-    if (!req.file) throw new HttpError(400, 'Nenhuma imagem enviada.');
+    if (!req.file) throw new HttpError(400, 'No image was uploaded.');
     const relativeUrl = `/uploads/banners/${req.file.filename}`;
     const result = await Store.setBanner(userId, relativeUrl);
-    if (!result.found) throw new HttpError(404, 'Completa primeiro o perfil da loja.');
+    if (!result.found) throw new HttpError(404, 'Complete the store profile first.');
     if (typeof result.old === 'string' && result.old.startsWith('/uploads/banners/')) {
       fs.promises.unlink(path.join(__dirname, '../..', result.old)).catch(() => {});
     }
     return res.status(200).json({ success: true, banner_url: relativeUrl });
   } catch (error) {
     if (req.file) fs.promises.unlink(req.file.path).catch(() => {});
-    return sendError(res, error, 'Erro ao guardar banner');
+    return sendError(res, error, 'Error saving banner');
   }
 };
 
@@ -344,29 +349,29 @@ exports.claimStore = async (req, res) => {
     const userId = await requireStoreAccount(req);
     const b = req.body || {};
     const placeId = String(b.place_id ?? b.storeMapId ?? '').trim();
-    if (!placeId || placeId.length > 255) throw new HttpError(400, 'Escolhe uma loja do mapa.');
+    if (!placeId || placeId.length > 255) throw new HttpError(400, 'Choose a store from the map.');
     const location = parseLatLon(b.lat, b.lon);
 
     const outcome = await Store.claimPlace(userId, {
       placeId,
-      name: text(b.name ?? b.storeName, { field: 'O nome', max: 150 }) || null,
-      address: text(b.address, { field: 'A morada', max: 255 }) || null,
+      name: text(b.name ?? b.storeName, { field: 'The name', max: 150 }) || null,
+      address: text(b.address, { field: 'The address', max: 255 }) || null,
       lat: location?.lat,
       lon: location?.lon,
     });
     if (outcome.status === 'taken') {
-      throw new HttpError(409, 'Esta loja do mapa já foi reivindicada por outra conta.');
+      throw new HttpError(409, 'This map store has already been claimed by another account.');
     }
     return res.status(200).json({
       success: true,
-      message: 'Pedido enviado! A loja fica verificada depois de aprovada.',
+      message: 'Request sent! The store will be verified once approved.',
       store: await buildProfile(userId, userId),
     });
   } catch (error) {
     if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ success: false, message: 'Esta loja do mapa já foi reivindicada por outra conta.' });
+      return res.status(409).json({ success: false, message: 'This map store has already been claimed by another account.' });
     }
-    return sendError(res, error, 'Erro ao reivindicar loja');
+    return sendError(res, error, 'Error claiming store');
   }
 };
 
@@ -377,7 +382,7 @@ exports.getPendingStores = async (req, res) => {
     const stores = await Store.findPending();
     return res.status(200).json({ success: true, stores: stores.map((s) => toApiStore(s, { includePrivate: true })) });
   } catch (error) {
-    return sendError(res, error, 'Erro ao listar lojas pendentes');
+    return sendError(res, error, 'Error listing pending stores');
   }
 };
 
@@ -386,22 +391,22 @@ exports.setStoreStatus = (status) => async (req, res) => {
   try {
     await requireAdmin(req);
     const userId = toPositiveInt(req.params.userId);
-    if (!userId) throw new HttpError(400, 'ID de loja inválido.');
-    if (!(await Store.setStatus(userId, status))) throw new HttpError(404, 'Loja não encontrada.');
+    if (!userId) throw new HttpError(400, 'Invalid store ID.');
+    if (!(await Store.setStatus(userId, status))) throw new HttpError(404, 'Store not found.');
     await Notification.create({
       userId,
       typeId: Notification.TYPE.GENERAL,
-      title: status === 'approved' ? 'Loja verificada ✅' : 'Verificação da loja recusada',
+      title: status === 'approved' ? 'Store verified ✅' : 'Store verification rejected',
       subtitle:
         status === 'approved'
-          ? 'A tua loja já aparece como verificada no mapa dos jogadores.'
-          : 'Revê os dados da loja e volta a escolher a loja no mapa.',
+          ? "Your store now shows as verified on the players' map."
+          : 'Review the store details and choose the store on the map again.',
       actionType: 'STORE_STATUS',
       referenceId: userId,
     });
     return res.status(200).json({ success: true, status });
   } catch (error) {
-    return sendError(res, error, 'Erro ao alterar estado da loja');
+    return sendError(res, error, 'Error changing store status');
   }
 };
 
@@ -460,7 +465,7 @@ async function fetchGooglePlaces(lat, lon) {
   const unique = new Map();
   results.forEach((result, index) => {
     if (result.status === 'rejected') {
-      console.error(`Erro na query ${searchQueries[index]} (Places):`, result.reason?.response?.data || result.reason?.message);
+      console.error(`Error in query ${searchQueries[index]} (Places):`, result.reason?.response?.data || result.reason?.message);
       return;
     }
     for (const place of result.value?.data?.places || []) {
@@ -471,10 +476,10 @@ async function fetchGooglePlaces(lat, lon) {
       if (!unique.has(place.id)) {
         unique.set(place.id, {
           id: place.id,
-          name: place.displayName?.text || 'Loja TCG',
+          name: place.displayName?.text || 'TCG Store',
           lat: pLat,
           lon: pLon,
-          address: place.formattedAddress || 'Morada comercial',
+          address: place.formattedAddress || 'Business address',
           rating: place.rating || 0.0,
           is_verified: false,
           store_user_id: null,
@@ -499,12 +504,12 @@ exports.getNearbyStores = async (req, res) => {
     const lat = parseFloat(req.query.lat);
     const lon = parseFloat(req.query.lon);
     if (Number.isNaN(lat) || Number.isNaN(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
-      throw new HttpError(400, 'Latitude e longitude válidas são obrigatórias.');
+      throw new HttpError(400, 'Valid latitude and longitude are required.');
     }
 
     const [googleStores, registered] = await Promise.all([
       fetchGooglePlaces(lat, lon).catch((err) => {
-        console.error('Google Places falhou:', err?.message);
+        console.error('Google Places failed:', err?.message);
         return [];
       }),
       Store.findRegisteredNear(lat, lon, NEARBY_STORES_RADIUS_M),
@@ -551,7 +556,7 @@ exports.getNearbyStores = async (req, res) => {
 
     return res.status(200).json({ success: true, count: merged.length, stores: merged });
   } catch (error) {
-    return sendError(res, error, 'Erro ao buscar lojas perto');
+    return sendError(res, error, 'Error fetching nearby stores');
   }
 };
 
@@ -570,7 +575,7 @@ exports.getPlayersNearMyStore = async (req, res) => {
     if (!store || store.latitude == null || store.longitude == null) {
       throw new HttpError(
         409,
-        'Define a localização da loja no perfil para veres os jogadores por perto.',
+        'Set the store location in your profile to see nearby players.',
         'NEEDS_LOCATION'
       );
     }
@@ -628,7 +633,7 @@ exports.getPlayersNearMyStore = async (req, res) => {
       players,
     });
   } catch (error) {
-    return sendError(res, error, 'Erro ao buscar jogadores perto da loja');
+    return sendError(res, error, 'Error fetching players near the store');
   }
 };
 
@@ -645,24 +650,24 @@ exports.rateStore = async (req, res) => {
   try {
     const raterId = Number(req.user.id);
     const storeUserId = toPositiveInt(req.params.userId);
-    if (!storeUserId) throw new HttpError(400, 'ID de loja inválido.');
-    if (storeUserId === raterId) throw new HttpError(400, 'Não podes avaliar a tua própria loja.');
+    if (!storeUserId) throw new HttpError(400, 'Invalid store ID.');
+    if (storeUserId === raterId) throw new HttpError(400, "You can't rate your own store.");
     if ((await accountTypeOf(raterId)) !== PLAYER_ACCOUNT_TYPE_ID) {
-      throw new HttpError(403, 'Só jogadores podem avaliar lojas.');
+      throw new HttpError(403, 'Only players can rate stores.');
     }
 
     const stars = Number(req.body?.stars);
     if (!Number.isInteger(stars) || stars < 0 || stars > 5) {
-      throw new HttpError(400, 'A avaliação deve ser entre 0 e 5 estrelas.');
+      throw new HttpError(400, 'The rating must be between 0 and 5 stars.');
     }
-    const comment = text(req.body?.comment, { field: 'O comentário', max: 300 }) || null;
+    const comment = text(req.body?.comment, { field: 'The comment', max: 300 }) || null;
 
     const store = await Store.findByUserId(storeUserId);
-    if (!store) throw new HttpError(404, 'Loja não encontrada.');
+    if (!store) throw new HttpError(404, 'Store not found.');
 
     const tournament = await Store.findRatableTournament(storeUserId, raterId);
     if (!tournament) {
-      throw new HttpError(403, 'Só podes avaliar lojas onde já jogaste um torneio.');
+      throw new HttpError(403, 'You can only rate stores where you have played a tournament.');
     }
 
     const outcome = await Store.upsertRating({
@@ -677,18 +682,18 @@ exports.rateStore = async (req, res) => {
     await Notification.create({
       userId: storeUserId,
       typeId: Notification.TYPE.REVIEW,
-      title: `${u[0]?.name || 'Um jogador'} avaliou a tua loja (${stars}/5 ★)`,
-      subtitle: comment || `Depois de "${tournament.title}".`,
+      title: `${u[0]?.name || 'A player'} rated your store (${stars}/5 ★)`,
+      subtitle: comment || `After "${tournament.title}".`,
       actionType: 'STORE_REVIEW',
       referenceId: storeUserId,
     });
 
     return res.status(200).json({
       success: true,
-      message: outcome === 'created' ? 'Obrigado pela avaliação!' : 'Avaliação atualizada.',
+      message: outcome === 'created' ? 'Thanks for your rating!' : 'Rating updated.',
     });
   } catch (error) {
-    return sendError(res, error, 'Erro ao avaliar loja');
+    return sendError(res, error, 'Error rating store');
   }
 };
 

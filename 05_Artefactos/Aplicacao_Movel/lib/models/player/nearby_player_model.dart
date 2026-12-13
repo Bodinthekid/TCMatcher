@@ -58,7 +58,7 @@ class NearbyPlayerModel {
       userId: parsedUserId,
       name: (json['name'] as String?)?.trim().isNotEmpty == true
           ? (json['name'] as String).trim()
-          : 'Jogador',
+          : 'Player',
       // Mesma regra de todo o app (ignora vazios/"null" e corrige IPs antigos)
       avatarUrl: AvatarService.resolveAvatarUrl(rawAvatar),
       lat: parsedLat,

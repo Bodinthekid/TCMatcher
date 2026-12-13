@@ -1,3 +1,4 @@
+// Definições do jogador (notificações, matchmaking, unidades, conta e suporte).
 import 'package:flutter/material.dart';
 import '../../controllers/player/matchmaking_controller.dart';
 import '../../controllers/shared/settings_controller.dart';

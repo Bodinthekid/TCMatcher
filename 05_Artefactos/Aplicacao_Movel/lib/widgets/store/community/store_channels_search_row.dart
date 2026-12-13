@@ -1,3 +1,4 @@
+// Pesquisa de canais e botão para criar canal.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

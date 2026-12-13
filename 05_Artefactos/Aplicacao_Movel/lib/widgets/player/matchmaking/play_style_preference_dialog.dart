@@ -1,3 +1,4 @@
+// Diálogo para escolher o estilo de jogo (casual / competitivo / qualquer).
 import 'package:flutter/material.dart';
 import '../../../models/player/match_preferences_model.dart';
 import '../../../theme/app_colors.dart';

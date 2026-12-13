@@ -1,3 +1,6 @@
+// Cliente HTTP comum a toda a app: URL base da API (API_BASE_URL no .env),
+// cabeçalhos com o token JWT, timeout e conversão de erros de rede/servidor em
+// mensagens legíveis.
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -13,7 +16,7 @@ class ApiHttpClient {
 
   static Map<String, String> authHeaders(String? token) {
     if (token == null || token.isEmpty) {
-      throw Exception('Sessão expirada. Inicia sessão novamente.');
+      throw Exception('Session expired. Please sign in again.');
     }
     return {
       'Content-Type': 'application/json',
@@ -30,7 +33,7 @@ class ApiHttpClient {
     try {
       data = jsonDecode(response.body);
     } on FormatException {
-      throw Exception('Resposta inválida do servidor (HTTP ${response.statusCode}).');
+      throw Exception('Invalid server response (HTTP ${response.statusCode}).');
     }
 
     if (response.statusCode != expectedStatus) {
@@ -39,7 +42,7 @@ class ApiHttpClient {
     }
 
     if (data is! Map<String, dynamic>) {
-      throw Exception('Formato de resposta inesperado do servidor.');
+      throw Exception('Unexpected server response format.');
     }
     return data;
   }
@@ -47,16 +50,16 @@ class ApiHttpClient {
   static Future<http.Response> send(
     Future<http.Response> Function() request, {
     Duration timeout = const Duration(seconds: 15),
-    String timeoutMessage = 'O pedido demorou demasiado tempo (Timeout).',
+    String timeoutMessage = 'The request took too long (timeout).',
   }) async {
     try {
       return await request().timeout(timeout);
     } on SocketException {
-      throw Exception('Sem ligação ao servidor. Verifica a tua rede Wi-Fi e o IP da API.');
+      throw Exception("Can't reach the server. Check your Wi-Fi network and the API IP.");
     } on TimeoutException {
       throw Exception(timeoutMessage);
     } on http.ClientException catch (e) {
-      throw Exception('Erro de comunicação com o servidor: ${e.message}');
+      throw Exception('Server communication error: ${e.message}');
     }
   }
 }

@@ -1,3 +1,4 @@
+// Validações dos formulários de login e registo (email, password, código postal).
 class AuthValidators {
   static String? requiredField(String? v, String message) =>
       v == null || v.trim().isEmpty ? message : null;

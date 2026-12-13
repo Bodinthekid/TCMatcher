@@ -1,3 +1,4 @@
+// Botão de ícone usado nos cabeçalhos.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 

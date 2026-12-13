@@ -1,3 +1,4 @@
+// Menu lateral da loja (definições, ajuda, terminar sessão).
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';

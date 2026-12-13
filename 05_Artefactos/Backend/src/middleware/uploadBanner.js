@@ -1,3 +1,7 @@
+/**
+ * Upload do banner da loja (multer): valida o tipo de imagem e guarda em
+ * uploads/banners.
+ */
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -46,7 +50,7 @@ const fileFilter = (req, file, cb) => {
   } else {
     cb(
       new Error(
-        `Formato de imagem inválido (mime: ${mime || 'desconhecido'}, ext: ${ext || 'nenhuma'}). Usa JPG, PNG, WEBP ou HEIC.`
+        `Invalid image format (mime: ${mime || 'unknown'}, ext: ${ext || 'none'}). Use JPG, PNG, WEBP or HEIC.`
       ),
       false
     );
@@ -65,7 +69,7 @@ module.exports = (req, res, next) => {
   upload.single('banner')(req, res, (err) => {
     if (err) {
       return res.status(400).json({
-        message: err.message || 'Erro ao processar o ficheiro de imagem.',
+        message: err.message || 'Error processing the image file.',
       });
     }
     return next();

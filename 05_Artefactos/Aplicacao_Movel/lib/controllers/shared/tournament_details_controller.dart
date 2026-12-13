@@ -1,3 +1,5 @@
+// Ações do modal de detalhes de um torneio: inscrever-se, editar, terminar
+// (com classificações) e apagar. Chama o TournamentController (API /api/tournaments).
 import 'package:flutter/material.dart';
 import 'tournament_controller.dart';
 

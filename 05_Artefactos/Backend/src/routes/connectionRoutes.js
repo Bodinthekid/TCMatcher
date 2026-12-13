@@ -1,3 +1,6 @@
+/**
+ * Rotas das conexões: /api/connections (todas exigem sessão).
+ */
 const express = require('express');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');

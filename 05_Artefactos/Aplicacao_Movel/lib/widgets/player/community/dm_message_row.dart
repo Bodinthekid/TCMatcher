@@ -1,3 +1,4 @@
+// Uma mensagem numa conversa de DM (balão à esquerda ou à direita).
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../services/shared/avatar_services.dart';

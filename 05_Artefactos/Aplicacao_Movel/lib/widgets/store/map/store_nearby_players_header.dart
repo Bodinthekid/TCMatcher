@@ -1,3 +1,4 @@
+// Cabeçalho da lista de jogadores perto da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

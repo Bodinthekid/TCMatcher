@@ -1,3 +1,4 @@
+// Botão da barra lateral de comunidades (ícone com marcador de não lidas).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

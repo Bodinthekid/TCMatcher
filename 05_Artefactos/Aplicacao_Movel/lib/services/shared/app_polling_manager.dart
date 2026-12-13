@@ -1,3 +1,6 @@
+// Gestor central de "polling" (atualizações periódicas): chat a cada 2 s,
+// comunidades a cada 5 s e estado geral a cada 8 s. Os ecrãs registam callbacks
+// com uma chave e o gestor pára tudo quando a app vai para segundo plano.
 import 'dart:async';
 import 'package:flutter/widgets.dart';
 

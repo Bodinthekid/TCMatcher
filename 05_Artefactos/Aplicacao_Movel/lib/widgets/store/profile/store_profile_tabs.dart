@@ -1,3 +1,4 @@
+// Barra de separadores do perfil da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../common/store_card.dart';

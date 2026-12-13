@@ -1,3 +1,4 @@
+// Folha com os filtros de eventos (categoria e jogo).
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/events_controller.dart';
 import '../../../theme/app_colors.dart';

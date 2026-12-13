@@ -1,3 +1,5 @@
+// Estrutura principal da conta de loja: barra inferior com Community, Events e
+// Profile. Cada aba tem o seu próprio Navigator (IndexedStack mantém o estado).
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/app_bottom_nav_bar.dart';

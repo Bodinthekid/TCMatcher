@@ -1,3 +1,4 @@
+// Cabeçalho da lista de canais (nome da comunidade, online/membros, definições).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'store_channels_search_row.dart';
@@ -9,6 +10,7 @@ class StoreChannelsHeader extends StatelessWidget {
   final TextEditingController searchController;
   final ValueChanged<String> onSearchChanged;
   final VoidCallback onAddChannelTap;
+  final VoidCallback? onSettingsTap;
 
   const StoreChannelsHeader({
     super.key,
@@ -18,6 +20,7 @@ class StoreChannelsHeader extends StatelessWidget {
     required this.searchController,
     required this.onSearchChanged,
     required this.onAddChannelTap,
+    this.onSettingsTap,
   });
 
   @override
@@ -44,6 +47,13 @@ class StoreChannelsHeader extends StatelessWidget {
                   ],
                 ),
               ),
+              if (onSettingsTap != null)
+                IconButton(
+                  tooltip: 'Community settings',
+                  onPressed: onSettingsTap,
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.settings_outlined, color: AppColors.textSecondary, size: 20),
+                ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                 decoration: BoxDecoration(

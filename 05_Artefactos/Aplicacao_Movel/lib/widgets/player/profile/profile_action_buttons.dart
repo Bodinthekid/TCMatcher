@@ -1,3 +1,4 @@
+// Botões do perfil de outro jogador (conectar, mensagem, desafiar).
 import 'package:flutter/material.dart';
 import '../../../models/player/connection_models.dart';
 import '../../../theme/app_colors.dart';

@@ -1,3 +1,4 @@
+// Diálogo para escolher quando o jogador quer começar a jogar.
 import 'package:flutter/material.dart';
 import '../../../models/player/match_preferences_model.dart';
 import '../../../theme/app_colors.dart';

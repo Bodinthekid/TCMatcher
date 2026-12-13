@@ -36,7 +36,7 @@ class DiscoverMapController extends ChangeNotifier {
       darkMapStyle = await rootBundle.loadString('assets/map_dark_style.json');
       _safeNotify();
     } catch (e) {
-      debugPrint('Erro ao carregar o estilo dark do mapa: $e');
+      debugPrint('Error loading the dark map style: $e');
     }
   }
 
@@ -49,7 +49,7 @@ class DiscoverMapController extends ChangeNotifier {
       );
       _safeNotify();
     } catch (e) {
-      debugPrint('Erro ao carregar o ícone das lojas: $e');
+      debugPrint('Error loading the store icon: $e');
     }
   }
 
@@ -109,7 +109,7 @@ class DiscoverMapController extends ChangeNotifier {
       if (_isDisposed) return;
       stores = fetchedStores;
     } catch (e) {
-      debugPrint('Erro ao carregar lojas próximas: $e');
+      debugPrint('Error loading nearby stores: $e');
     } finally {
       isLoadingStores = false;
       _safeNotify();

@@ -1,3 +1,4 @@
+// Cabeçalho de uma comunidade (nome, membros online).
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../theme/app_colors.dart';

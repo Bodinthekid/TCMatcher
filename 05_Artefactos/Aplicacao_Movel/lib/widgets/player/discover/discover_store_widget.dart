@@ -1,3 +1,4 @@
+// Cartão de uma loja na lista do Discover.
 import 'package:flutter/material.dart';
 import '../../../models/store/tcg_store_model.dart';
 import '../../../theme/app_colors.dart';

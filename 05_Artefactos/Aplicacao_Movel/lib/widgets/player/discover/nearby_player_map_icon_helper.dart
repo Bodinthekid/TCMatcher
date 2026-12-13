@@ -150,7 +150,7 @@ class NearbyPlayerMapIconHelper {
           .timeout(const Duration(seconds: 6));
 
       if (response.statusCode != 200 || response.bodyBytes.isEmpty) {
-        throw Exception('Falha ao baixar avatar (${response.statusCode})');
+        throw Exception('Failed to download avatar (${response.statusCode})');
       }
 
       final descriptor = await _buildMatchedSizePlayerBitmap(

@@ -1,3 +1,5 @@
+// Ecrã de notificações: pedidos de conexão pendentes e atividade recente
+// (partidas, torneios, comunidades). Marca tudo como lido ao abrir.
 import 'package:flutter/material.dart';
 import '../../controllers/player/connection_controller.dart';
 import '../../controllers/player/match_controller.dart';

@@ -1,3 +1,4 @@
+// Canais e membros fictícios da comunidade da loja (protótipo). Já não são usados.
 import '../../models/store/store_community_models.dart';
 import '../../theme/app_colors.dart';
 

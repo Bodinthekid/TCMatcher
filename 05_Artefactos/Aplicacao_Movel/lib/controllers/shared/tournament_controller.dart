@@ -23,9 +23,16 @@ class TournamentController {
     required String startTime,
     required int maxSlots,
     required bool isPrivate,
+    int typeId = 2,
+    double? latitude,
+    double? longitude,
   }) async {
     final bodyData = {
-      'type_id': 2,
+      'type_id': typeId,
+      if (latitude != null && longitude != null) ...{
+        'latitude': latitude,
+        'longitude': longitude,
+      },
       'game_id': gameId,
       'title': title,
       'description': description,

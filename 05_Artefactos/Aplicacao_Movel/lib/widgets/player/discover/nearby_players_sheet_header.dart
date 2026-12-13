@@ -1,3 +1,4 @@
+// Cabeçalho fixo da folha deslizante de jogadores por perto.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

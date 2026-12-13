@@ -1,3 +1,4 @@
+// Logótipo mostrado nos ecrãs de login e registo.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

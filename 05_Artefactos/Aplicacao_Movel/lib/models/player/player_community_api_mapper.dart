@@ -1,5 +1,8 @@
+// Converte o JSON da API das comunidades/mensagens nos modelos usados pelos ecrãs
+// (comunidade, mensagem de canal, conversa de DM).
 import 'package:flutter/material.dart';
 import '../../services/shared/auth_services.dart';
+import '../../services/shared/avatar_services.dart';
 import '../../utils/community/community_presence_resolver.dart';
 import '../store/store_community_models.dart';
 import 'player_community_models.dart';
@@ -103,7 +106,8 @@ class PlayerCommunityApiMapper {
       id: idStr,
       name: name,
       initials: buildInitials(name),
-      iconUrl: map['icon_url']?.toString() ?? map['avatar_url']?.toString(),
+      iconUrl: AvatarService.resolveAvatarUrl(
+          map['icon_url']?.toString() ?? map['avatar_url']?.toString()),
       accentColor: colorFromKey(idStr.isEmpty ? name : idStr),
       onlineCount: onlineCount,
       memberCount: memberCount,

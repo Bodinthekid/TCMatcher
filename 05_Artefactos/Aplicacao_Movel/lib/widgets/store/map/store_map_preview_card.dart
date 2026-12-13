@@ -1,3 +1,4 @@
+// Cartão de pré-visualização no mapa da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

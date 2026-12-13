@@ -1,3 +1,4 @@
+// Diálogo para escolher a distância máxima do matchmaking.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'preference_dialog_shell.dart';

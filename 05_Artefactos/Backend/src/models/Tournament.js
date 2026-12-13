@@ -1,3 +1,7 @@
+/**
+ * Acesso à BD dos torneios: visibilidade (públicos/privados), criação, edição,
+ * inscrições, participantes e classificações.
+ */
 const db = require('../config/data_base');
 const crypto = require('crypto');
 
@@ -361,7 +365,7 @@ class Tournament {
       FROM tournament_participants tp
       JOIN users u ON tp.user_id = u.id
       LEFT JOIN account_types at ON u.account_type_id = at.id
-      LEFT JOIN player_profiles pp ON pp.user_id = u.id
+      LEFT JOIN players pp ON pp.user_id = u.id
       LEFT JOIN experience_levels el ON pp.experience_level_id = el.id
       WHERE tp.tournament_id = ?
       ORDER BY (tp.placement IS NULL) ASC, tp.placement ASC, tp.joined_at ASC, u.name ASC

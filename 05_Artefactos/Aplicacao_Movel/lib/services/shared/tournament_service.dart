@@ -1,3 +1,5 @@
+// Pedidos HTTP dos torneios (/api/tournaments): listar, criar, editar, inscrever,
+// terminar e apagar.
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -33,7 +35,7 @@ class TournamentService {
       }
       return [];
     } catch (e) {
-      debugPrint('Erro de rede: $e');
+      debugPrint('Network error: $e');
       return [];
     }
   }
@@ -48,7 +50,7 @@ class TournamentService {
       );
       return jsonDecode(response.body);
     } catch (e) {
-      debugPrint('Erro de rede: $e');
+      debugPrint('Network error: $e');
       return null;
     }
   }
@@ -67,7 +69,7 @@ class TournamentService {
       );
       return jsonDecode(response.body);
     } catch (e) {
-      debugPrint('Erro de rede: $e');
+      debugPrint('Network error: $e');
       return null;
     }
   }
@@ -86,7 +88,7 @@ class TournamentService {
       );
       return jsonDecode(response.body);
     } catch (e) {
-      debugPrint('Erro de rede: $e');
+      debugPrint('Network error: $e');
       return null;
     }
   }
@@ -101,7 +103,7 @@ class TournamentService {
       );
       return jsonDecode(response.body);
     } catch (e) {
-      debugPrint('Erro de rede: $e');
+      debugPrint('Network error: $e');
       return null;
     }
   }

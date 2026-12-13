@@ -1,3 +1,5 @@
+// Perfil fictício do utilizador atual, usado como reserva quando o servidor ainda
+// não respondeu.
 import '../../models/player/player_profile_data.dart';
 import '../../theme/app_colors.dart';
 

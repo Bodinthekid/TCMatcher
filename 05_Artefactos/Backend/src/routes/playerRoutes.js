@@ -1,3 +1,6 @@
+/**
+ * Rotas dos jogadores: /api/players (perfil, localização e jogadores por perto).
+ */
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
@@ -10,7 +13,7 @@ const playersLimiter = rateLimit({
   max: 60,
   standardHeaders: true,
   legacyHeaders: false,
-  message: { message: 'Demasiados pedidos. Tenta novamente dentro de instantes.' },
+  message: { message: 'Too many requests. Please try again in a moment.' },
 });
 
 router.use(auth, playersLimiter);
