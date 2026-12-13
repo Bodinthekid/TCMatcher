@@ -1,3 +1,4 @@
+// Banner e avatar editáveis no ecrã de edição da loja.
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';

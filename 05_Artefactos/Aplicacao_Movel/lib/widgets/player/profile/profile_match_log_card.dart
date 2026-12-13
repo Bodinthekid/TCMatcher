@@ -1,3 +1,4 @@
+// Cartão de uma partida no histórico (expansível).
 import 'package:flutter/material.dart';
 import '../../../models/player/player_profile_data.dart';
 import '../../../theme/app_colors.dart';

@@ -1,3 +1,4 @@
+// Avatar com o indicador de presença (online / disponível / offline).
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';

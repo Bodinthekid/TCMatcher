@@ -1,3 +1,5 @@
+// Formulário para criar um torneio. Jogadores criam torneios casuais; lojas criam
+// torneios oficiais no local da loja (POST /api/tournaments).
 import 'package:flutter/material.dart';
 import '../../controllers/shared/create_tournament_controller.dart';
 import '../../theme/app_colors.dart';
@@ -51,7 +53,7 @@ class _CreateCasualTournamentScreenState extends State<CreateCasualTournamentScr
               mainAxisSize: MainAxisSize.min,
               children: [
                 TournamentModalHeader(
-                  title: 'Create Casual Tournament',
+                  title: _controller.isStore ? 'Create Store Tournament' : 'Create Casual Tournament',
                   onClose: () => Navigator.pop(context),
                 ),
                 const SizedBox(height: 16),

@@ -88,7 +88,7 @@ class PlayerCommunityHubView extends StatelessWidget {
                           ),
                           if (onOpenCommunityManagementTap != null)
                             IconButton(
-                              tooltip: 'Gerir / Detalhes da comunidade',
+                              tooltip: 'Manage / Community details',
                               icon: const Icon(
                                 Icons.settings_outlined,
                                 color: Colors.white,

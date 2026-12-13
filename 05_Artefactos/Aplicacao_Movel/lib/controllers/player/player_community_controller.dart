@@ -1,3 +1,6 @@
+// Estado da aba Community do jogador: comunidades a que pertence, canais, mensagens,
+// DMs e não lidas. Usa o CommunityController (API /api/communities e /api/messages)
+// e o AppPollingManager para atualizar as conversas de poucos em poucos segundos.
 import 'dart:async' show unawaited;
 import 'package:flutter/material.dart';
 import '../../models/player/player_community_api_mapper.dart';

@@ -1,3 +1,4 @@
+// Avatar que abre o perfil do jogador ao tocar.
 import 'package:flutter/material.dart';
 import '../../screens/player/profile_screen.dart';
 import '../../theme/app_colors.dart';

@@ -1,3 +1,4 @@
+// Exporta os widgets partilhados para serem importados de uma só vez.
 export 'header_icon_button.dart';
 export 'circular_game_icon.dart';
 export 'user_avatar.dart';

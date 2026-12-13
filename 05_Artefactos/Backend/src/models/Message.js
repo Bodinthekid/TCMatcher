@@ -1,3 +1,7 @@
+/**
+ * Acesso à BD das mensagens de canal (com leituras para as não lidas) e das
+ * mensagens diretas (DM).
+ */
 const db = require('../config/data_base');
 
 class Message {
@@ -173,7 +177,7 @@ class Message {
          GROUP BY other_id
        ) latest
        INNER JOIN users u ON u.id = latest.other_id
-       LEFT JOIN player_profiles pp ON pp.user_id = u.id
+       LEFT JOIN players pp ON pp.user_id = u.id
        LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
        INNER JOIN chat_messages last_msg ON last_msg.id = latest.max_msg_id
        LEFT JOIN (
@@ -207,7 +211,7 @@ class Message {
            WHEN uc.requester_id = ? THEN uc.addressee_id
            ELSE uc.requester_id
          END
-       LEFT JOIN player_profiles pp ON pp.user_id = u.id
+       LEFT JOIN players pp ON pp.user_id = u.id
        LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
        WHERE (uc.requester_id = ? OR uc.addressee_id = ?)
          AND uc.status_id = 2

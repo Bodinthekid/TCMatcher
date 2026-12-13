@@ -1,3 +1,4 @@
+// Fator de escala global da interface (pacote scaled_app).
 import 'dart:ui';
 
 class AppScaleConfig {

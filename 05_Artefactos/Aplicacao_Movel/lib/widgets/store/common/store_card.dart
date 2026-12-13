@@ -1,3 +1,4 @@
+// Cartão simples de uma loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

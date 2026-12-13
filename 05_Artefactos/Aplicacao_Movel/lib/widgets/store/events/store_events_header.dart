@@ -1,3 +1,4 @@
+// Cabeçalho dos eventos da loja.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/header_icon_button.dart';

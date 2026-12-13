@@ -1,3 +1,5 @@
+// Estrutura comum dos ecrãs de eventos (jogador e loja): pesquisa, filtros, lista
+// de torneios, detalhes e botão para criar torneio.
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
 import '../../../controllers/shared/events_controller.dart';

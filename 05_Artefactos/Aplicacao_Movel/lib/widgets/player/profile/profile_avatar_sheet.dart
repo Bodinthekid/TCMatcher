@@ -1,3 +1,4 @@
+// Folha para escolher o avatar (galeria ou imagens predefinidas).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

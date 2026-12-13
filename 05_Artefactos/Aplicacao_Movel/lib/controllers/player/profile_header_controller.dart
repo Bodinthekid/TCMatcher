@@ -1,3 +1,5 @@
+// Lógica do cabeçalho do perfil (avatar, estado de presença e ações), incluindo a
+// conversão do URL do avatar para um URL completo do servidor.
 import 'package:flutter/material.dart';
 import '../../models/player/edit_profile_result.dart';
 import '../../services/shared/avatar_services.dart';

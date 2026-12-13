@@ -1,3 +1,4 @@
+// Estado vazio dos separadores de detalhes de um canal.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

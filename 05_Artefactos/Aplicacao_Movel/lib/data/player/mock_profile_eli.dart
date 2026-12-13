@@ -1,3 +1,4 @@
+// Perfil fictício de exemplo (protótipo). Exportado por mock_profiles_group_*.
 import '../../models/player/player_profile_data.dart';
 import '../../theme/app_colors.dart';
 

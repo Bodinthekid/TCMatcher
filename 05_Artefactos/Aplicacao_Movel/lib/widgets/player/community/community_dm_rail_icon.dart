@@ -1,3 +1,4 @@
+// Ícone das DMs no topo da barra lateral de comunidades.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

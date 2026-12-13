@@ -1,3 +1,4 @@
+// Barra de pesquisa do topo do Discover, por cima do mapa.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

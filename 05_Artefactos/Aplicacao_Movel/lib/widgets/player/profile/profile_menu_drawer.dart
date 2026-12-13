@@ -1,3 +1,4 @@
+// Menu lateral do perfil (definições, ajuda, terminar sessão).
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
 import '../../../screens/shared/help_support_screen.dart';

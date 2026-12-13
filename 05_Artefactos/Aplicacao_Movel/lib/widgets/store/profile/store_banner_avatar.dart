@@ -1,3 +1,4 @@
+// Avatar da loja sobreposto ao banner.
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';

@@ -1,3 +1,4 @@
+// Etiqueta (chip) com o nome de um jogo.
 import 'package:flutter/material.dart';
 
 class GamePillChip extends StatelessWidget {

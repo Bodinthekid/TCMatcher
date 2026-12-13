@@ -1,3 +1,4 @@
+// Distintivo (badge) de conquista.
 import 'package:flutter/material.dart';
 
 class AchievementBadge extends StatelessWidget {

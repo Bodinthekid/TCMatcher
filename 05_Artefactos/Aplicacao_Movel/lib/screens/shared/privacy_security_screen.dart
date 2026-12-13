@@ -1,3 +1,4 @@
+// Privacidade e segurança do jogador (localização aproximada, bloqueios, conta).
 import 'package:flutter/material.dart';
 import '../../controllers/shared/settings_controller.dart';
 import '../../theme/app_colors.dart';

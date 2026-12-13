@@ -1,3 +1,4 @@
+// Ajuda e suporte para contas de loja.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/settings/help_support_dialogs.dart';

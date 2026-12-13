@@ -1,3 +1,4 @@
+// Separador de avaliações recebidas pelo jogador.
 import 'package:flutter/material.dart';
 import '../../../models/player/player_profile_data.dart';
 import '../../../theme/app_colors.dart';

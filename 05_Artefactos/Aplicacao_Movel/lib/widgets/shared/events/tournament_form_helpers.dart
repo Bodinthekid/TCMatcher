@@ -1,3 +1,4 @@
+// Funções de apoio aos formulários de torneio (estilo dos campos e escolha de data/hora).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

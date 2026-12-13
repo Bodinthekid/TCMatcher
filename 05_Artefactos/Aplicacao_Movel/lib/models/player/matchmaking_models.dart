@@ -60,6 +60,9 @@ class MatchmakingPlayer {
   final bool isConnection;
   final bool inMatch;
 
+  /// Nº de partidas que abandonou (desistências).
+  final int abandonedCount;
+
   /// Distância arredondada (só existe na lista de candidatos).
   final int? distanceMeters;
 
@@ -77,6 +80,7 @@ class MatchmakingPlayer {
     required this.games,
     required this.isConnection,
     required this.inMatch,
+    this.abandonedCount = 0,
     this.distanceMeters,
     this.fit,
   });
@@ -133,6 +137,7 @@ class MatchmakingPlayer {
       games: games,
       isConnection: json['is_connection'] == true,
       inMatch: json['in_match'] == true,
+      abandonedCount: _toInt(json['abandoned_count']),
       distanceMeters: json['distance_m'] == null ? null : _toInt(json['distance_m']),
       fit: json['fit'] == null ? null : _toInt(json['fit']),
     );

@@ -1,3 +1,4 @@
+// Separadores do perfil da loja (torneios, avaliações, sobre).
 import 'package:flutter/material.dart';
 import '../../../models/store/store_profile_data.dart';
 import '../../../theme/app_colors.dart';
@@ -7,7 +8,8 @@ import 'store_tournaments_tab.dart';
 
 class StoreProfileContentTabs extends StatefulWidget {
   final StoreProfileData storeData;
-  const StoreProfileContentTabs({super.key, required this.storeData});
+  final VoidCallback? onRate;
+  const StoreProfileContentTabs({super.key, required this.storeData, this.onRate});
 
   @override
   State<StoreProfileContentTabs> createState() => _StoreProfileContentTabsState();
@@ -36,7 +38,7 @@ class _StoreProfileContentTabsState extends State<StoreProfileContentTabs> {
   }
 
   Widget _selectedView() => switch (_selectedTab) {
-        1 => StoreReviewsTab(storeData: widget.storeData),
+        1 => StoreReviewsTab(storeData: widget.storeData, onRate: widget.onRate),
         2 => StoreAboutTab(storeData: widget.storeData),
         _ => StoreTournamentsTab(storeData: widget.storeData),
       };

@@ -1,3 +1,4 @@
+// Barra superior da edição do perfil da loja (fechar / guardar).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

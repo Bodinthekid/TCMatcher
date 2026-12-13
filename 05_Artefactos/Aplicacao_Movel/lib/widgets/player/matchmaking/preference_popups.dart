@@ -1,3 +1,4 @@
+// Atalhos para abrir os diálogos de preferências do matchmaking.
 import 'package:flutter/material.dart';
 import '../../../models/player/match_preferences_model.dart';
 import 'distance_preference_dialog.dart';

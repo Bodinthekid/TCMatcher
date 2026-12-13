@@ -1,3 +1,4 @@
+// Linha de uma partida num registo de partidas.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 

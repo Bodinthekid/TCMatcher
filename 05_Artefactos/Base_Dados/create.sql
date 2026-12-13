@@ -7,7 +7,20 @@
 -- NOTA: sem ENUMs. Os valores fixos vivem em tabelas de referência (lookup)
 --       com ids explícitos, iguais em todos os ambientes.
 --
--- VERSÃO: 2.0 (matchmaking + chat da mesa + comunidades + notificações)
+-- VERSÃO: 2.5
+--   2.0  matchmaking (partidas 1x1/multiplayer, formatos), chat da mesa
+--   2.1  notificações, estilos de jogo, presença/estilo em player_locations,
+--        estatísticas semanais no perfil, fim e classificação de torneios,
+--        comentário nas avaliações (estrelas 0-5), índices das DMs
+--   2.2  abandonar partida (desistência = derrota; nº de abandonos no perfil)
+--   2.4  perfil real das lojas (bio, banner, site, mesas, ligação ao Google
+--        Maps), avaliações de lojas (store_ratings)
+--   2.5  especialização ERM users -> players / stores corrigida:
+--        player_profiles passa a players; nas subclasses a PK é user_id
+--        (= PK da superclasse); a disjunção é garantida pelo tipo de conta
+--        (FK composta (user_id, account_type_id)); is_visible e
+--        visibility_radius_km passam de users para players; as relações
+--        que só existem para jogadores/lojas apontam para a subclasse
 -- USO:    só cria a estrutura (tabelas e índices), numa base de dados NOVA.
 --         Os dados de referência (tipos, estados, jogos, formatos) estão em
 --         seed.sql, que se corre a seguir. Ver README.md na pasta 05_Artefactos.
@@ -75,6 +88,18 @@ CREATE TABLE IF NOT EXISTS play_styles (
 
 -- ----------------------------------------------------------------------------
 -- 1. ENTIDADE BASE / SUPERCLASSE: users
+--
+--    Especialização (ERM):  users  ──(d)──┬── players  (account_type_id = 1)
+--                                          └── stores   (account_type_id = 2)
+--    · Disjunta: cada utilizador é de um só tipo. O atributo discriminante é
+--      account_type_id; cada subclasse guarda uma cópia fixa dele (coluna
+--      gerada) e liga-se à superclasse pela FK composta
+--      (user_id, account_type_id) -> users(id, account_type_id). Assim um
+--      jogador nunca pode ter linha em stores (nem o contrário) e não se pode
+--      mudar o tipo de uma conta que já tem linha numa subclasse.
+--    · Parcial: os administradores (account_type_id = 3) não têm subclasse.
+--      Jogadores e lojas têm sempre a sua linha (criada no registo).
+--    · Aqui ficam só os atributos comuns a todos os utilizadores.
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS users (
     id INT AUTO_INCREMENT PRIMARY KEY,
@@ -83,12 +108,11 @@ CREATE TABLE IF NOT EXISTS users (
     email VARCHAR(150) NOT NULL UNIQUE,
     avatar_url VARCHAR(255) NULL,
     password VARCHAR(255) NOT NULL,
-    account_type_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- 1 = PLAYER
-    latitude DECIMAL(10, 8) NULL,
+    account_type_id TINYINT UNSIGNED NOT NULL DEFAULT 1,  -- discriminante: 1 = PLAYER, 2 = STORE, 3 = ADMIN
+    latitude DECIMAL(10, 8) NULL,                         -- jogador: zona; loja: morada no mapa
     longitude DECIMAL(11, 8) NULL,
-    visibility_radius_km DECIMAL(5, 2) DEFAULT 5.00,
-    is_visible TINYINT(1) DEFAULT 1,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    CONSTRAINT uq_users_id_type UNIQUE (id, account_type_id),  -- alvo das FKs das subclasses
     FOREIGN KEY (account_type_id) REFERENCES account_types(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
@@ -103,20 +127,23 @@ CREATE TABLE IF NOT EXISTS tcg_games (
 ) ENGINE=InnoDB;
 
 -- ----------------------------------------------------------------------------
--- 3. SUBCLASSE 1: player_profiles
+-- 3. SUBCLASSE 1: players (especialização de users com account_type_id = 1)
 -- ----------------------------------------------------------------------------
-CREATE TABLE IF NOT EXISTS player_profiles (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL UNIQUE,
+CREATE TABLE IF NOT EXISTS players (
+    user_id INT NOT NULL PRIMARY KEY,                         -- = users.id (herda a PK)
+    account_type_id TINYINT UNSIGNED AS (1) STORED NOT NULL,  -- discriminante fixo: PLAYER
     experience_level_id TINYINT UNSIGNED NOT NULL DEFAULT 2,  -- 2 = CASUAL
     presence_status_id TINYINT UNSIGNED NOT NULL DEFAULT 2,   -- 2 = AVAILABLE_TO_PLAY
     bio TEXT NULL,
+    is_visible TINYINT(1) NOT NULL DEFAULT 1,                 -- aparece a jogadores/lojas por perto
+    visibility_radius_km DECIMAL(5, 2) NOT NULL DEFAULT 5.00,
     weekly_matches_count INT UNSIGNED NOT NULL DEFAULT 0,
     weekly_wins_count INT UNSIGNED NOT NULL DEFAULT 0,
     weekly_win_rate TINYINT UNSIGNED NOT NULL DEFAULT 0,
     stats_week_start DATE NULL,
-    FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
+    CONSTRAINT fk_players_user FOREIGN KEY (user_id, account_type_id)
+        REFERENCES users(id, account_type_id)
+        ON DELETE CASCADE ON UPDATE RESTRICT,
     FOREIGN KEY (experience_level_id) REFERENCES experience_levels(id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
     FOREIGN KEY (presence_status_id) REFERENCES presence_statuses(id)
@@ -130,7 +157,7 @@ CREATE TABLE IF NOT EXISTS player_games (
     user_id INT NOT NULL,
     game_id INT NOT NULL,
     PRIMARY KEY (user_id, game_id),
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (game_id) REFERENCES tcg_games(id)
         ON DELETE CASCADE ON UPDATE CASCADE
@@ -157,19 +184,25 @@ CREATE TABLE IF NOT EXISTS stores_map (
 CREATE INDEX idx_stores_country ON stores_map(country);
 
 -- ----------------------------------------------------------------------------
--- 6. SUBCLASSE 2: stores
+-- 6. SUBCLASSE 2: stores (especialização de users com account_type_id = 2)
 -- ----------------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS stores (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    user_id INT NOT NULL UNIQUE,
+    user_id INT NOT NULL PRIMARY KEY,                         -- = users.id (herda a PK)
+    account_type_id TINYINT UNSIGNED AS (2) STORED NOT NULL,  -- discriminante fixo: STORE
     store_map_id VARCHAR(100) NULL,
     store_name VARCHAR(150) NOT NULL,
     address VARCHAR(255) NOT NULL,
     phone VARCHAR(20) NULL,
     opening_hours VARCHAR(100) NULL,
-    status VARCHAR(50) DEFAULT 'pending',
-    FOREIGN KEY (user_id) REFERENCES users(id)
-        ON DELETE CASCADE ON UPDATE CASCADE,
+    bio VARCHAR(500) NULL,
+    banner_url VARCHAR(255) NULL,
+    website VARCHAR(255) NULL,
+    tables_count SMALLINT UNSIGNED NOT NULL DEFAULT 0,
+    google_place_id VARCHAR(255) NULL UNIQUE,  -- loja do Google Maps reivindicada
+    status VARCHAR(50) DEFAULT 'pending',      -- 'pending' | 'approved' | 'rejected'
+    CONSTRAINT fk_stores_user FOREIGN KEY (user_id, account_type_id)
+        REFERENCES users(id, account_type_id)
+        ON DELETE CASCADE ON UPDATE RESTRICT,
     FOREIGN KEY (store_map_id) REFERENCES stores_map(id)
         ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB;
@@ -220,7 +253,7 @@ CREATE TABLE IF NOT EXISTS tournament_registrations (
     CONSTRAINT uq_tournament_user UNIQUE (tournament_id, user_id),
     FOREIGN KEY (tournament_id) REFERENCES tournaments(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -236,9 +269,33 @@ CREATE TABLE IF NOT EXISTS tournament_participants (
     CONSTRAINT unique_participation UNIQUE (tournament_id, user_id),
     FOREIGN KEY (tournament_id) REFERENCES tournaments(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
+
+-- ----------------------------------------------------------------------------
+-- 8.2 AVALIAÇÕES DE LOJAS (1 por jogador e loja; só quem jogou lá um torneio)
+-- ----------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS store_ratings (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    store_user_id INT NOT NULL,              -- loja avaliada (stores.user_id)
+    rater_id INT NOT NULL,                   -- jogador que avalia (players.user_id)
+    tournament_id INT NULL,                  -- torneio que deu direito a avaliar
+    stars TINYINT UNSIGNED NOT NULL,
+    comment VARCHAR(300) NULL,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT uq_store_rating UNIQUE (store_user_id, rater_id),
+    CONSTRAINT chk_store_rating_stars CHECK (stars BETWEEN 0 AND 5),
+    FOREIGN KEY (store_user_id) REFERENCES stores(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (rater_id) REFERENCES players(user_id)
+        ON DELETE CASCADE ON UPDATE CASCADE,
+    FOREIGN KEY (tournament_id) REFERENCES tournaments(id)
+        ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB;
+
+CREATE INDEX idx_store_ratings_store ON store_ratings(store_user_id, created_at);
 
 -- ----------------------------------------------------------------------------
 -- 9. MATCHMAKING: partidas 1x1 e multiplayer
@@ -316,13 +373,13 @@ CREATE TABLE IF NOT EXISTS matches (
         ON DELETE RESTRICT ON UPDATE CASCADE,
     FOREIGN KEY (origin_id) REFERENCES match_origins(id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    FOREIGN KEY (created_by) REFERENCES users(id)
+    FOREIGN KEY (created_by) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (suggested_store_id) REFERENCES stores_map(id)
         ON DELETE SET NULL ON UPDATE CASCADE,
     FOREIGN KEY (rematch_of_id) REFERENCES matches(id)
         ON DELETE SET NULL ON UPDATE CASCADE,
-    FOREIGN KEY (winner_id) REFERENCES users(id)
+    FOREIGN KEY (winner_id) REFERENCES players(user_id)
         ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -336,6 +393,7 @@ CREATE TABLE IF NOT EXISTS match_participants (
     user_id INT NOT NULL,
     status_id TINYINT UNSIGNED NOT NULL DEFAULT 1,          -- 1 = INVITED
     joined_at DATETIME NULL,
+    abandoned_at DATETIME NULL,                             -- desistência (conta como derrota)
     reported_winner_id INT NULL,                            -- quem o jogador diz que ganhou
     reported_draw TINYINT(1) NOT NULL DEFAULT 0,            -- ou empate
     reported_at DATETIME NULL,
@@ -343,11 +401,11 @@ CREATE TABLE IF NOT EXISTS match_participants (
     PRIMARY KEY (match_id, user_id),
     FOREIGN KEY (match_id) REFERENCES matches(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
     FOREIGN KEY (status_id) REFERENCES match_participant_statuses(id)
         ON DELETE RESTRICT ON UPDATE CASCADE,
-    FOREIGN KEY (reported_winner_id) REFERENCES users(id)
+    FOREIGN KEY (reported_winner_id) REFERENCES players(user_id)
         ON DELETE SET NULL ON UPDATE CASCADE,
     FOREIGN KEY (result_id) REFERENCES match_results(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
@@ -369,9 +427,9 @@ CREATE TABLE IF NOT EXISTS match_ratings (
     --  em colunas com ON DELETE/UPDATE CASCADE)
     FOREIGN KEY (match_id) REFERENCES matches(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (rater_id) REFERENCES users(id)
+    FOREIGN KEY (rater_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (rated_id) REFERENCES users(id)
+    FOREIGN KEY (rated_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -386,7 +444,7 @@ CREATE TABLE IF NOT EXISTS match_messages (
     sent_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (match_id) REFERENCES matches(id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (sender_id) REFERENCES users(id)
+    FOREIGN KEY (sender_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 
@@ -423,9 +481,9 @@ CREATE TABLE IF NOT EXISTS player_locations (
     play_style_id TINYINT UNSIGNED NOT NULL DEFAULT 3,  -- 3 = ANY
     is_ready TINYINT(1) NOT NULL DEFAULT 1,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id)
+    FOREIGN KEY (user_id) REFERENCES players(user_id)
         ON DELETE CASCADE ON UPDATE CASCADE,
-    FOREIGN KEY (play_style_id) REFERENCES play_styles(id)
+    CONSTRAINT fk_player_locations_play_style FOREIGN KEY (play_style_id) REFERENCES play_styles(id)
         ON DELETE RESTRICT ON UPDATE CASCADE
 ) ENGINE=InnoDB;
 

@@ -1,3 +1,4 @@
+// Linha com a pesquisa e o botão de filtros dos eventos.
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/events_controller.dart';
 import '../../../theme/app_colors.dart';

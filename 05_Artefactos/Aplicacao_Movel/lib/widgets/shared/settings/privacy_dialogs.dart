@@ -1,3 +1,4 @@
+// Diálogos das definições de privacidade (bloqueios, alterar password, apagar conta).
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
 import '../../../screens/shared/login_screen.dart';

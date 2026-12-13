@@ -1,3 +1,4 @@
+// Linha de definições que abre outra página.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

@@ -1,3 +1,8 @@
+/**
+ * Jogadores: localização aproximada e presença, jogadores por perto e perfil
+ * (ler/editar). As localizações são "arredondadas" a células de ~500 m com um
+ * segredo (LOCATION_SECRET), para nunca guardar a posição exata.
+ */
 const crypto = require('crypto');
 const db = require('../config/data_base');
 const PlayerLocation = require('../models/PlayerLocation');
@@ -7,7 +12,7 @@ const { haversineMeters, roundedDistance } = require('../utils/geo');
 const LOCATION_SECRET = process.env.LOCATION_SECRET || process.env.JWT_SECRET;
 if (!process.env.LOCATION_SECRET) {
   console.warn(
-    'LOCATION_SECRET não definido no .env: a usar fallback de JWT_SECRET para ofuscar coordenadas.'
+    'LOCATION_SECRET is not set in .env: falling back to JWT_SECRET to obfuscate coordinates.'
   );
 }
 
@@ -53,15 +58,46 @@ function resolvePresenceStatusId(raw, fallback = null) {
   return fallback;
 }
 
+/**
+ * Normaliza a foto de perfil antes de gravar:
+ *  - fotos deste servidor ficam SEMPRE como caminho relativo (`/uploads/avatars/x.jpg`),
+ *    para não dependerem do IP do computador no momento do envio;
+ *  - links externos https/http são mantidos;
+ *  - vazio => null (remove a foto);
+ *  - qualquer outra coisa (ex.: caminho de ficheiro do telemóvel) => undefined (ignora).
+ */
+function normalizeAvatarUrl(raw) {
+  if (raw === null) return null;
+  const value = String(raw).trim();
+  if (!value) return null;
+  const uploadsIndex = value.indexOf('/uploads/avatars/');
+  if (uploadsIndex >= 0) return value.slice(uploadsIndex);
+  if (/^https?:\/\//i.test(value)) return value;
+  return undefined;
+}
+
 function presenceModeForStatus(statusId) {
   if (statusId === PRESENCE_STATUS.AVAILABLE_TO_PLAY) return 'available_to_play';
   if (statusId === PRESENCE_STATUS.OFFLINE) return 'offline';
   return 'online';
 }
 
+const PLAYER_ACCOUNT_TYPE_ID = 1;
+
+// Especialização users -> players: estas rotas só fazem sentido para jogadores
+// (uma loja não tem linha em `players`, e a BD não deixa criá-la).
+async function isPlayerAccount(userId) {
+  const [rows] = await db.query('SELECT account_type_id FROM users WHERE id = ? LIMIT 1', [userId]);
+  return Number(rows[0]?.account_type_id) === PLAYER_ACCOUNT_TYPE_ID;
+}
+
+function rejectNonPlayer(res) {
+  return res.status(403).json({ message: 'This feature is only available for player accounts.' });
+}
+
 async function setPlayerPresence(userId, statusId) {
   await db.query(
-    `INSERT INTO player_profiles (user_id, experience_level_id, presence_status_id, bio)
+    `INSERT INTO players (user_id, experience_level_id, presence_status_id, bio)
      VALUES (?, 2, ?, '')
      ON DUPLICATE KEY UPDATE
        presence_status_id = VALUES(presence_status_id)`,
@@ -72,7 +108,7 @@ async function setPlayerPresence(userId, statusId) {
 function coarsen(lat, lon, userId) {
   const secret = process.env.LOCATION_SECRET || process.env.JWT_SECRET || LOCATION_SECRET;
   if (!secret) {
-    throw new Error('LOCATION_SECRET (ou JWT_SECRET) não definido no .env.');
+    throw new Error('LOCATION_SECRET (or JWT_SECRET) is not set in .env.');
   }
 
   const h = crypto
@@ -104,6 +140,7 @@ function coarsen(lat, lon, userId) {
 exports.updateMyLocation = async (req, res) => {
   try {
     const userId = Number(req.user.id);
+    if (!(await isPlayerAccount(userId))) return rejectNonPlayer(res);
     const lat = parseFloat(req.body.lat);
     const lon = parseFloat(req.body.lon);
     const statusId = resolvePresenceStatusId(
@@ -121,7 +158,7 @@ exports.updateMyLocation = async (req, res) => {
       Math.abs(lat) > 90 ||
       Math.abs(lon) > 180
     ) {
-      return res.status(400).json({ message: 'Coordenadas inválidas.' });
+      return res.status(400).json({ message: 'Invalid coordinates.' });
     }
 
     const coarse = coarsen(lat, lon, userId);
@@ -141,20 +178,21 @@ exports.updateMyLocation = async (req, res) => {
       status_id: statusId,
     });
   } catch (error) {
-    console.error('Erro ao atualizar localização:', error.message);
-    return res.status(500).json({ message: 'Erro interno.' });
+    console.error('Error updating location:', error.message);
+    return res.status(500).json({ message: 'Internal error.' });
   }
 };
 
 exports.stopSharing = async (req, res) => {
   try {
     const userId = Number(req.user.id);
+    if (!(await isPlayerAccount(userId))) return rejectNonPlayer(res);
     await setPlayerPresence(userId, PRESENCE_STATUS.OFFLINE);
     await PlayerLocation.remove(userId);
     return res.status(200).json({ success: true });
   } catch (error) {
-    console.error('Erro ao parar partilha:', error.message);
-    return res.status(500).json({ message: 'Erro interno.' });
+    console.error('Error stopping location sharing:', error.message);
+    return res.status(500).json({ message: 'Internal error.' });
   }
 };
 
@@ -165,12 +203,12 @@ exports.getNearbyPlayers = async (req, res) => {
     const me = await PlayerLocation.findByUserId(userId);
     if (!me) {
       return res.status(403).json({
-        message: 'Ativa a tua disponibilidade para ver jogadores por perto.',
+        message: 'Turn on your availability to see nearby players.',
       });
     }
 
     const [myProfileRows] = await db.query(
-      'SELECT presence_status_id FROM player_profiles WHERE user_id = ? LIMIT 1',
+      'SELECT presence_status_id FROM players WHERE user_id = ? LIMIT 1',
       [userId]
     );
     const myStatusId =
@@ -178,7 +216,7 @@ exports.getNearbyPlayers = async (req, res) => {
 
     if (myStatusId === PRESENCE_STATUS.OFFLINE) {
       return res.status(403).json({
-        message: 'Ativa a tua disponibilidade para ver jogadores por perto.',
+        message: 'Turn on your availability to see nearby players.',
       });
     }
 
@@ -210,7 +248,7 @@ exports.getNearbyPlayers = async (req, res) => {
       const [profileRows] = await db.query(
         `SELECT pp.user_id, pp.presence_status_id AS status_id,
                 ps.code AS status_code, ps.name AS status_name
-         FROM player_profiles pp
+         FROM players pp
          LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
          WHERE pp.user_id IN (?)`,
         [candidateIds]
@@ -291,8 +329,8 @@ exports.getNearbyPlayers = async (req, res) => {
       players,
     });
   } catch (error) {
-    console.error('Erro ao listar jogadores próximos:', error.message);
-    return res.status(500).json({ message: 'Erro interno.' });
+    console.error('Error listing nearby players:', error.message);
+    return res.status(500).json({ message: 'Internal error.' });
   }
 };
 
@@ -309,8 +347,8 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
         u.email,
         u.avatar_url,
         u.account_type_id,
-        u.is_visible,
-        u.visibility_radius_km,
+        pp.is_visible,
+        pp.visibility_radius_km,
         pp.bio,
         pp.experience_level_id,
         el.code AS experience_code,
@@ -319,7 +357,7 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
         ps.code AS presence_status_code,
         ps.name AS presence_status_name
      FROM users u
-     LEFT JOIN player_profiles pp ON pp.user_id = u.id
+     LEFT JOIN players pp ON pp.user_id = u.id
      LEFT JOIN experience_levels el ON el.id = pp.experience_level_id
      LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
      WHERE u.id = ?`,
@@ -328,7 +366,7 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
 
   if (!users.length) return null;
 
-  const [games, stats, matches, reviewsData, tournaments] = await Promise.all([
+  const [games, stats, matches, reviewsData, tournaments, allTime, abandonedCount] = await Promise.all([
     db
       .query(
         `SELECT g.id, g.name, g.description
@@ -343,6 +381,8 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
     PlayerStats.getConfirmedMatchHistory(targetUserId, viewerUserId),
     PlayerStats.getReviews(targetUserId),
     PlayerStats.getFinishedTournaments(targetUserId),
+    PlayerStats.getAllTimeStats(targetUserId),
+    PlayerStats.getAbandonedCount(targetUserId),
   ]);
 
   const row = users[0];
@@ -355,7 +395,7 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
     email: isSelf ? row.email : null,
     avatar_url: row.avatar_url,
     account_type_id: row.account_type_id,
-    is_visible: Boolean(row.is_visible),
+    is_visible: row.is_visible === null || row.is_visible === undefined ? true : Boolean(row.is_visible),
     visibility_radius_km: Number(row.visibility_radius_km ?? 5.0),
     bio: row.bio ?? '',
     experience_level_id: row.experience_level_id ?? 2,
@@ -369,6 +409,10 @@ async function buildProfilePayload(targetUserId, viewerUserId) {
     weekly_wins: stats.weekly_wins,
     weekly_win_rate: stats.weekly_win_rate,
     stats_week_start: stats.week_start,
+    // Estatísticas de sempre: geral, por jogo e por formato (empate = 0,5)
+    stats: allTime,
+    // Nº de partidas abandonadas (desistências), visível para todos
+    abandoned_count: abandonedCount,
     matches,
     rating: reviewsData.rating,
     rating_count: reviewsData.rating_count,
@@ -382,12 +426,12 @@ exports.getMyProfile = async (req, res) => {
     const userId = Number(req.user.id);
     const profile = await buildProfilePayload(userId, userId);
     if (!profile) {
-      return res.status(404).json({ message: 'Utilizador não encontrado.' });
+      return res.status(404).json({ message: 'User not found.' });
     }
     return res.status(200).json({ success: true, profile });
   } catch (error) {
-    console.error('Erro ao buscar perfil do jogador:', error);
-    return res.status(500).json({ message: 'Erro interno ao buscar perfil.' });
+    console.error('Error fetching player profile:', error);
+    return res.status(500).json({ message: 'Internal error fetching profile.' });
   }
 };
 
@@ -396,16 +440,16 @@ exports.getPlayerProfile = async (req, res) => {
     const targetUserId = Number(req.params.userId);
     const viewerUserId = Number(req.user.id);
     if (!Number.isInteger(targetUserId) || targetUserId <= 0) {
-      return res.status(400).json({ message: 'ID de utilizador inválido.' });
+      return res.status(400).json({ message: 'Invalid user ID.' });
     }
     const profile = await buildProfilePayload(targetUserId, viewerUserId);
     if (!profile) {
-      return res.status(404).json({ message: 'Utilizador não encontrado.' });
+      return res.status(404).json({ message: 'User not found.' });
     }
     return res.status(200).json({ success: true, profile });
   } catch (error) {
-    console.error('Erro ao buscar perfil de outro jogador:', error);
-    return res.status(500).json({ message: 'Erro interno ao buscar perfil.' });
+    console.error("Error fetching another player's profile:", error);
+    return res.status(500).json({ message: 'Internal error fetching profile.' });
   }
 };
 
@@ -413,6 +457,7 @@ exports.updateMyProfile = async (req, res) => {
   const conn = await db.getConnection();
   try {
     const userId = req.user.id;
+    if (!(await isPlayerAccount(userId))) return rejectNonPlayer(res);
     const {
       name,
       username,
@@ -442,21 +487,13 @@ exports.updateMyProfile = async (req, res) => {
       userParams.push(cleanUsername.length > 0 ? cleanUsername : null);
     }
     if (avatar_url !== undefined) {
-      userUpdates.push('avatar_url = ?');
-      userParams.push(avatar_url || null);
+      const normalizedAvatar = normalizeAvatarUrl(avatar_url);
+      // undefined = valor inválido (ex.: caminho de ficheiro do telemóvel): não mexe na foto
+      if (normalizedAvatar !== undefined) {
+        userUpdates.push('avatar_url = ?');
+        userParams.push(normalizedAvatar);
+      }
     }
-    if (is_visible !== undefined) {
-      userUpdates.push('is_visible = ?');
-      userParams.push(is_visible ? 1 : 0);
-    }
-    if (
-      visibility_radius_km !== undefined &&
-      !Number.isNaN(Number(visibility_radius_km))
-    ) {
-      userUpdates.push('visibility_radius_km = ?');
-      userParams.push(Number(visibility_radius_km));
-    }
-
     if (userUpdates.length > 0) {
       userParams.push(userId);
       await conn.query(
@@ -466,8 +503,9 @@ exports.updateMyProfile = async (req, res) => {
     }
 
     const [existingProfiles] = await conn.query(
-      `SELECT experience_level_id, presence_status_id, bio
-       FROM player_profiles
+      `SELECT experience_level_id, presence_status_id, bio,
+              is_visible, visibility_radius_km
+       FROM players
        WHERE user_id = ?`,
       [userId]
     );
@@ -485,14 +523,26 @@ exports.updateMyProfile = async (req, res) => {
 
     const nextBio = bio !== undefined ? bio : (currentProfile?.bio ?? '');
 
+    // Visibilidade no mapa: atributos do jogador (tabela players)
+    const nextVisible =
+      is_visible !== undefined ? (is_visible ? 1 : 0) : (currentProfile?.is_visible ?? 1);
+    const parsedRadius = Number(visibility_radius_km);
+    const nextRadius =
+      visibility_radius_km !== undefined && !Number.isNaN(parsedRadius)
+        ? parsedRadius
+        : (currentProfile?.visibility_radius_km ?? 5.0);
+
     await conn.query(
-      `INSERT INTO player_profiles (user_id, experience_level_id, presence_status_id, bio)
-       VALUES (?, ?, ?, ?)
+      `INSERT INTO players
+         (user_id, experience_level_id, presence_status_id, bio, is_visible, visibility_radius_km)
+       VALUES (?, ?, ?, ?, ?, ?)
        ON DUPLICATE KEY UPDATE
          experience_level_id = VALUES(experience_level_id),
          presence_status_id = VALUES(presence_status_id),
-         bio = VALUES(bio)`,
-      [userId, expId, statusId, nextBio]
+         bio = VALUES(bio),
+         is_visible = VALUES(is_visible),
+         visibility_radius_km = VALUES(visibility_radius_km)`,
+      [userId, expId, statusId, nextBio, nextVisible, nextRadius]
     );
 
     if (Array.isArray(favorite_game_ids)) {
@@ -522,12 +572,12 @@ exports.updateMyProfile = async (req, res) => {
 
     if (error.code === 'ER_DUP_ENTRY') {
       return res.status(409).json({
-        message: 'Esse nome de utilizador (username) já está em uso.',
+        message: 'That username is already taken.',
       });
     }
 
-    console.error('Erro ao atualizar perfil do jogador:', error);
-    return res.status(500).json({ message: 'Erro interno ao atualizar perfil.' });
+    console.error('Error updating player profile:', error);
+    return res.status(500).json({ message: 'Internal error updating profile.' });
   } finally {
     conn.release();
   }

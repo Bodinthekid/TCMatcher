@@ -1,4 +1,4 @@
-import 'package:flutter_dotenv/flutter_dotenv.dart';
+import '../../services/shared/avatar_services.dart';
 
 /// Modelo que representa um jogador ativo por perto retornado por
 /// `GET /api/players/nearby` (coordenadas e distância já aproximadas no backend).
@@ -58,33 +58,15 @@ class NearbyPlayerModel {
       userId: parsedUserId,
       name: (json['name'] as String?)?.trim().isNotEmpty == true
           ? (json['name'] as String).trim()
-          : 'Jogador',
-      avatarUrl: _resolveAvatarUrl(rawAvatar),
+          : 'Player',
+      // Mesma regra de todo o app (ignora vazios/"null" e corrige IPs antigos)
+      avatarUrl: AvatarService.resolveAvatarUrl(rawAvatar),
       lat: parsedLat,
       lon: parsedLon,
       distanceMeters: (json['distance_m'] as num?)?.toDouble() ?? 500,
       isReady: (json['is_ready'] as bool?) ?? true,
       game: (json['game'] as String?) ?? '',
     );
-  }
-
-  /// Converte caminhos relativos (ex.: `/uploads/avatars/foto.jpg`) numa URL completa
-  /// usando a raiz do servidor definida em `API_BASE_URL`.
-  static String? _resolveAvatarUrl(String? rawUrl) {
-    if (rawUrl == null || rawUrl.isEmpty) return null;
-    if (rawUrl.startsWith('http://') || rawUrl.startsWith('https://')) {
-      return rawUrl;
-    }
-
-    final apiBase = dotenv.env['API_BASE_URL'] ?? '';
-    if (apiBase.isEmpty) return rawUrl;
-
-    // Remove `/api` final caso `API_BASE_URL` termine com `/api`
-    final origin = apiBase.endsWith('/api')
-        ? apiBase.substring(0, apiBase.length - 4)
-        : apiBase;
-
-    return rawUrl.startsWith('/') ? '$origin$rawUrl' : '$origin/$rawUrl';
   }
 
   /// Formata a distância aproximada para exibição na UI ('500m' ou '1.5km').

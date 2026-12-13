@@ -1,3 +1,5 @@
+// Organiza o histórico de partidas do perfil (filtros e agrupamento das partidas
+// confirmadas/validadas) para os separadores do perfil do jogador.
 import 'package:flutter/material.dart';
 import '../../models/player/match_record_model.dart';
 import '../../models/player/player_profile_data.dart';

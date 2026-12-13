@@ -1,3 +1,6 @@
+/**
+ * Rotas do matchmaking: /api/matchmaking (formatos, candidatos e pesquisa).
+ */
 const express = require('express');
 const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
@@ -5,7 +8,7 @@ const matchmakingController = require('../controllers/matchmakingController');
 
 const router = express.Router();
 
-const limiterMessage = { message: 'Demasiados pedidos. Tenta novamente dentro de instantes.' };
+const limiterMessage = { message: 'Too many requests. Please try again in a moment.' };
 
 // Limite geral do matchmaking (por IP)
 const matchmakingLimiter = rateLimit({

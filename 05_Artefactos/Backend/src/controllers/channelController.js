@@ -1,3 +1,7 @@
+/**
+ * Canais das comunidades: listar, criar e apagar.
+ * Só o criador (dono) da comunidade pode criar ou apagar canais.
+ */
 const Channel = require('../models/Channel');
 const Community = require('../models/Community');
 
@@ -6,12 +10,12 @@ exports.listChannels = async (req, res) => {
   try {
     const communityId = Number(req.params.communityId);
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, req.user?.id || null);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     const channels = await Channel.findByCommunityId(communityId);
@@ -20,8 +24,8 @@ exports.listChannels = async (req, res) => {
       channels,
     });
   } catch (error) {
-    console.error('Erro ao listar canais:', error);
-    return res.status(500).json({ message: 'Erro interno ao listar canais.' });
+    console.error('Error listing channels:', error);
+    return res.status(500).json({ message: 'Internal error listing channels.' });
   }
 };
 
@@ -33,25 +37,25 @@ exports.createChannel = async (req, res) => {
     const { name, category } = req.body;
 
     if (!Number.isInteger(communityId) || communityId <= 0) {
-      return res.status(400).json({ message: 'ID de comunidade inválido.' });
+      return res.status(400).json({ message: 'Invalid community ID.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     // Mesma lógica de gestão de Eventos: apenas o criador da comunidade cria canais
     if (Number(community.owner_id) !== userId) {
       return res.status(403).json({
-        message: 'Apenas o criador da comunidade pode criar canais.',
+        message: 'Only the community creator can create channels.',
       });
     }
 
     const normalized = Channel.normalizeName(name);
     if (!normalized || normalized.length < 2) {
       return res.status(400).json({
-        message: 'Nome de canal inválido (mínimo de 2 caracteres).',
+        message: 'Invalid channel name (minimum 2 characters).',
       });
     }
 
@@ -67,8 +71,8 @@ exports.createChannel = async (req, res) => {
       channel,
     });
   } catch (error) {
-    console.error('Erro ao criar canal:', error);
-    return res.status(500).json({ message: 'Erro interno ao criar canal.' });
+    console.error('Error creating channel:', error);
+    return res.status(500).json({ message: 'Internal error creating channel.' });
   }
 };
 
@@ -85,23 +89,23 @@ exports.deleteChannel = async (req, res) => {
       !Number.isInteger(channelId) ||
       channelId <= 0
     ) {
-      return res.status(400).json({ message: 'Parâmetros inválidos.' });
+      return res.status(400).json({ message: 'Invalid parameters.' });
     }
 
     const community = await Community.findById(communityId, userId);
     if (!community) {
-      return res.status(404).json({ message: 'Comunidade não encontrada.' });
+      return res.status(404).json({ message: 'Community not found.' });
     }
 
     if (Number(community.owner_id) !== userId) {
       return res.status(403).json({
-        message: 'Apenas o criador da comunidade pode apagar canais.',
+        message: 'Only the community creator can delete channels.',
       });
     }
 
     const channel = await Channel.findById(channelId);
     if (!channel || Number(channel.community_id) !== communityId) {
-      return res.status(404).json({ message: 'Canal não encontrado nesta comunidade.' });
+      return res.status(404).json({ message: 'Channel not found in this community.' });
     }
 
     await Channel.delete(channelId);
@@ -110,7 +114,7 @@ exports.deleteChannel = async (req, res) => {
       deleted_id: channelId,
     });
   } catch (error) {
-    console.error('Erro ao apagar canal:', error);
-    return res.status(500).json({ message: 'Erro interno ao apagar canal.' });
+    console.error('Error deleting channel:', error);
+    return res.status(500).json({ message: 'Internal error deleting channel.' });
   }
 };

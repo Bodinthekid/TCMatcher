@@ -1,3 +1,4 @@
+// Linha de um evento numa lista.
 import 'package:flutter/material.dart';
 import '../../player/discover/discover_featured_event_card.dart';
 

@@ -1,3 +1,4 @@
+// Barra de pesquisa de mensagens dentro de um canal.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

@@ -1,3 +1,7 @@
+/**
+ * Utilizadores: registo (cria users + a linha da subclasse players/stores),
+ * login (devolve um token JWT válido 7 dias) e upload da foto de perfil.
+ */
 const fs = require('fs');
 const path = require('path');
 const User = require('../models/User');
@@ -9,8 +13,8 @@ exports.getUsers = async (req, res) => {
     const users = await User.findAll();
     return res.status(200).json(users);
   } catch (error) {
-    console.error('Erro ao listar utilizadores:', error);
-    return res.status(500).json({ message: 'Erro interno no servidor.', error: error.message });
+    console.error('Error listing users:', error);
+    return res.status(500).json({ message: 'Internal server error.', error: error.message });
   }
 };
 
@@ -19,7 +23,7 @@ exports.uploadMyAvatar = async (req, res) => {
     const userId = req.user.id;
 
     if (!req.file) {
-      return res.status(400).json({ message: 'Nenhuma imagem enviada.' });
+      return res.status(400).json({ message: 'No image was uploaded.' });
     }
 
     const [rows] = await db.query('SELECT avatar_url FROM users WHERE id = ?', [userId]);
@@ -41,13 +45,13 @@ exports.uploadMyAvatar = async (req, res) => {
 
     return res.status(200).json({
       success: true,
-      message: 'Foto de perfil atualizada com sucesso.',
+      message: 'Profile picture updated successfully.',
       avatar_url: relativeUrl,
       full_avatar_url: fullUrl,
     });
   } catch (error) {
-    console.error('Erro ao atualizar avatar:', error);
-    return res.status(500).json({ message: 'Erro interno ao guardar a foto de perfil.' });
+    console.error('Error updating avatar:', error);
+    return res.status(500).json({ message: 'Internal error saving the profile picture.' });
   }
 };
 
@@ -73,11 +77,11 @@ exports.registerUser = async (req, res) => {
     const normalizedType = String(account_type || 'PLAYER').trim().toUpperCase();
 
     if (!cleanName || !cleanEmail || !cleanPassword) {
-      return res.status(400).json({ message: 'Nome, email e password são obrigatórios.' });
+      return res.status(400).json({ message: 'Name, email and password are required.' });
     }
 
     if (!['PLAYER', 'STORE'].includes(normalizedType)) {
-      return res.status(400).json({ message: 'Tipo de conta inválido. Usa PLAYER ou STORE.' });
+      return res.status(400).json({ message: 'Invalid account type. Use PLAYER or STORE.' });
     }
 
     const cleanStoreName = typeof store_name === 'string' ? store_name.trim() : '';
@@ -85,13 +89,13 @@ exports.registerUser = async (req, res) => {
 
     if (normalizedType === 'STORE' && (!cleanStoreName || !cleanAddress)) {
       return res.status(400).json({
-        message: 'Os campos store_name e address são obrigatórios para contas do tipo STORE.',
+        message: 'The store_name and address fields are required for STORE accounts.',
       });
     }
 
     const existingUser = await User.findByEmail(cleanEmail);
     if (existingUser) {
-      return res.status(409).json({ message: 'Este email já está registado.' });
+      return res.status(409).json({ message: 'This email is already registered.' });
     }
 
     const account_type_id = normalizedType === 'STORE' ? 2 : 1;
@@ -105,27 +109,30 @@ exports.registerUser = async (req, res) => {
     );
     const userId = userRes.insertId;
 
+    // Especialização: cada conta fica logo com a linha da sua subclasse.
     if (account_type_id === 2) {
       await conn.execute(
         `INSERT INTO stores (user_id, store_name, address, phone, opening_hours)
          VALUES (?, ?, ?, ?, ?)`,
         [userId, cleanStoreName, cleanAddress, phone ?? null, opening_hours ?? null]
       );
+    } else {
+      await conn.execute('INSERT INTO players (user_id) VALUES (?)', [userId]);
     }
 
     await conn.commit();
 
     return res.status(201).json({
-      message: `Conta de ${normalizedType} registada com sucesso!`,
+      message: `${normalizedType} account registered successfully!`,
       userId,
     });
   } catch (error) {
     await conn.rollback();
     if (error.code === 'ER_DUP_ENTRY') {
-      return res.status(409).json({ message: 'Este email já está registado.' });
+      return res.status(409).json({ message: 'This email is already registered.' });
     }
-    console.error('Erro ao registar utilizador:', error);
-    return res.status(500).json({ message: 'Erro interno ao registar utilizador.', error: error.message });
+    console.error('Error registering user:', error);
+    return res.status(500).json({ message: 'Internal error registering user.', error: error.message });
   } finally {
     conn.release();
   }
@@ -137,17 +144,17 @@ exports.loginUser = async (req, res) => {
     const cleanEmail = typeof email === 'string' ? email.trim().toLowerCase() : '';
 
     if (!cleanEmail || !password) {
-      return res.status(400).json({ message: 'Email e password são obrigatórios.' });
+      return res.status(400).json({ message: 'Email and password are required.' });
     }
 
     const user = await User.findByEmail(cleanEmail);
     if (!user || user.password !== password) {
-      return res.status(401).json({ message: 'Email ou palavra-passe incorretos.' });
+      return res.status(401).json({ message: 'Incorrect email or password.' });
     }
 
     if (!process.env.JWT_SECRET) {
-      console.error('JWT_SECRET não definido no .env');
-      return res.status(500).json({ message: 'Erro de configuração de autenticação.' });
+      console.error('JWT_SECRET is not set in .env');
+      return res.status(500).json({ message: 'Authentication configuration error.' });
     }
 
     const token = jwt.sign(
@@ -157,7 +164,7 @@ exports.loginUser = async (req, res) => {
     );
 
     return res.status(200).json({
-      message: 'Login efetuado com sucesso!',
+      message: 'Logged in successfully!',
       token,
       user: {
         id: user.id,
@@ -168,7 +175,7 @@ exports.loginUser = async (req, res) => {
       },
     });
   } catch (error) {
-    console.error('Erro ao efetuar login:', error);
-    return res.status(500).json({ message: 'Erro interno ao efetuar login.', error: error.message });
+    console.error('Error logging in:', error);
+    return res.status(500).json({ message: 'Internal error logging in.', error: error.message });
   }
 };

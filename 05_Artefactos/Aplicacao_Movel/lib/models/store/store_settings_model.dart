@@ -1,3 +1,4 @@
+// Modelo das definições da conta de loja guardadas no telemóvel.
 class StoreSettingsModel {
   final bool pushEnabled;
   final bool tournamentSignups;

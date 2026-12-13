@@ -1,3 +1,4 @@
+// Escolher uma imagem da galeria e recortá-la (avatar quadrado ou banner 16:9).
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:image_cropper/image_cropper.dart';

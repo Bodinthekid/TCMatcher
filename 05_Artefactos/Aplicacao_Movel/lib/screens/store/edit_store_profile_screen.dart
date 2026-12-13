@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../controllers/store/edit_store_profile_controller.dart';
+import '../../models/store/store_profile_data.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/player/profile/profile_avatar_sheet.dart';
 import '../../widgets/store/profile/edit_store_app_bar.dart';
@@ -7,45 +8,19 @@ import '../../widgets/store/profile/edit_store_fields_section.dart';
 import '../../widgets/store/profile/edit_store_media_header.dart';
 import '../../widgets/store/profile/store_banner_sheet.dart';
 
-export '../../models/store/edit_store_profile_result.dart';
-
+/// Edita o perfil da loja e guarda no servidor.
+/// Devolve (Navigator.pop) o perfil atualizado.
 class EditStoreProfileScreen extends StatefulWidget {
-  final String initialName;
-  final String initialUsername;
-  final String initialBio;
-  final String initialAddress;
-  final String initialOpeningHours;
-  final String initialPhone;
-  final String initialAvatarUrl;
-  final String initialBannerUrl;
+  final StoreProfileData store;
 
-  const EditStoreProfileScreen({
-    super.key,
-    required this.initialName,
-    required this.initialUsername,
-    required this.initialBio,
-    required this.initialAddress,
-    required this.initialOpeningHours,
-    required this.initialPhone,
-    required this.initialAvatarUrl,
-    required this.initialBannerUrl,
-  });
+  const EditStoreProfileScreen({super.key, required this.store});
 
   @override
   State<EditStoreProfileScreen> createState() => _EditStoreProfileScreenState();
 }
 
 class _EditStoreProfileScreenState extends State<EditStoreProfileScreen> {
-  late final _controller = EditStoreProfileController(
-    initialName: widget.initialName,
-    initialUsername: widget.initialUsername,
-    initialBio: widget.initialBio,
-    initialAddress: widget.initialAddress,
-    initialOpeningHours: widget.initialOpeningHours,
-    initialPhone: widget.initialPhone,
-    initialAvatarUrl: widget.initialAvatarUrl,
-    initialBannerUrl: widget.initialBannerUrl,
-  );
+  late final _controller = EditStoreProfileController(widget.store);
 
   @override
   void dispose() {
@@ -53,12 +28,24 @@ class _EditStoreProfileScreenState extends State<EditStoreProfileScreen> {
     super.dispose();
   }
 
-  void _save() {
-    final result = _controller.buildResult();
-    if (result != null) return Navigator.pop(context, result);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Store name and handle cannot be empty.')),
-    );
+  void _snack(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _save() async {
+    if (_controller.isSaving) return;
+    try {
+      final updated = await _controller.save();
+      if (!mounted) return;
+      Navigator.pop(context, updated);
+    } catch (e) {
+      if (mounted) _snack(e.toString().replaceFirst('Exception: ', ''));
+    }
+  }
+
+  Future<void> _useLocation() async {
+    final err = await _controller.useCurrentLocation();
+    if (!mounted) return;
+    _snack(err ?? 'Location updated. Tap Done to save.');
   }
 
   @override
@@ -68,37 +55,54 @@ class _EditStoreProfileScreenState extends State<EditStoreProfileScreen> {
       builder: (_, _) => Scaffold(
         backgroundColor: AppColors.background,
         appBar: EditStoreAppBar(onClose: () => Navigator.pop(context), onSave: _save),
-        body: SingleChildScrollView(
-          child: Column(
-            children: [
-              EditStoreMediaHeader(
-                bannerUrl: _controller.bannerUrl,
-                avatarUrl: _controller.avatarUrl,
-                onEditBanner: () => showStoreBannerSheet(
-                  context: context,
-                  currentUrl: _controller.bannerUrl,
-                  onSelect: (url) => url == '__PICK_GALLERY__'
-                      ? _controller.pickBannerFromGallery()
-                      : _controller.setBannerUrl(url),
-                ),
-                onEditAvatar: () => showProfileAvatarSheet(
-                  context: context,
-                  currentUrl: _controller.avatarUrl,
-                  onSelect: (url) => url == '__PICK_GALLERY__'
-                      ? _controller.pickAvatarFromGallery()
-                      : _controller.setAvatarUrl(url),
+        body: Stack(
+          children: [
+            SingleChildScrollView(
+              child: Column(
+                children: [
+                  EditStoreMediaHeader(
+                    bannerUrl: _controller.bannerUrl,
+                    avatarUrl: _controller.avatarUrl,
+                    onEditBanner: () => showStoreBannerSheet(
+                      context: context,
+                      currentUrl: _controller.bannerUrl,
+                      onSelect: (url) => url == '__PICK_GALLERY__'
+                          ? _controller.pickBannerFromGallery()
+                          : _controller.setBannerUrl(url),
+                    ),
+                    onEditAvatar: () => showProfileAvatarSheet(
+                      context: context,
+                      currentUrl: _controller.avatarUrl,
+                      onSelect: (url) => url == '__PICK_GALLERY__'
+                          ? _controller.pickAvatarFromGallery()
+                          : _controller.setAvatarUrl(url),
+                    ),
+                  ),
+                  EditStoreFieldsSection(
+                    nameController: _controller.nameController,
+                    usernameController: _controller.usernameController,
+                    bioController: _controller.bioController,
+                    addressController: _controller.addressController,
+                    hoursController: _controller.hoursController,
+                    phoneController: _controller.phoneController,
+                    websiteController: _controller.websiteController,
+                    tablesController: _controller.tablesController,
+                    hasLocation: _controller.hasLocation,
+                    isLocating: _controller.isLocating,
+                    onUseCurrentLocation: _useLocation,
+                  ),
+                ],
+              ),
+            ),
+            if (_controller.isSaving)
+              Positioned.fill(
+                child: Container(
+                  color: Colors.black45,
+                  alignment: Alignment.center,
+                  child: const CircularProgressIndicator(),
                 ),
               ),
-              EditStoreFieldsSection(
-                nameController: _controller.nameController,
-                usernameController: _controller.usernameController,
-                bioController: _controller.bioController,
-                addressController: _controller.addressController,
-                hoursController: _controller.hoursController,
-                phoneController: _controller.phoneController,
-              ),
-            ],
-          ),
+          ],
         ),
       ),
     );

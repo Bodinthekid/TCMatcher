@@ -1,3 +1,4 @@
+// Cartão detalhado de um evento de loja.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import 'game_pill_chip.dart';

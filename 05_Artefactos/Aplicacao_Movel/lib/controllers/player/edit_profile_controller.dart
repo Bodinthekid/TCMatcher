@@ -32,6 +32,9 @@ class EditProfileController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Caminho relativo devolvido pelo servidor no último upload (o que se grava).
+  String? _uploadedAvatarPath;
+
   void setAvatarUrl(String url) {
     avatarUrl = url;
     notifyListeners();
@@ -46,6 +49,7 @@ class EditProfileController extends ChangeNotifier {
       isUploadingAvatar = true;
       notifyListeners();
       final uploadedUrl = await AvatarService.uploadAvatar(imageFile);
+      _uploadedAvatarPath = uploadedUrl;
       avatarUrl = AvatarService.resolveAvatarUrl(uploadedUrl) ?? uploadedUrl;
       return null;
     } catch (e) {
@@ -72,7 +76,8 @@ class EditProfileController extends ChangeNotifier {
       final favIds = favoriteGameApiIds(favoriteGameIds);
       await PlayerService.updateMyProfile(
         name: name, username: username, bio: bioController.text.trim(),
-        avatarUrl: avatarUrl, favoriteGameIds: favIds,
+        // Só envia a foto se foi trocada agora (e como caminho relativo do servidor).
+        avatarUrl: _uploadedAvatarPath, favoriteGameIds: favIds,
       );
       return (
         result: EditProfileResult(

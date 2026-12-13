@@ -1,3 +1,5 @@
+// Definições da conta de loja (notificações, visibilidade no mapa, comunidade).
+// Guardadas localmente através do StoreSettingsService.
 import 'package:flutter/material.dart';
 import '../../models/store/store_settings_model.dart';
 import '../../services/store/store_settings_service.dart';

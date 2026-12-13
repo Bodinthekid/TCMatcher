@@ -1,3 +1,4 @@
+// Botões de ação de um torneio (inscrever, editar, terminar, apagar), conforme quem vê.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

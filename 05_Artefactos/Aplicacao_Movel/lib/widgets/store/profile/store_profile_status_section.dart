@@ -1,3 +1,4 @@
+// Aviso do estado de verificação da loja (pendente / recusada).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../shared/achievement_badge.dart';

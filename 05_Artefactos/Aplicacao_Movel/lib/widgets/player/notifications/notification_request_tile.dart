@@ -1,3 +1,4 @@
+// Linha de um pedido de conexão com botões aceitar/recusar.
 import 'package:flutter/material.dart';
 import '../../../models/player/connection_models.dart';
 import '../../../screens/player/profile_screen.dart';

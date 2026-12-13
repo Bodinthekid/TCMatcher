@@ -1,3 +1,4 @@
+// Folha para confirmar o resultado de uma partida.
 import 'package:flutter/material.dart';
 import '../../../controllers/player/match_history_controller.dart';
 import '../../../models/player/match_record_model.dart';

@@ -1,3 +1,4 @@
+// Conversas fictícias usadas pelo DmThreadService como ponto de partida local.
 import '../../models/player/player_community_models.dart';
 import '../../theme/app_colors.dart';
 import 'player_community_dms_extra_mock.dart';

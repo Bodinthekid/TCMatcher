@@ -1,3 +1,4 @@
+// Aba Events do jogador: lista de torneios com pesquisa e filtros (EventsScreenScaffold).
 import 'package:flutter/material.dart';
 import '../../controllers/shared/events_controller.dart';
 import '../../widgets/shared/events/events_screen_scaffold.dart';

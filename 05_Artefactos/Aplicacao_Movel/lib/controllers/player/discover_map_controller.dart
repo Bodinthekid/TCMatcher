@@ -36,7 +36,7 @@ class DiscoverMapController extends ChangeNotifier {
       darkMapStyle = await rootBundle.loadString('assets/map_dark_style.json');
       _safeNotify();
     } catch (e) {
-      debugPrint('Erro ao carregar o estilo dark do mapa: $e');
+      debugPrint('Error loading the dark map style: $e');
     }
   }
 
@@ -49,24 +49,28 @@ class DiscoverMapController extends ChangeNotifier {
       );
       _safeNotify();
     } catch (e) {
-      debugPrint('Erro ao carregar o ícone das lojas: $e');
+      debugPrint('Error loading the store icon: $e');
     }
   }
 
-  /// Obtém a localização atual do dispositivo e move a câmara para lá ao entrar.
-  /// Se falhar ou a permissão não estiver disponível, mantém [portugalCenter]
-  /// como fallback sem interromper o fluxo.
-  Future<void> centerOnUserLocation(
+  /// Obtém a localização atual do dispositivo e move a câmara para lá.
+  /// Ao entrar só centra uma vez; com [force] (botão de centrar) centra sempre.
+  /// Se falhar ou a permissão não estiver disponível, mantém o centro atual
+  /// e devolve `false`.
+  bool get isCenteringOnUser => _isCenteringOnUser;
+
+  Future<bool> centerOnUserLocation(
     GoogleMapController mapController, {
     bool force = false,
   }) async {
-    if (_isDisposed || _isCenteringOnUser) return;
-    if (_hasCenteredOnUser && !force) return;
+    if (_isDisposed || _isCenteringOnUser) return false;
+    if (_hasCenteredOnUser && !force) return false;
 
     _isCenteringOnUser = true;
+    _safeNotify();
     try {
       final position = await NearbyPlayerService.getCurrentPosition();
-      if (_isDisposed) return;
+      if (_isDisposed) return false;
 
       final target = LatLng(position.latitude, position.longitude);
       _hasCenteredOnUser = true;
@@ -81,12 +85,15 @@ class DiscoverMapController extends ChangeNotifier {
         ),
       );
 
-      if (_isDisposed) return;
+      if (_isDisposed) return true;
       await loadStoresForLocation(target.latitude, target.longitude);
+      return true;
     } catch (_) {
       // Mantém o centro atual/fallback caso GPS ou permissão falhem.
+      return false;
     } finally {
       _isCenteringOnUser = false;
+      _safeNotify();
     }
   }
 
@@ -102,7 +109,7 @@ class DiscoverMapController extends ChangeNotifier {
       if (_isDisposed) return;
       stores = fetchedStores;
     } catch (e) {
-      debugPrint('Erro ao carregar lojas próximas: $e');
+      debugPrint('Error loading nearby stores: $e');
     } finally {
       isLoadingStores = false;
       _safeNotify();

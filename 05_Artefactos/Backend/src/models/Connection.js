@@ -1,3 +1,6 @@
+/**
+ * Acesso à BD das conexões entre utilizadores (user_connections).
+ */
 const db = require('../config/data_base');
 
 const STATUS_ID = {
@@ -79,7 +82,7 @@ class Connection {
        FROM user_connections uc
        INNER JOIN users u
          ON u.id = IF(uc.requester_id = ?, uc.addressee_id, uc.requester_id)
-       LEFT JOIN player_profiles pp ON pp.user_id = u.id
+       LEFT JOIN players pp ON pp.user_id = u.id
        WHERE uc.status_id = ?
          AND (uc.requester_id = ? OR uc.addressee_id = ?)
        ORDER BY u.name ASC`,

@@ -1,3 +1,5 @@
+// Lê a data de expiração de um token JWT (sem o validar) para saber se a sessão
+// guardada ainda serve.
 import 'dart:convert';
 
 class JwtTokenHelper {

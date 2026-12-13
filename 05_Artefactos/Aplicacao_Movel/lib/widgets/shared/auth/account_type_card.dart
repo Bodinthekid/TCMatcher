@@ -1,3 +1,4 @@
+// Cartão para escolher o tipo de conta no registo (jogador ou loja).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

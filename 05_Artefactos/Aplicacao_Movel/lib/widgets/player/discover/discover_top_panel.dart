@@ -1,3 +1,4 @@
+// Painel superior do Discover (pesquisa, filtros e disponibilidade).
 import 'package:flutter/material.dart';
 import 'package:pointer_interceptor/pointer_interceptor.dart';
 import '../../../theme/app_colors.dart';

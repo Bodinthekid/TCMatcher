@@ -1,3 +1,4 @@
+// Cartão de um torneio em destaque (jogo, local e vagas).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

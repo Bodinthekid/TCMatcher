@@ -1,3 +1,4 @@
+// Folha (bottom sheet) com a lista de conexões de um jogador.
 import 'package:flutter/material.dart';
 import '../../models/player/connection_models.dart';
 import '../../theme/app_colors.dart';

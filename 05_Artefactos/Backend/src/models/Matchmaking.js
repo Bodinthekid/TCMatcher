@@ -1,3 +1,7 @@
+/**
+ * Consultas do matchmaking: formatos, perfil de jogo do jogador, jogadores
+ * disponíveis (visíveis, online e fora de partidas) e pesquisa.
+ */
 const db = require('../config/data_base');
 
 // IDs fixos das tabelas de referência (ver Base_Dados/seed.sql)
@@ -30,11 +34,13 @@ const PUBLIC_PLAYER_COLUMNS = `
     WHERE mp.user_id = u.id
       AND mp.status_id = ${PARTICIPANT_ACCEPTED}
       AND m.status_id = ${MATCH_STATUS_IN_PROGRESS}
-  ) AS in_match`;
+  ) AS in_match,
+  (SELECT COUNT(*) FROM match_participants ab
+   WHERE ab.user_id = u.id AND ab.status_id = 5) AS abandoned_count`;
 
 const PUBLIC_PLAYER_JOINS = `
   FROM users u
-  LEFT JOIN player_profiles pp ON pp.user_id = u.id
+  JOIN players pp ON pp.user_id = u.id
   LEFT JOIN presence_statuses ps ON ps.id = pp.presence_status_id
   LEFT JOIN experience_levels el ON el.id = pp.experience_level_id`;
 
@@ -68,7 +74,7 @@ const Matchmaking = {
     const [rows] = await db.query(
       `SELECT COALESCE(el.code, 'CASUAL') AS experience_code
        FROM users u
-       LEFT JOIN player_profiles pp ON pp.user_id = u.id
+       LEFT JOIN players pp ON pp.user_id = u.id
        LEFT JOIN experience_levels el ON el.id = pp.experience_level_id
        WHERE u.id = ?`,
       [userId]
@@ -105,7 +111,7 @@ const Matchmaking = {
        ${PUBLIC_PLAYER_JOINS}
        WHERE u.id IN (?)
          AND u.account_type_id = ?
-         AND u.is_visible = 1
+         AND pp.is_visible = 1
          AND COALESCE(pp.presence_status_id, ${PRESENCE_AVAILABLE})
              IN (${PRESENCE_ONLINE}, ${PRESENCE_AVAILABLE})
          ${gameFilter}
@@ -126,7 +132,7 @@ const Matchmaking = {
        ${PUBLIC_PLAYER_JOINS}
        WHERE u.id <> ?
          AND u.account_type_id = ?
-         AND u.is_visible = 1
+         AND pp.is_visible = 1
          AND (u.name LIKE ? OR u.username LIKE ?)
        ORDER BY
          (u.username = ?) DESC,

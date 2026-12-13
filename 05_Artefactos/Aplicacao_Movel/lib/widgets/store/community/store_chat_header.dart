@@ -1,3 +1,4 @@
+// Cabeçalho do chat de um canal.
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';

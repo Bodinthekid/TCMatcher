@@ -273,6 +273,22 @@ class MatchmakingPlayerCard extends StatelessWidget {
                 backgroundColor: AppColors.surfaceLight,
               ),
               _gameBadges(),
+              if (player.abandonedCount > 0)
+                Tooltip(
+                  message: 'Matches this player abandoned',
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(Icons.exit_to_app_rounded,
+                          color: AppColors.errorRed, size: 14),
+                      const SizedBox(width: 4),
+                      Text(
+                        '${player.abandonedCount} abandoned',
+                        style: const TextStyle(color: AppColors.errorRed, fontSize: 11.5),
+                      ),
+                    ],
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 14),

@@ -1,3 +1,4 @@
+// Separador de membros de um canal (online / offline).
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';

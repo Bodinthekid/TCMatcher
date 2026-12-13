@@ -1,3 +1,6 @@
+/**
+ * Notificações do utilizador: listar e marcar todas como lidas.
+ */
 const Notification = require('../models/Notification');
 
 exports.getMyNotifications = async (req, res) => {
@@ -28,7 +31,7 @@ exports.getMyNotifications = async (req, res) => {
       last_month: lastMonth,
     });
   } catch (err) {
-    console.error('Erro ao carregar notificações:', err);
+    console.error('Error loading notifications:', err);
     return res.status(500).json({ message: 'Failed to load notifications.' });
   }
 };
@@ -38,7 +41,7 @@ exports.markAllRead = async (req, res) => {
     await Notification.markAllRead(Number(req.user.id));
     return res.status(200).json({ success: true });
   } catch (err) {
-    console.error('Erro ao marcar notificações como lidas:', err);
+    console.error('Error marking notifications as read:', err);
     return res.status(500).json({ message: 'Failed to mark notifications as read.' });
   }
 };

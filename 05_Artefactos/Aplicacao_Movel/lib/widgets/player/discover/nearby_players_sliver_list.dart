@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../models/player/nearby_player_model.dart';
 import '../../../theme/app_colors.dart';
+import 'nearby_player_actions.dart';
 
 class NearbyPlayersSliverList extends StatelessWidget {
   final List<NearbyPlayerModel> players;
@@ -122,10 +123,9 @@ class NearbyPlayersSliverList extends StatelessWidget {
                       ],
                     ),
                   ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    color: AppColors.textSecondary,
-                  ),
+                  const SizedBox(width: 8),
+                  // Mensagem e desafio direto (tocar no resto da linha abre o perfil)
+                  if (player.userId > 0) NearbyPlayerActions(player: player),
                 ],
               ),
             ),

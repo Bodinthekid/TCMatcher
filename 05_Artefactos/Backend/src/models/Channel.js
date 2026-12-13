@@ -1,3 +1,6 @@
+/**
+ * Acesso à BD dos canais das comunidades (community_channels).
+ */
 const db = require('../config/data_base');
 
 class Channel {

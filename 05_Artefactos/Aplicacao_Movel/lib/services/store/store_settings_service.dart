@@ -1,3 +1,4 @@
+// Lê e grava as definições da conta de loja no telemóvel (SharedPreferences).
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/store/store_settings_model.dart';
 

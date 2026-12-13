@@ -1,3 +1,5 @@
+// Estado das conexões entre jogadores (amizades): pedidos pendentes, aceitar/recusar,
+// remover e enviar pedidos. Fala com a API através do ConnectionService (/api/connections).
 import 'package:flutter/material.dart';
 import '../../models/player/connection_models.dart';
 import '../../services/player/connection_service.dart';

@@ -1,3 +1,7 @@
+/**
+ * Middleware de autenticação: exige o cabeçalho "Authorization: Bearer <token>",
+ * valida o JWT e coloca o utilizador em req.user. Sem token válido responde 401.
+ */
 const jwt = require('jsonwebtoken');
 
 module.exports = (req, res, next) => {
@@ -8,14 +12,14 @@ module.exports = (req, res, next) => {
 
   if (!token) {
     return res.status(401).json({
-      message: 'Não autenticado. Token em falta.',
+      message: 'Not authenticated. Missing token.',
     });
   }
 
   if (!process.env.JWT_SECRET) {
-    console.error('JWT_SECRET não definido no .env');
+    console.error('JWT_SECRET is not set in .env');
     return res.status(500).json({
-      message: 'Erro interno de configuração de autenticação.',
+      message: 'Internal authentication configuration error.',
     });
   }
 
@@ -28,7 +32,7 @@ module.exports = (req, res, next) => {
     return next();
   } catch (error) {
     return res.status(401).json({
-      message: 'Sessão inválida ou expirada.',
+      message: 'Invalid or expired session.',
     });
   }
 };

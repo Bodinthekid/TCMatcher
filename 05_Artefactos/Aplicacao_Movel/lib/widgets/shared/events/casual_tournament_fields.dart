@@ -1,3 +1,4 @@
+// Campos do formulário de criação de torneio (título, jogo, local, data, vagas).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'tournament_form_helpers.dart';

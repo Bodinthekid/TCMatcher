@@ -1,3 +1,5 @@
+// Vista de chat de um canal: cabeçalho, pesquisa, lista de mensagens e caixa de texto.
+// Usada pela comunidade do jogador e pela da loja.
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../store/community/store_chat_header.dart';

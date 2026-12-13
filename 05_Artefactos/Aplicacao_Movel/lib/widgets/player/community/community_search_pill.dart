@@ -1,3 +1,4 @@
+// Botão em forma de pílula para abrir a pesquisa.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

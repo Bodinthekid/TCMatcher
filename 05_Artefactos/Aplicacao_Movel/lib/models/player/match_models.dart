@@ -47,6 +47,55 @@ class MatchParticipant {
   }
 }
 
+/// Loja do mapa sugerida para jogar (a mais perto do ponto médio dos jogadores).
+class SuggestedStore {
+  final String id;
+  final String name;
+  final String? address;
+  final String? city;
+  final double lat;
+  final double lon;
+
+  /// Distância aproximada até mim (patamares de 500 m), se partilho localização.
+  final int? distanceMeters;
+
+  const SuggestedStore({
+    required this.id,
+    required this.name,
+    this.address,
+    this.city,
+    required this.lat,
+    required this.lon,
+    this.distanceMeters,
+  });
+
+  String get subtitle {
+    final parts = <String>[
+      if (address != null && address!.trim().isNotEmpty) address!.trim(),
+      if (city != null && city!.trim().isNotEmpty) city!.trim(),
+    ];
+    final d = distanceMeters;
+    if (d != null) parts.add(d < 1000 ? '~$d m' : '~${(d / 1000).toStringAsFixed(1)} km');
+    return parts.join(' · ');
+  }
+
+  static SuggestedStore? fromJson(dynamic raw) {
+    if (raw is! Map) return null;
+    final json = Map<String, dynamic>.from(raw);
+    final name = (json['name'] ?? '').toString();
+    if (name.isEmpty) return null;
+    return SuggestedStore(
+      id: (json['id'] ?? '').toString(),
+      name: name,
+      address: json['address']?.toString(),
+      city: json['city']?.toString(),
+      lat: double.tryParse('${json['lat']}') ?? 0,
+      lon: double.tryParse('${json['lon']}') ?? 0,
+      distanceMeters: json['distance_m'] == null ? null : _toInt(json['distance_m']),
+    );
+  }
+}
+
 class ActiveMatch {
   final int id;
   final String status;
@@ -69,6 +118,9 @@ class ActiveMatch {
   final List<int> ratedUserIds;
   final List<MatchParticipant> participants;
 
+  /// Loja sugerida para jogar (pode ser null).
+  final SuggestedStore? suggestedStore;
+
   const ActiveMatch({
     required this.id,
     required this.status,
@@ -90,6 +142,7 @@ class ActiveMatch {
     this.isDraw = false,
     this.ratedUserIds = const [],
     required this.participants,
+    this.suggestedStore,
   });
 
   bool get isPending => status == 'PENDING';
@@ -178,6 +231,7 @@ class ActiveMatch {
               .map((p) => MatchParticipant.fromJson(Map<String, dynamic>.from(p)))
               .toList()
           : const [],
+      suggestedStore: SuggestedStore.fromJson(json['suggested_store']),
     );
   }
 }

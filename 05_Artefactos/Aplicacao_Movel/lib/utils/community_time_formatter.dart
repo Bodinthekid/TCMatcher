@@ -1,3 +1,4 @@
+// Formata a hora atual para as mensagens da comunidade ("Today at 3:05 PM").
 import 'package:flutter/material.dart';
 
 String formatCommunityNow() {

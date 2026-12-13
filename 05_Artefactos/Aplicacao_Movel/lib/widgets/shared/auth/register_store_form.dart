@@ -1,3 +1,4 @@
+// Formulário de registo de loja.
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
 import '../../../theme/app_colors.dart';

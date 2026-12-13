@@ -1,3 +1,6 @@
+/**
+ * Rotas das mensagens diretas: /api/messages/dm (todas exigem sessão).
+ */
 const express = require('express');
 const router = express.Router();
 const messageController = require('../controllers/messageController');

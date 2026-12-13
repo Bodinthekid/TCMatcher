@@ -1,3 +1,4 @@
+// Linha de um contacto para começar uma nova DM.
 import 'package:flutter/material.dart';
 import '../../../services/shared/avatar_services.dart';
 import '../../../theme/app_colors.dart';

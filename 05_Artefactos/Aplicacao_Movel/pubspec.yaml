@@ -21,6 +21,9 @@ dependencies:
   shared_preferences: ^2.5.6
   image_picker: ^1.2.4
   image_cropper: ^14.0.0
+  # QR code para começar partidas presenciais (mostrar e ler)
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.0.0
 
 dev_dependencies:
   flutter_test:

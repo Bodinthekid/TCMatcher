@@ -1,3 +1,4 @@
+// Etiqueta de estado (ex.: Online, Pending).
 import 'package:flutter/material.dart';
 
 class StatusBadge extends StatelessWidget {

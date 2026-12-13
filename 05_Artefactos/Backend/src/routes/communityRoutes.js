@@ -1,3 +1,6 @@
+/**
+ * Rotas das comunidades: /api/communities (todas exigem sessão).
+ */
 const express = require('express');
 const router = express.Router();
 const communityController = require('../controllers/communityController');

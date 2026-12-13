@@ -1,3 +1,4 @@
+// Modelo das definições do jogador guardadas no telemóvel.
 class AppSettingsModel {
   final bool pushEnabled;
   final bool matchAlerts;

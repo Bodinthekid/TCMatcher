@@ -1,3 +1,5 @@
+// Ações do modal de detalhes de um torneio: inscrever-se, editar, terminar
+// (com classificações) e apagar. Chama o TournamentController (API /api/tournaments).
 import 'package:flutter/material.dart';
 import 'tournament_controller.dart';
 
@@ -32,32 +34,29 @@ class TournamentDetailsController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<bool> joinTournament() async {
-    if (isFinished) return false;
+  Future<TournamentActionResult> joinTournament() async {
+    if (isFinished) return (success: false, message: 'This tournament has already finished.');
     isLoading = true;
     notifyListeners();
-    final ok = await TournamentController.joinTournament(
-      tournament['id'],
-      currentUserId,
-    );
+    final res = await TournamentController.joinTournament(tournament['id']);
     isLoading = false;
     notifyListeners();
-    return ok;
+    return res;
   }
 
-  Future<bool> saveChanges() async {
+  Future<TournamentActionResult> saveChanges() async {
     isLoading = true;
     notifyListeners();
-    final ok = await TournamentController.updateTournament(
+    final res = await TournamentController.updateTournament(
       tournamentId: tournament['id'],
       title: titleController.text.trim(),
       description: descriptionController.text.trim(),
       locationName: locationController.text.trim(),
     );
     isLoading = false;
-    if (ok) isEditing = false;
+    if (res.success) isEditing = false;
     notifyListeners();
-    return ok;
+    return res;
   }
 
   Future<({bool success, String? message})> finishTournament(
@@ -75,7 +74,7 @@ class TournamentDetailsController extends ChangeNotifier {
     return res;
   }
 
-  Future<bool> deleteTournament() =>
+  Future<TournamentActionResult> deleteTournament() =>
       TournamentController.deleteTournament(tournament['id']);
 
   @override

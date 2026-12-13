@@ -1,3 +1,6 @@
+// Monta os dados do ecrã de perfil do jogador (nome, @, avatar, bio, estatísticas).
+// Usa os dados do servidor (GET /api/players/me/profile); os perfis fictícios só
+// servem de reserva quando ainda não há dados.
 import 'package:flutter/material.dart';
 import '../../data/player/mock_player_profiles.dart';
 import '../../models/player/player_profile_data.dart';

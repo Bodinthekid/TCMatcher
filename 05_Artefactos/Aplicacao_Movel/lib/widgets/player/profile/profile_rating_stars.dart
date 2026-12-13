@@ -1,3 +1,4 @@
+// Estrelas da avaliação (0 a 5).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

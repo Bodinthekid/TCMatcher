@@ -1,3 +1,4 @@
+// Separador de data entre grupos de mensagens ("Today", "Yesterday"...).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import '../../../controllers/player/match_controller.dart';
 import '../../../models/player/match_models.dart';
 import '../../../screens/player/match_chat_screen.dart';
+import '../../../screens/player/qr_host_screen.dart';
 import '../../../theme/app_colors.dart';
 import '../../../utils/game_visuals.dart';
 import '../../shared/fit_label.dart';
 import '../../shared/open_direct_message.dart';
 import '../../shared/shared_widgets.dart';
+import 'abandon_match_dialog.dart';
 import 'confirm_match_result_sheet.dart';
 
 class ActiveMatchCard extends StatelessWidget {
@@ -299,6 +301,67 @@ class ActiveMatchCard extends StatelessWidget {
     );
   }
 
+  /// Mostra o QR desta partida (ex.: desafio aceite e já estão juntos na loja).
+  Future<void> _showQr(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final result = await controller.refreshQrCode(match.id);
+    final qr = result.qr;
+    if (qr == null) {
+      messenger.showSnackBar(SnackBar(content: Text(result.error ?? 'Could not create the QR.')));
+      return;
+    }
+    final started = await navigator.push<bool>(
+      MaterialPageRoute(builder: (_) => QrHostScreen(initialCode: qr)),
+    );
+    if (started == true) {
+      messenger.showSnackBar(const SnackBar(content: Text('Match started. Good luck!')));
+    }
+  }
+
+  /// Loja sugerida para jogarem (a mais perto do ponto médio dos jogadores).
+  Widget _suggestedStore(SuggestedStore store) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: AppColors.background,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.cardBorder),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.storefront_outlined, color: AppColors.accentCyan, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Suggested place: ${store.name}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                if (store.subtitle.isNotEmpty)
+                  Text(
+                    store.subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(color: AppColors.textMuted, fontSize: 11.5),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _actions(BuildContext context) {
     final busy = controller.isBusy(match.id);
     final others = match.others;
@@ -460,6 +523,52 @@ class ActiveMatchCard extends StatelessWidget {
                   ),
                 ),
               ],
+              // A jogar ou a votar: menu com "Abandon match" (desistência = derrota)
+              if (match.myStatus == 'ACCEPTED' &&
+                  (match.isInProgress || match.isAwaitingConfirmation)) ...[
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: PopupMenuButton<String>(
+                    tooltip: 'More',
+                    padding: EdgeInsets.zero,
+                    color: AppColors.surfaceLight,
+                    icon: const Icon(Icons.more_vert_rounded,
+                        color: AppColors.textSecondary, size: 20),
+                    onSelected: (value) {
+                      if (value == 'abandon') confirmAndAbandonMatch(context, match);
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'abandon',
+                        child: Row(
+                          children: [
+                            Icon(Icons.exit_to_app_rounded, color: AppColors.errorRed, size: 18),
+                            SizedBox(width: 8),
+                            Text('Abandon match', style: TextStyle(color: AppColors.errorRed)),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              // Quem criou pode mostrar o QR para começar na hora, frente a frente
+              if (match.isPending && match.isCreator) ...[
+                const SizedBox(width: 4),
+                SizedBox(
+                  width: 32,
+                  height: 32,
+                  child: IconButton(
+                    tooltip: 'Show QR to start in person',
+                    padding: EdgeInsets.zero,
+                    onPressed: () => _showQr(context),
+                    icon: const Icon(Icons.qr_code_rounded,
+                        color: AppColors.accentCyan, size: 20),
+                  ),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 8),
@@ -472,6 +581,8 @@ class ActiveMatchCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
+          if (match.suggestedStore != null && (match.isPending || match.isInProgress))
+            _suggestedStore(match.suggestedStore!),
           Wrap(children: match.activeParticipants.map(_participantChip).toList()),
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 10),

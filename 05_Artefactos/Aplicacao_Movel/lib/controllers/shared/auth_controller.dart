@@ -1,3 +1,6 @@
+// Autenticação (login, registo de jogador/loja, logout e login automático).
+// Guarda a sessão (token JWT + dados do utilizador) através do AuthService e
+// diz ao resto da app que tipo de conta está ligado (PLAYER ou STORE).
 import 'package:flutter/material.dart';
 import '../../services/shared/app_polling_manager.dart';
 import '../../services/shared/auth_services.dart';
@@ -91,13 +94,13 @@ class AuthController extends ChangeNotifier {
       final type = user is Map ? user['account_type'] : null;
       final receivedToken = data['token'];
       if (user is! Map) {
-        throw Exception('Resposta de autenticação inválida.');
+        throw Exception('Invalid authentication response.');
       }
       if (type != 'PLAYER' && type != 'STORE') {
-        throw Exception('Tipo de conta desconhecido.');
+        throw Exception('Unknown account type.');
       }
       if (receivedToken is! String || receivedToken.isEmpty) {
-        throw Exception('Token de autenticação não recebido do servidor.');
+        throw Exception('Authentication token not received from the server.');
       }
       _accountType = type as String;
     }, clearOnFail: true);
@@ -112,7 +115,7 @@ class AuthController extends ChangeNotifier {
             savedToken.isEmpty ||
             (type != 'PLAYER' && type != 'STORE')) {
           await AuthService.clearSession();
-          throw Exception('Sessão inválida.');
+          throw Exception('Invalid session.');
         }
         _accountType = type;
       }, clearOnFail: true);

@@ -1,3 +1,4 @@
+// Folha com as conexões do jogador e os pedidos pendentes.
 import 'package:flutter/material.dart';
 import '../../../controllers/player/connection_controller.dart';
 import '../../../models/player/connection_models.dart';

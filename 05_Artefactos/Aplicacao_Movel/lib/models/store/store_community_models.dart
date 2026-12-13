@@ -1,3 +1,5 @@
+// Modelos da comunidade: canal, mensagem, membro e cartão (embed) de mensagem.
+// Usados tanto pela comunidade da loja como pela do jogador.
 import 'package:flutter/material.dart';
 
 class CommunityEmbed {

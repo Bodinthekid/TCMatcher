@@ -1,3 +1,4 @@
+// Nome, @ e avaliação da loja no cabeçalho do perfil.
 import 'package:flutter/material.dart';
 import '../../../services/shared/auth_services.dart';
 import '../../../theme/app_colors.dart';

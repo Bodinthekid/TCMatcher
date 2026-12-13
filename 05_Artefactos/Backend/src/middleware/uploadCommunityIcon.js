@@ -1,3 +1,7 @@
+/**
+ * Upload do ícone de uma comunidade (multer): valida o tipo de imagem e guarda em
+ * uploads/communities.
+ */
 const fs = require('fs');
 const path = require('path');
 const multer = require('multer');
@@ -53,7 +57,7 @@ const fileFilter = (req, file, cb) => {
   } else {
     cb(
       new Error(
-        `Formato de imagem inválido (mime: ${mime || 'desconhecido'}, ext: ${ext || 'nenhuma'}). Usa JPG, PNG, WEBP ou HEIC.`
+        `Invalid image format (mime: ${mime || 'unknown'}, ext: ${ext || 'none'}). Use JPG, PNG, WEBP or HEIC.`
       ),
       false
     );
@@ -74,7 +78,7 @@ module.exports = (req, res, next) => {
   upload.single('icon')(req, res, (err) => {
     if (err) {
       return res.status(400).json({
-        message: err.message || 'Erro ao processar a imagem da comunidade.',
+        message: err.message || 'Error processing the community image.',
       });
     }
     return next();

@@ -1,3 +1,5 @@
+// Liga o AppPollingManager ao ciclo de vida da app: pausa o polling quando a app
+// vai para segundo plano e retoma quando volta.
 import 'package:flutter/widgets.dart';
 import 'app_polling_manager.dart';
 

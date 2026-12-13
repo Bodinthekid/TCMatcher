@@ -1,3 +1,7 @@
+/**
+ * Acesso à BD dos torneios: visibilidade (públicos/privados), criação, edição,
+ * inscrições, participantes e classificações.
+ */
 const db = require('../config/data_base');
 const crypto = require('crypto');
 
@@ -15,7 +19,106 @@ const TOURNAMENT_BASE_SELECT = `
   LEFT JOIN tournament_participants tp ON tp.tournament_id = t.id
 `;
 
+/**
+ * Quem pode ver um torneio PRIVADO (enquanto não existe convite por link):
+ * o organizador, quem já está inscrito e as conexões aceites do organizador.
+ * Parâmetros (por esta ordem): userId, userId, userId, userId
+ */
+const PRIVATE_VISIBLE_SQL = `
+  t.is_private = 0
+  OR t.organizer_id = ?
+  OR EXISTS (SELECT 1 FROM tournament_participants mine
+             WHERE mine.tournament_id = t.id AND mine.user_id = ?)
+  OR EXISTS (SELECT 1 FROM user_connections uc
+             WHERE uc.status_id = 2
+               AND ((uc.requester_id = t.organizer_id AND uc.addressee_id = ?)
+                 OR (uc.addressee_id = t.organizer_id AND uc.requester_id = ?)))`;
+
 class Tournament {
+  /**
+   * Torneios que este utilizador pode ver (sem sessão: só os públicos),
+   * com `is_registered` = 1 quando ele já está inscrito.
+   */
+  static async findVisibleFor(userId) {
+    const uid = Number(userId) || 0;
+    const [rows] = await db.query(
+      `SELECT t.*, u.name AS organizer_name, tg.name AS game_name, tt.code AS type_code,
+              COUNT(tp.user_id) AS registered_count,
+              MAX(tp.user_id = ?) AS is_registered
+       FROM tournaments t
+       JOIN users u ON t.organizer_id = u.id
+       JOIN tcg_games tg ON t.game_id = tg.id
+       JOIN tournament_types tt ON t.type_id = tt.id
+       LEFT JOIN tournament_participants tp ON tp.tournament_id = t.id
+       WHERE ${uid ? PRIVATE_VISIBLE_SQL : 't.is_private = 0'}
+       GROUP BY t.id
+       ORDER BY t.start_time ASC`,
+      uid ? [uid, uid, uid, uid, uid] : [uid]
+    );
+    return rows;
+  }
+
+  /** Este utilizador pode ver (e inscrever-se) neste torneio? */
+  static async canView(tournamentId, userId) {
+    const uid = Number(userId) || 0;
+    const [rows] = await db.query(
+      `SELECT 1 FROM tournaments t
+       WHERE t.id = ? AND (${uid ? PRIVATE_VISIBLE_SQL : 't.is_private = 0'})
+       LIMIT 1`,
+      uid ? [tournamentId, uid, uid, uid, uid] : [tournamentId]
+    );
+    return rows.length > 0;
+  }
+
+  static async countParticipants(tournamentId) {
+    const [[row]] = await db.query(
+      'SELECT COUNT(*) AS total FROM tournament_participants WHERE tournament_id = ?',
+      [tournamentId]
+    );
+    return Number(row.total);
+  }
+
+  static async findParticipantIds(tournamentId) {
+    const [rows] = await db.query(
+      'SELECT user_id FROM tournament_participants WHERE tournament_id = ?',
+      [tournamentId]
+    );
+    return rows.map((r) => Number(r.user_id));
+  }
+
+  static async gameExists(gameId) {
+    const [rows] = await db.query('SELECT 1 FROM tcg_games WHERE id = ? LIMIT 1', [gameId]);
+    return rows.length > 0;
+  }
+
+  /** Tipo de torneio e se exige conta de loja (ex.: OFFICIAL). */
+  static async findType(typeId) {
+    const [rows] = await db.query(
+      'SELECT id, code, requires_store FROM tournament_types WHERE id = ? LIMIT 1',
+      [typeId]
+    );
+    return rows[0] || null;
+  }
+
+  static async findAccountTypeId(userId) {
+    const [rows] = await db.query('SELECT account_type_id FROM users WHERE id = ? LIMIT 1', [
+      userId,
+    ]);
+    return rows[0] ? Number(rows[0].account_type_id) : null;
+  }
+
+  /** Atualiza só os campos enviados (já validados no controller). */
+  static async updateFields(id, fields) {
+    const allowed = ['title', 'description', 'location_name', 'start_time', 'max_slots'];
+    const keys = Object.keys(fields).filter((k) => allowed.includes(k));
+    if (!keys.length) return false;
+    const [result] = await db.query(
+      `UPDATE tournaments SET ${keys.map((k) => `${k} = ?`).join(', ')} WHERE id = ?`,
+      [...keys.map((k) => fields[k]), id]
+    );
+    return result.affectedRows > 0;
+  }
+
   static async create({
     organizer_id,
     type_id,
@@ -128,7 +231,9 @@ class Tournament {
       await conn.beginTransaction();
 
       const [tRows] = await conn.execute(
-        'SELECT id, organizer_id, title, max_slots, status FROM tournaments WHERE id = ? FOR UPDATE',
+        `SELECT id, organizer_id, title, max_slots, status,
+                (start_time <= NOW()) AS has_started
+         FROM tournaments WHERE id = ? FOR UPDATE`,
         [tournamentId]
       );
       if (!tRows.length) {
@@ -140,6 +245,10 @@ class Tournament {
       if (String(tournament.status || 'OPEN').toUpperCase() === 'FINISHED') {
         await conn.rollback();
         return { status: 'finished' };
+      }
+      if (Number(tournament.has_started) === 1) {
+        await conn.rollback();
+        return { status: 'started' };
       }
 
       const maxSlots = Number(tournament.max_slots) || 0;
@@ -256,7 +365,7 @@ class Tournament {
       FROM tournament_participants tp
       JOIN users u ON tp.user_id = u.id
       LEFT JOIN account_types at ON u.account_type_id = at.id
-      LEFT JOIN player_profiles pp ON pp.user_id = u.id
+      LEFT JOIN players pp ON pp.user_id = u.id
       LEFT JOIN experience_levels el ON pp.experience_level_id = el.id
       WHERE tp.tournament_id = ?
       ORDER BY (tp.placement IS NULL) ASC, tp.placement ASC, tp.joined_at ASC, u.name ASC

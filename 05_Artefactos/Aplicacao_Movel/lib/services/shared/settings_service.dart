@@ -1,3 +1,5 @@
+// Lê e grava as definições do jogador no telemóvel (SharedPreferences); algumas
+// também são enviadas ao servidor (ex.: visibilidade).
 import 'package:shared_preferences/shared_preferences.dart';
 import '../../models/shared/app_settings_model.dart';
 import '../player/player_service.dart';

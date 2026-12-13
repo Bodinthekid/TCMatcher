@@ -1,3 +1,4 @@
+// Cartão detalhado de um jogador (jogos, distância, ações).
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import 'player_profile_avatar_link.dart';

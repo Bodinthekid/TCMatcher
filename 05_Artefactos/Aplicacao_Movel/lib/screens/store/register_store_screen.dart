@@ -1,3 +1,5 @@
+// Registo de conta de loja (nome, morada, contactos). Chama POST /api/users/register
+// com account_type = STORE.
 import 'package:flutter/material.dart';
 import '../../controllers/shared/auth_controller.dart';
 import '../../theme/app_colors.dart';
@@ -50,7 +52,7 @@ class _RegisterStoreScreenState extends State<RegisterStoreScreen> {
 
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Conta de loja criada com sucesso!')),
+        const SnackBar(content: Text('Store account created successfully!')),
       );
       Navigator.pushAndRemoveUntil(
         context,
@@ -60,7 +62,7 @@ class _RegisterStoreScreenState extends State<RegisterStoreScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_authController.errorMessage ?? 'Erro ao registar loja.'),
+          content: Text(_authController.errorMessage ?? 'Error registering store.'),
           backgroundColor: Colors.redAccent,
         ),
       );

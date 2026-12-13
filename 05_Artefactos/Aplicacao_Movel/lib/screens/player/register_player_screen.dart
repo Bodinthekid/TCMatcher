@@ -1,3 +1,4 @@
+// Registo de conta de jogador. Valida o formulário e chama POST /api/users/register.
 import 'package:flutter/material.dart';
 import '../../controllers/shared/auth_controller.dart';
 import '../../theme/app_colors.dart';
@@ -41,7 +42,7 @@ class _RegisterPlayerScreenState extends State<RegisterPlayerScreen> {
 
     if (success) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Conta criada com sucesso!')),
+        const SnackBar(content: Text('Account created successfully!')),
       );
       Navigator.pushAndRemoveUntil(
         context,
@@ -51,7 +52,7 @@ class _RegisterPlayerScreenState extends State<RegisterPlayerScreen> {
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(_authController.errorMessage ?? 'Erro ao registar.'),
+          content: Text(_authController.errorMessage ?? 'Registration failed.'),
           backgroundColor: Colors.redAccent,
         ),
       );

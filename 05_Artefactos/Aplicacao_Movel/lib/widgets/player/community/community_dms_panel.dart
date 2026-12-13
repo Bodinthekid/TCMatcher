@@ -1,3 +1,4 @@
+// Painel das mensagens diretas: conversas abertas, pesquisa e contactos para nova DM.
 import 'package:flutter/material.dart';
 import '../../../models/player/player_community_models.dart';
 import '../../../theme/app_colors.dart';

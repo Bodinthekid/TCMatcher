@@ -1,3 +1,5 @@
+// Dados fictícios (mock) do protótipo inicial. Já não são usados: as comunidades
+// vêm agora da API.
 import '../../models/player/player_community_models.dart';
 import '../../models/store/store_community_models.dart';
 import '../../theme/app_colors.dart';

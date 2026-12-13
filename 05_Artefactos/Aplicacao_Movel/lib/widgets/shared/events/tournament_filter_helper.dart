@@ -1,3 +1,4 @@
+// Filtra a lista de torneios (pesquisa, categoria, jogo) e abre o modal de detalhes.
 import 'package:flutter/material.dart';
 
 class TournamentFilterHelper {

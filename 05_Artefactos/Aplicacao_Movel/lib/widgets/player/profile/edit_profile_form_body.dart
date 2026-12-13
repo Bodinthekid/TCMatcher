@@ -1,3 +1,4 @@
+// Corpo do formulário de edição do perfil do jogador.
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';

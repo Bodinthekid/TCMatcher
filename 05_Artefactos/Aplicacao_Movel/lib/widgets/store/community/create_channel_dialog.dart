@@ -1,3 +1,4 @@
+// Diálogo para a loja criar um canal (o canal é criado no servidor pelo controller).
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';
@@ -34,6 +35,7 @@ Future<CommunityChannel?> showCreateChannelDialog(BuildContext context) async {
         ElevatedButton(
           onPressed: () {
             final slug = nameCtrl.text.trim().toLowerCase().replaceAll(RegExp(r'\s+'), '-');
+            if (slug.length < 2) return;
             if (slug.isEmpty) return;
             Navigator.pop(
               ctx,
@@ -41,7 +43,7 @@ Future<CommunityChannel?> showCreateChannelDialog(BuildContext context) async {
                 id: '${slug}_${DateTime.now().millisecondsSinceEpoch}',
                 name: slug,
                 topic: topicCtrl.text.trim().isEmpty ? 'Store community channel' : topicCtrl.text.trim(),
-                category: 'TEXT CHANNELS',
+                category: 'Text Channels',
               ),
             );
           },

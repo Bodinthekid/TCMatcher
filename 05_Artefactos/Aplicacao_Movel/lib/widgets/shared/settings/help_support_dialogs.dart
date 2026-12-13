@@ -1,3 +1,4 @@
+// Diálogos das páginas de ajuda (FAQ, contactos, política de privacidade).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

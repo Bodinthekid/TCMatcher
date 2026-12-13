@@ -1,3 +1,5 @@
+// Ecrã de login. Depois de autenticar, abre a área do tipo de conta
+// (MainShell para jogadores, StoreShellScreen para lojas).
 import 'package:flutter/material.dart';
 import '../../controllers/shared/auth_controller.dart';
 import '../../theme/app_colors.dart';
@@ -39,7 +41,7 @@ class _LoginScreenState extends State<LoginScreen> {
     );
     if (!mounted) return;
     if (!success) {
-      return _showError(_authController.errorMessage ?? 'Erro ao efetuar login.');
+      return _showError(_authController.errorMessage ?? 'Login failed.');
     }
 
     final destination = switch (_authController.accountType) {
@@ -47,7 +49,7 @@ class _LoginScreenState extends State<LoginScreen> {
       'PLAYER' => const MainShell(),
       _ => null,
     };
-    if (destination == null) return _showError('Tipo de conta desconhecido.');
+    if (destination == null) return _showError('Unknown account type.');
 
     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => destination));
   }

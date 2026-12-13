@@ -1,3 +1,4 @@
+// Ajuda e suporte do jogador: perguntas frequentes e contactos.
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../widgets/shared/settings/help_support_dialogs.dart';

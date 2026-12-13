@@ -1,3 +1,7 @@
+/**
+ * Ligação ao MySQL: pool de ligações (mysql2/promise) partilhado por todos os models.
+ * As credenciais vêm do .env (DB_HOST, DB_USER, DB_PASSWORD, DB_NAME).
+ */
 const mysql = require('mysql2/promise'); // ⚠️ O '/promise' aqui é obrigatório!
 require('dotenv').config();
 

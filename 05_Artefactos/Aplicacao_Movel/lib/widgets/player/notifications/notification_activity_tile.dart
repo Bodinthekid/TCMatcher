@@ -1,3 +1,4 @@
+// Linha de uma notificação de atividade.
 import 'package:flutter/material.dart';
 import '../../../models/player/notification_item_model.dart';
 import '../../../theme/app_colors.dart';

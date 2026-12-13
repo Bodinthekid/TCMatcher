@@ -1,3 +1,4 @@
+// Cartão de uma estatística do perfil (ex.: vitórias).
 import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 

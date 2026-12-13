@@ -12,11 +12,15 @@ class StoreChannelDetailsScreen extends StatefulWidget {
   final List<CommunityMember> members;
   final List<CommunityMessage> messages;
 
+  /// Só a loja dona da comunidade pode apagar canais.
+  final Future<void> Function()? onDeleteChannel;
+
   const StoreChannelDetailsScreen({
     super.key,
     required this.channel,
     required this.members,
     required this.messages,
+    this.onDeleteChannel,
   });
 
   @override
@@ -35,6 +39,33 @@ class _StoreChannelDetailsScreenState extends State<StoreChannelDetailsScreen>
     super.dispose();
   }
 
+  Future<void> _confirmDelete() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: Text('Delete #${widget.channel.name}?',
+            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+        content: const Text('All messages in this channel will be removed.',
+            style: TextStyle(color: AppColors.textSecondary)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel', style: TextStyle(color: AppColors.textSecondary)),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete', style: TextStyle(color: AppColors.errorRed)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    final onDelete = widget.onDeleteChannel!;
+    Navigator.pop(context);
+    await onDelete();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -47,6 +78,12 @@ class _StoreChannelDetailsScreenState extends State<StoreChannelDetailsScreen>
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
+          if (widget.onDeleteChannel != null)
+            IconButton(
+              tooltip: 'Delete channel',
+              onPressed: _confirmDelete,
+              icon: const Icon(Icons.delete_outline_rounded, color: AppColors.errorRed),
+            ),
           IconButton(
             onPressed: () => setState(() => _isMuted = !_isMuted),
             icon: Icon(

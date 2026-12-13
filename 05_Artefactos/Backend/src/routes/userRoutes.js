@@ -1,3 +1,6 @@
+/**
+ * Rotas dos utilizadores: /api/users (registo, login e foto de perfil).
+ */
 const express = require('express');
 const router = express.Router();
 const userController = require('../controllers/userController');

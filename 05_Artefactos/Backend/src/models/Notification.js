@@ -1,3 +1,6 @@
+/**
+ * Acesso à BD das notificações (criar uma ou várias, listar e marcar como lidas).
+ */
 const db = require('../config/data_base');
 
 const TYPE = Object.freeze({
@@ -46,11 +49,11 @@ const Notification = {
           );
           return res2.insertId;
         } catch (err2) {
-          console.error('Erro ao criar notificação (fallback):', err2.message);
+          console.error('Error creating notification (fallback):', err2.message);
           return null;
         }
       }
-      console.error('Erro ao criar notificação:', err.message);
+      console.error('Error creating notification:', err.message);
       return null;
     }
   },

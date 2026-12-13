@@ -1,3 +1,4 @@
+// Painel de filtros de eventos.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import '../../player/discover/discover_game_filters.dart';

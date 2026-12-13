@@ -1,24 +1,44 @@
+/**
+ * Rotas das lojas: /api/stores (públicas, da própria loja, admin e avaliações).
+ */
 const express = require('express');
-const router = express.Router();
+const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
+const optionalAuth = require('../middleware/optionalAuth');
+const uploadBanner = require('../middleware/uploadBanner');
 const storeController = require('../controllers/storeController');
 
-// GET /api/stores - Lista todas as lojas
-router.get('/', storeController.getAllStores);
+const router = express.Router();
 
-// GET /api/stores/user/:userId - Busca os dados da loja de um utilizador específico
+const storesLimiter = rateLimit({
+  windowMs: 60 * 1000,
+  max: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: 'Too many requests. Please try again in a moment.' },
+});
+router.use(storesLimiter);
+
+// Públicas
+router.get('/', storeController.getAllStores);
+router.get('/nearby', storeController.getNearbyStores);
 router.get('/user/:userId', storeController.getStoreByUserId);
 
-// GET /api/stores/nearby - Pesquisa automática de lojas
-router.get('/nearby', storeController.getNearbyStores);
-
-// POST /api/stores/claim - Reivindicar loja do mapa (protegida por JWT)
-router.post('/claim', auth, storeController.claimStore);
-
-// PUT /api/stores/me - Atualiza os dados da loja do utilizador autenticado (protegida por JWT)
+// Conta de loja (sessão)
+router.get('/me', auth, storeController.getMyStore);
 router.put('/me', auth, storeController.updateMyStore);
+router.post('/me/banner', auth, uploadBanner, storeController.uploadMyBanner);
+router.post('/me/claim', auth, storeController.claimStore);
+router.post('/claim', auth, storeController.claimStore); // compatibilidade
+router.get('/me/players-nearby', auth, storeController.getPlayersNearMyStore);
 
-// GET /api/stores/country - Lista lojas de um país
-//router.get('/country', storeController.getStoresByCountry);
+// Administração (account_type ADMIN)
+router.get('/pending', auth, storeController.getPendingStores);
+router.post('/:userId/approve', auth, storeController.setStoreStatus('approved'));
+router.post('/:userId/reject', auth, storeController.setStoreStatus('rejected'));
+
+// Perfil público e avaliações
+router.get('/:userId/profile', optionalAuth, storeController.getStoreProfile);
+router.post('/:userId/rate', auth, storeController.rateStore);
 
 module.exports = router;

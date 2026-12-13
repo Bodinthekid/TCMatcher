@@ -1,3 +1,4 @@
+// Formulário de edição de um torneio (organizador).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'tournament_form_helpers.dart';

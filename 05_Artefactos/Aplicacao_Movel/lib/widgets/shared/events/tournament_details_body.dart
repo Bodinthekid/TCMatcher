@@ -1,3 +1,4 @@
+// Corpo do modal de detalhes de um torneio.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 import 'tournament_action_buttons.dart';

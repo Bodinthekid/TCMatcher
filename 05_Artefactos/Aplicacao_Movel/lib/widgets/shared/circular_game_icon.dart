@@ -1,3 +1,4 @@
+// Ícone circular de um jogo de cartas.
 import 'package:flutter/material.dart';
 
 class CircularGameIcon extends StatelessWidget {

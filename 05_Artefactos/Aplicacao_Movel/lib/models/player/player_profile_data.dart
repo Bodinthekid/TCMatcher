@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../theme/app_colors.dart';
 import '../../utils/game_visuals.dart';
 import '../shared/favorite_game_option.dart';
+import 'player_stats_models.dart';
 
 class MatchOpponentSummary {
   final int userId;
@@ -36,8 +37,12 @@ class PlayerMatchData {
   final String dateLabel;
   final List<MatchOpponentSummary> unratedOpponents;
 
+  /// Quando a partida terminou (para permitir revanche nas 24 h seguintes).
+  final DateTime? playedAt;
+
   const PlayerMatchData({
     this.matchId,
+    this.playedAt,
     required this.isWin,
     this.isDraw = false,
     required this.opponent,
@@ -73,11 +78,21 @@ class PlayerMatchData {
       isDraw: isDraw,
       opponent: oppNames.isEmpty ? 'Match' : 'vs. ${oppNames.join(', ')}',
       gameFormat: gameFormat,
-      score: isDraw ? 'Draw' : (isWin ? 'Win' : 'Loss'),
+      // "Forfeit" quando EU abandonei (desistência = derrota)
+      score: json['abandoned'] == true
+          ? 'Forfeit'
+          : (isDraw ? 'Draw' : (isWin ? 'Win' : 'Loss')),
       dateLabel: _formatRelativeDate(json['played_at']?.toString()),
       unratedOpponents: unrated,
+      playedAt: DateTime.tryParse('${json['played_at'] ?? ''}')?.toLocal(),
     );
   }
+
+  /// Revanche disponível até 24 h depois do fim da partida.
+  bool get canRematch =>
+      matchId != null &&
+      playedAt != null &&
+      DateTime.now().difference(playedAt!) < const Duration(hours: 24);
 }
 
 class PlayerReviewData {
@@ -176,6 +191,12 @@ class PlayerProfileData {
   final List<PlayerReviewData> reviews;
   final List<PlayerTournamentData> tournaments;
 
+  /// Estatísticas de sempre (geral, por jogo e por formato).
+  final PlayerAllTimeStats allTimeStats;
+
+  /// Nº de partidas que o jogador abandonou (desistências).
+  final int abandonedCount;
+
   const PlayerProfileData({
     required this.key,
     required this.name,
@@ -194,6 +215,8 @@ class PlayerProfileData {
     required this.ratingCount,
     required this.reviews,
     required this.tournaments,
+    this.allTimeStats = const PlayerAllTimeStats(),
+    this.abandonedCount = 0,
   });
 
   factory PlayerProfileData.empty({
@@ -272,6 +295,8 @@ class PlayerProfileData {
       favoriteGameIds: favoriteGameOptionIds(favApiIds),
       weeklyMatches: _parseInt(json['weekly_matches']),
       winRate: _parseInt(json['weekly_win_rate']),
+      allTimeStats: PlayerAllTimeStats.fromJson(json['stats']),
+      abandonedCount: _parseInt(json['abandoned_count']),
       matches: rawMatches
           .whereType<Map>()
           .map((m) => PlayerMatchData.fromApiJson(Map<String, dynamic>.from(m)))

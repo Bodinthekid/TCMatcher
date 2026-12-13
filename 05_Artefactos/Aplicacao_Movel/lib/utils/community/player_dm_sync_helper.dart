@@ -1,3 +1,5 @@
+// Junta as conversas de DM vindas da API com as que já estão no ecrã, sem perder
+// a ordem nem as mensagens já carregadas.
 import '../../models/player/player_community_api_mapper.dart';
 import '../../models/player/player_community_models.dart';
 import '../../utils/community/community_presence_resolver.dart';

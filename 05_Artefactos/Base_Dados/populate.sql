@@ -8,7 +8,7 @@ SET FOREIGN_KEY_CHECKS = 0;
 -- 2. Limpar dados antigos e reiniciar os IDs do Auto_Increment
 TRUNCATE TABLE player_locations;
 TRUNCATE TABLE player_games;
-TRUNCATE TABLE player_profiles;
+TRUNCATE TABLE players;
 TRUNCATE TABLE stores;
 TRUNCATE TABLE users;
 
@@ -31,7 +31,7 @@ INSERT INTO users (id, name, username, email, password, account_type_id, latitud
 (9, 'Coimbra Card Haven',  'coimbracardhaven',  'geral@coimbracards.pt',   'password123', 2, 40.2110, -8.4290);
 
 -- 5. Perfis iniciais dos jogadores de teste (experience_level_id: 2=CASUAL, 3=COMPETITIVE; presence_status_id: 1=ONLINE, 2=AVAILABLE_TO_PLAY)
-INSERT INTO player_profiles (user_id, experience_level_id, presence_status_id, bio) VALUES
+INSERT INTO players (user_id, experience_level_id, presence_status_id, bio) VALUES
 (1, 2, 2, 'Jogador de Commander e Standard no Porto.'),
 (2, 3, 2, 'Focada em torneios de Pokémon TCG e Magic.'),
 (3, 2, 2, 'Sempre disponível para mesas casuais em Lisboa.'),

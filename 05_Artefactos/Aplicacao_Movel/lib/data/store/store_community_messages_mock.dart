@@ -1,3 +1,5 @@
+// Mensagens fictícias da comunidade da loja (protótipo). Já não são usadas: a
+// comunidade da loja vem da API.
 import '../../models/store/store_community_models.dart';
 import '../../theme/app_colors.dart';
 

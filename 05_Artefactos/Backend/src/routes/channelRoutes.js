@@ -1,3 +1,6 @@
+/**
+ * Rotas dos canais: /api/communities/:communityId/channels (e as mensagens de canal).
+ */
 const express = require('express');
 const router = express.Router({ mergeParams: true });
 const channelController = require('../controllers/channelController');

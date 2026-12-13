@@ -1,3 +1,9 @@
+/**
+ * Ponto de entrada da API TCMatcher (Node.js + Express).
+ * - Carrega o .env, ativa JSON e CORS e serve as imagens enviadas em /uploads.
+ * - Regista as rotas de cada área em /api/...
+ * - De 5 em 5 minutos fecha as partidas cujo prazo de 24 h para o resultado expirou.
+ */
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
@@ -40,9 +46,18 @@ app.use('/api/notifications', notificationRoutes);
 
 // Rota de teste básica para verificar se o servidor está vivo
 app.get('/', (req, res) => {
-  res.json({ message: 'API do TCMatcher a funcionar com sucesso!' });
+  res.json({ message: 'TCMatcher API is up and running!' });
 });
 
+// Fecha, a cada 5 minutos, as partidas cujo prazo de 24 h para o resultado já passou
+// (também é feito sempre que alguém abre as suas partidas).
+const { resolveExpiredReports } = require('./src/controllers/matchController');
+setInterval(() => {
+  resolveExpiredReports().catch((error) =>
+    console.error('Error closing result deadlines:', error.message)
+  );
+}, 5 * 60 * 1000);
+
 app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Servidor a correr na porta ${PORT} e acessível na rede local`);
+  console.log(`Server running on port ${PORT} and reachable on the local network`);
 });

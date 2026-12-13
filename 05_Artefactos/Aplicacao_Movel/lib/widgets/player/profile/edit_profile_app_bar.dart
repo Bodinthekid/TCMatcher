@@ -1,3 +1,4 @@
+// Barra superior do ecrã de edição de perfil (fechar / guardar).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
 

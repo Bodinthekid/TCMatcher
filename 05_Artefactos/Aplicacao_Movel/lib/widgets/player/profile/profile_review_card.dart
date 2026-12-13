@@ -1,3 +1,4 @@
+// Cartão de uma avaliação (quem avaliou, estrelas e comentário).
 import 'package:flutter/material.dart';
 import '../../../data/player/mock_player_profiles.dart';
 import '../../../models/player/player_profile_data.dart';

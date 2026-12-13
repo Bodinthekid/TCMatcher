@@ -1,3 +1,7 @@
+/**
+ * Acesso à BD das partidas: criação com participantes, bloqueio para transações,
+ * estados, votos do resultado, avaliações, QR code e chat da mesa.
+ */
 const db = require('../config/data_base');
 
 const STATUS = {
@@ -16,6 +20,7 @@ const PARTICIPANT = {
   ACCEPTED: 2,
   DECLINED: 3,
   LEFT: 4,
+  ABANDONED: 5, // desistência durante a partida ou a votação (conta como derrota)
 };
 
 const ORIGIN = {
@@ -73,7 +78,7 @@ const Match = {
 
   async findUserName(userId, conn = db) {
     const [rows] = await conn.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
-    return rows[0]?.name || 'Um jogador';
+    return rows[0]?.name || 'A player';
   },
 
   async countPlayers(userIds, conn = db) {
@@ -142,14 +147,33 @@ const Match = {
   },
 
   async createWithParticipants(
-    { gameId, formatId, originId, createdBy, isCompetitive, inviteExpiresAt, invitedIds },
+    {
+      gameId,
+      formatId,
+      originId,
+      createdBy,
+      isCompetitive,
+      inviteExpiresAt,
+      invitedIds,
+      rematchOfId = null,
+    },
     conn
   ) {
     const [result] = await conn.query(
       `INSERT INTO matches
-         (game_id, format_id, status_id, origin_id, created_by, is_competitive, invite_expires_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [gameId, formatId, STATUS.PENDING, originId, createdBy, isCompetitive ? 1 : 0, inviteExpiresAt]
+         (game_id, format_id, status_id, origin_id, created_by, is_competitive,
+          invite_expires_at, rematch_of_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        gameId,
+        formatId,
+        STATUS.PENDING,
+        originId,
+        createdBy,
+        isCompetitive ? 1 : 0,
+        inviteExpiresAt,
+        rematchOfId,
+      ]
     );
     const matchId = result.insertId;
 
@@ -167,6 +191,9 @@ const Match = {
   async lockMatch(matchId, conn) {
     const [rows] = await conn.query(
       `SELECT m.id, m.status_id, m.created_by, m.format_id, m.game_id,
+              m.is_competitive, m.report_deadline_at, m.resolved_at, m.origin_id,
+              (m.resolved_at IS NOT NULL AND m.resolved_at > (NOW() - INTERVAL 24 HOUR)) AS resolved_recently,
+              (m.report_deadline_at IS NOT NULL AND m.report_deadline_at < NOW()) AS deadline_passed,
               g.name AS game_name, f.name AS format_name,
               f.min_players, f.max_players
        FROM matches m
@@ -206,7 +233,7 @@ const Match = {
       extra = ', started_at = NOW(), invite_expires_at = NULL';
     } else if (statusId === STATUS.AWAITING_RESULTS) {
       extra = ', finished_at = NOW(), report_deadline_at = DATE_ADD(NOW(), INTERVAL 24 HOUR)';
-    } else if ([STATUS.CANCELLED, STATUS.EXPIRED].includes(statusId)) {
+    } else if ([STATUS.CANCELLED, STATUS.EXPIRED, STATUS.UNCONFIRMED].includes(statusId)) {
       extra = ', resolved_at = NOW()';
     }
     await conn.query(`UPDATE matches SET status_id = ?${extra} WHERE id = ?`, [
@@ -222,6 +249,46 @@ const Match = {
        WHERE match_id = ? AND user_id = ?`,
       [isDraw ? null : winnerId, isDraw ? 1 : 0, matchId, userId]
     );
+  },
+
+  /** Só muda o estado (sem mexer em datas). Ex.: DISPUTED -> AWAITING_RESULTS. */
+  /** Desistência: o jogador sai, fica com derrota e o voto dele é apagado. */
+  async markAbandoned(matchId, userId, conn) {
+    await conn.query(
+      `UPDATE match_participants
+       SET status_id = ?, result_id = ?, abandoned_at = NOW(),
+           reported_winner_id = NULL, reported_draw = 0, reported_at = NULL
+       WHERE match_id = ? AND user_id = ?`,
+      [PARTICIPANT.ABANDONED, RESULT.LOSS, matchId, userId]
+    );
+  },
+
+  /** Anula os votos que davam a vitória a um jogador (ex.: porque ele abandonou). */
+  async clearVotesFor(matchId, winnerId, conn) {
+    await conn.query(
+      `UPDATE match_participants
+       SET reported_winner_id = NULL, reported_draw = 0, reported_at = NULL
+       WHERE match_id = ? AND reported_winner_id = ?`,
+      [matchId, winnerId]
+    );
+  },
+
+  async setStatusOnly(matchId, statusId, conn) {
+    await conn.query('UPDATE matches SET status_id = ? WHERE id = ?', [statusId, matchId]);
+  },
+
+  /** Partidas à espera do resultado (ou em disputa) cujo prazo de 24 h já passou. */
+  async findPastReportDeadline(conn = db, limit = 50) {
+    const [rows] = await conn.query(
+      `SELECT id FROM matches
+       WHERE status_id IN (?, ?)
+         AND report_deadline_at IS NOT NULL
+         AND report_deadline_at < NOW()
+       ORDER BY report_deadline_at ASC
+       LIMIT ?`,
+      [STATUS.AWAITING_RESULTS, STATUS.DISPUTED, limit]
+    );
+    return rows.map((r) => r.id);
   },
 
   async confirmMatchResult(matchId, { winnerId, isDraw, participantIds }, conn) {
@@ -338,6 +405,106 @@ const Match = {
     return result.insertId;
   },
 
+  // ---------------------------------------------------------------------------
+  // QR code: quem mostra o QR cria/abre a partida; quem lê entra (já aceite)
+  // ---------------------------------------------------------------------------
+
+  async setJoinToken(matchId, tokenHash, expiresAt, conn) {
+    await conn.query(
+      'UPDATE matches SET join_token_hash = ?, join_token_expires_at = ? WHERE id = ?',
+      [tokenHash, expiresAt, matchId]
+    );
+  },
+
+  async clearJoinToken(matchId, conn) {
+    await conn.query(
+      'UPDATE matches SET join_token_hash = NULL, join_token_expires_at = NULL WHERE id = ?',
+      [matchId]
+    );
+  },
+
+  /** Partida do QR (bloqueada até ao fim da transação), se o código ainda for válido. */
+  async lockByJoinToken(tokenHash, conn) {
+    const [rows] = await conn.query(
+      `SELECT m.id, m.status_id, m.created_by, m.format_id, m.game_id,
+              g.name AS game_name, f.name AS format_name, f.min_players, f.max_players,
+              (m.join_token_expires_at IS NOT NULL AND m.join_token_expires_at > NOW()) AS token_valid
+       FROM matches m
+       INNER JOIN tcg_games g ON g.id = m.game_id
+       INNER JOIN game_formats f ON f.id = m.format_id
+       WHERE m.join_token_hash = ?
+       FOR UPDATE`,
+      [tokenHash]
+    );
+    return rows[0] || null;
+  },
+
+  /** Entra na partida já como aceite (novo participante ou convidado que estava pendente). */
+  async upsertAcceptedParticipant(matchId, userId, conn) {
+    await conn.query(
+      `INSERT INTO match_participants (match_id, user_id, status_id, joined_at)
+       VALUES (?, ?, ?, NOW())
+       ON DUPLICATE KEY UPDATE status_id = VALUES(status_id), joined_at = NOW()`,
+      [matchId, userId, PARTICIPANT.ACCEPTED]
+    );
+  },
+
+  // ---------------------------------------------------------------------------
+  // Loja sugerida: loja do mapa (OSM) mais perto do ponto médio dos jogadores
+  // ---------------------------------------------------------------------------
+
+  /** Partidas ativas (à espera ou a jogar) com 2+ aceites e ainda sem loja sugerida. */
+  async findNeedingStoreSuggestion(matchIds) {
+    if (!matchIds.length) return [];
+    const [rows] = await db.query(
+      `SELECT m.id
+       FROM matches m
+       WHERE m.id IN (?)
+         AND m.suggested_store_id IS NULL
+         AND m.status_id IN (?, ?)
+         AND (SELECT COUNT(*) FROM match_participants p
+              WHERE p.match_id = m.id AND p.status_id = ?) >= 2`,
+      [matchIds, STATUS.PENDING, STATUS.IN_PROGRESS, PARTICIPANT.ACCEPTED]
+    );
+    return rows.map((r) => r.id);
+  },
+
+  /** Localizações aproximadas (últimas 24 h) dos jogadores aceites da partida. */
+  async findParticipantLocations(matchId) {
+    const [rows] = await db.query(
+      `SELECT pl.lat, pl.lon
+       FROM match_participants mp
+       INNER JOIN player_locations pl ON pl.user_id = mp.user_id
+       WHERE mp.match_id = ?
+         AND mp.status_id = ?
+         AND pl.updated_at > (NOW() - INTERVAL 24 HOUR)`,
+      [matchId, PARTICIPANT.ACCEPTED]
+    );
+    return rows.map((r) => ({ lat: Number(r.lat), lon: Number(r.lon) }));
+  },
+
+  /** Lojas do mapa dentro de uma caixa à volta de um ponto (para escolher a mais perto). */
+  async findStoresAround(lat, lon, radiusM, limit = 300) {
+    const dLat = radiusM / 111320;
+    const cosLat = Math.cos((lat * Math.PI) / 180);
+    const dLon = radiusM / (111320 * (Math.abs(cosLat) < 1e-6 ? 1e-6 : cosLat));
+    const [rows] = await db.query(
+      `SELECT id, name, address, city, lat, lon
+       FROM stores_map
+       WHERE lat BETWEEN ? AND ? AND lon BETWEEN ? AND ?
+       LIMIT ?`,
+      [lat - dLat, lat + dLat, lon - dLon, lon + dLon, limit]
+    );
+    return rows.map((r) => ({ ...r, lat: Number(r.lat), lon: Number(r.lon) }));
+  },
+
+  async setSuggestedStore(matchId, storeId) {
+    await db.query(
+      'UPDATE matches SET suggested_store_id = ? WHERE id = ? AND suggested_store_id IS NULL',
+      [storeId, matchId]
+    );
+  },
+
   async _hydrateMatches(matches, userId) {
     if (!matches.length) return [];
     const matchIds = matches.map((m) => m.id);
@@ -377,13 +544,16 @@ const Match = {
               m.format_id, f.name AS format_name, f.min_players, f.max_players,
               m.is_competitive, m.created_by, m.created_at, m.invite_expires_at,
               m.started_at, m.finished_at, m.report_deadline_at,
-              m.winner_id, m.is_draw, me.status_id AS my_status_id
+              m.winner_id, m.is_draw, me.status_id AS my_status_id,
+              m.suggested_store_id, sm.name AS store_name, sm.address AS store_address,
+              sm.city AS store_city, sm.lat AS store_lat, sm.lon AS store_lon
        FROM matches m
        INNER JOIN match_participants me ON me.match_id = m.id AND me.user_id = ?
        INNER JOIN match_statuses ms ON ms.id = m.status_id
        INNER JOIN match_origins mo ON mo.id = m.origin_id
        INNER JOIN tcg_games g ON g.id = m.game_id
        INNER JOIN game_formats f ON f.id = m.format_id
+       LEFT JOIN stores_map sm ON sm.id = m.suggested_store_id
        WHERE m.id = ?
        LIMIT 1`,
       [userId, matchId]
@@ -399,13 +569,16 @@ const Match = {
               m.format_id, f.name AS format_name, f.min_players, f.max_players,
               m.is_competitive, m.created_by, m.created_at, m.invite_expires_at,
               m.started_at, m.finished_at, m.report_deadline_at,
-              m.winner_id, m.is_draw, me.status_id AS my_status_id
+              m.winner_id, m.is_draw, me.status_id AS my_status_id,
+              m.suggested_store_id, sm.name AS store_name, sm.address AS store_address,
+              sm.city AS store_city, sm.lat AS store_lat, sm.lon AS store_lon
        FROM matches m
        INNER JOIN match_participants me ON me.match_id = m.id AND me.user_id = ?
        INNER JOIN match_statuses ms ON ms.id = m.status_id
        INNER JOIN match_origins mo ON mo.id = m.origin_id
        INNER JOIN tcg_games g ON g.id = m.game_id
        INNER JOIN game_formats f ON f.id = m.format_id
+       LEFT JOIN stores_map sm ON sm.id = m.suggested_store_id
        WHERE m.status_id IN (?, ?, ?, ?)
          AND me.status_id IN (?, ?)
        ORDER BY m.created_at DESC`,

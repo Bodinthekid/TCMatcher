@@ -1,3 +1,4 @@
+// Conversas fictícias (mock) do protótipo inicial. Já não são usadas pela app.
 import '../../models/player/player_community_models.dart';
 import '../../theme/app_colors.dart';
 
