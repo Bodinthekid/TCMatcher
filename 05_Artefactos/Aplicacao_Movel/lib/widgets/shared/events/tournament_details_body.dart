@@ -5,19 +5,23 @@ import 'tournament_action_buttons.dart';
 class TournamentDetailsBody extends StatelessWidget {
   final dynamic tournament;
   final bool isCreator;
+  final bool isFinished;
   final bool isLoading;
   final VoidCallback onEditTap;
   final VoidCallback onDeleteTap;
   final VoidCallback onJoinTap;
+  final VoidCallback? onFinishTap;
 
   const TournamentDetailsBody({
     super.key,
     required this.tournament,
     required this.isCreator,
+    this.isFinished = false,
     required this.isLoading,
     required this.onEditTap,
     required this.onDeleteTap,
     required this.onJoinTap,
+    this.onFinishTap,
   });
 
   String _formatDate() {
@@ -35,7 +39,12 @@ class TournamentDetailsBody extends StatelessWidget {
         children: [
           Icon(icon, color: AppColors.accentCyan, size: 18),
           const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(color: Colors.white70, fontSize: 13))),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.white70, fontSize: 13),
+            ),
+          ),
         ],
       );
 
@@ -49,32 +58,54 @@ class TournamentDetailsBody extends StatelessWidget {
       children: [
         Text(
           (tournament['title'] ?? 'Tournament').toString(),
-          style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 22,
+            fontWeight: FontWeight.bold,
+          ),
         ),
-        const SizedBox(height: 8),
-        Text('Organized by $organizer', style: const TextStyle(color: AppColors.textMuted, fontSize: 13)),
-        const SizedBox(height: 20),
-        _infoRow(Icons.location_on_outlined, (tournament['location_name'] ?? 'Location not specified').toString()),
-        const SizedBox(height: 10),
-        _infoRow(Icons.people_outline, '${tournament['max_slots'] ?? 8} Maximum Player Slots'),
-        const SizedBox(height: 10),
-        _infoRow(Icons.access_time, _formatDate()),
-        const SizedBox(height: 20),
-        const Divider(color: Colors.white10),
-        const SizedBox(height: 10),
-        const Text('Description & Rules', style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold)),
         const SizedBox(height: 8),
         Text(
-          desc.isEmpty ? 'No description provided for this event.' : desc,
-          style: const TextStyle(color: AppColors.textSecondary, fontSize: 13, height: 1.4),
+          'Organized by $organizer',
+          style: const TextStyle(color: AppColors.textMuted, fontSize: 13),
         ),
-        const SizedBox(height: 30),
+        const SizedBox(height: 16),
+        _infoRow(
+          Icons.location_on_outlined,
+          (tournament['location_name'] ?? 'Location not specified').toString(),
+        ),
+        const SizedBox(height: 8),
+        _infoRow(
+          Icons.people_outline,
+          '${tournament['max_slots'] ?? 8} Maximum Player Slots',
+        ),
+        const SizedBox(height: 8),
+        _infoRow(Icons.access_time, _formatDate()),
+        const SizedBox(height: 16),
+        const Divider(color: Colors.white10),
+        const SizedBox(height: 8),
+        const Text(
+          'Description & Rules',
+          style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.bold),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          desc.isEmpty ? 'No description provided for this event.' : desc,
+          style: const TextStyle(
+            color: AppColors.textSecondary,
+            fontSize: 13,
+            height: 1.4,
+          ),
+        ),
+        const SizedBox(height: 20),
         TournamentActionButtons(
           isCreator: isCreator,
+          isFinished: isFinished,
           isLoading: isLoading,
           onEditTap: onEditTap,
           onDeleteTap: onDeleteTap,
           onJoinTap: onJoinTap,
+          onFinishTap: onFinishTap,
         ),
       ],
     );

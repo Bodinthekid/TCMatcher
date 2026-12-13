@@ -1,14 +1,14 @@
-/// Jogador dentro de uma partida.
 class MatchParticipant {
   final int userId;
   final String name;
   final String? username;
   final String? avatarUrl;
-
-  /// INVITED, ACCEPTED, DECLINED ou LEFT.
   final String status;
   final bool isCreator;
   final bool isMe;
+  final int? reportedWinnerId;
+  final bool reportedDraw;
+  final DateTime? reportedAt;
 
   const MatchParticipant({
     required this.userId,
@@ -18,10 +18,15 @@ class MatchParticipant {
     required this.status,
     required this.isCreator,
     required this.isMe,
+    this.reportedWinnerId,
+    this.reportedDraw = false,
+    this.reportedAt,
   });
 
   bool get isAccepted => status == 'ACCEPTED';
   bool get isInvited => status == 'INVITED';
+  bool get hasReported =>
+      reportedAt != null || reportedDraw || reportedWinnerId != null;
 
   factory MatchParticipant.fromJson(Map<String, dynamic> json) {
     final rawUsername = json['username']?.toString().trim();
@@ -33,18 +38,18 @@ class MatchParticipant {
       status: (json['status'] ?? '').toString(),
       isCreator: json['is_creator'] == true,
       isMe: json['is_me'] == true,
+      reportedWinnerId: json['reported_winner_id'] == null
+          ? null
+          : _toInt(json['reported_winner_id']),
+      reportedDraw: json['reported_draw'] == true,
+      reportedAt: _toDate(json['reported_at']),
     );
   }
 }
 
-/// Partida ativa do utilizador (convite pendente ou em andamento).
 class ActiveMatch {
   final int id;
-
-  /// PENDING ou IN_PROGRESS.
   final String status;
-
-  /// CHALLENGE, SEARCH, QR_CODE ou REMATCH.
   final String origin;
   final int gameId;
   final String gameName;
@@ -54,11 +59,14 @@ class ActiveMatch {
   final int maxPlayers;
   final bool isCompetitive;
   final bool isCreator;
-
-  /// INVITED (ainda não respondi) ou ACCEPTED.
   final String myStatus;
   final DateTime? inviteExpiresAt;
   final DateTime? startedAt;
+  final DateTime? finishedAt;
+  final DateTime? reportDeadlineAt;
+  final int? winnerId;
+  final bool isDraw;
+  final List<int> ratedUserIds;
   final List<MatchParticipant> participants;
 
   const ActiveMatch({
@@ -76,23 +84,50 @@ class ActiveMatch {
     required this.myStatus,
     required this.inviteExpiresAt,
     required this.startedAt,
+    this.finishedAt,
+    this.reportDeadlineAt,
+    this.winnerId,
+    this.isDraw = false,
+    this.ratedUserIds = const [],
     required this.participants,
   });
 
   bool get isPending => status == 'PENDING';
   bool get isInProgress => status == 'IN_PROGRESS';
+  bool get isAwaitingResults => status == 'AWAITING_RESULTS';
+  bool get isDisputed => status == 'DISPUTED';
+  bool get isConfirmed => status == 'CONFIRMED';
+  bool get isAwaitingConfirmation => isAwaitingResults || isDisputed;
 
-  /// Convite que recebi e ainda não respondi.
   bool get isIncomingInvite => isPending && myStatus == 'INVITED';
 
-  /// Jogadores ainda na partida (aceites ou à espera de resposta).
   List<MatchParticipant> get activeParticipants =>
       participants.where((p) => p.isAccepted || p.isInvited).toList();
+
+  List<MatchParticipant> get acceptedParticipants =>
+      participants.where((p) => p.isAccepted).toList();
 
   List<MatchParticipant> get others =>
       activeParticipants.where((p) => !p.isMe).toList();
 
-  int get acceptedCount => participants.where((p) => p.isAccepted).length;
+  List<MatchParticipant> get acceptedOthers =>
+      acceptedParticipants.where((p) => !p.isMe).toList();
+
+  List<MatchParticipant> get unratedOpponents =>
+      acceptedOthers.where((p) => !ratedUserIds.contains(p.userId)).toList();
+
+  MatchParticipant? get myParticipant =>
+      participants.where((p) => p.isMe).firstOrNull;
+
+  bool get hasMyVote => myParticipant?.hasReported ?? false;
+
+  int get votedCount =>
+      acceptedParticipants.where((p) => p.hasReported).length;
+
+  bool get needsMyConfirmation =>
+      isAwaitingConfirmation && myStatus == 'ACCEPTED' && (!hasMyVote || isDisputed);
+
+  int get acceptedCount => acceptedParticipants.length;
 
   MatchParticipant? get creator =>
       participants.where((p) => p.isCreator).firstOrNull;
@@ -106,10 +141,14 @@ class ActiveMatch {
   String get styleLabel => isCompetitive ? 'Competitive' : 'Casual';
 
   factory ActiveMatch.fromJson(Map<String, dynamic> json) {
-    final game = json['game'] is Map ? Map<String, dynamic>.from(json['game']) : const <String, dynamic>{};
-    final format =
-        json['format'] is Map ? Map<String, dynamic>.from(json['format']) : const <String, dynamic>{};
+    final game = json['game'] is Map
+        ? Map<String, dynamic>.from(json['game'])
+        : const <String, dynamic>{};
+    final format = json['format'] is Map
+        ? Map<String, dynamic>.from(json['format'])
+        : const <String, dynamic>{};
     final rawParticipants = json['participants'];
+    final rawRated = json['rated_user_ids'];
 
     return ActiveMatch(
       id: _toInt(json['id']),
@@ -126,6 +165,13 @@ class ActiveMatch {
       myStatus: (json['my_status'] ?? '').toString(),
       inviteExpiresAt: _toDate(json['invite_expires_at']),
       startedAt: _toDate(json['started_at']),
+      finishedAt: _toDate(json['finished_at']),
+      reportDeadlineAt: _toDate(json['report_deadline_at']),
+      winnerId: json['winner_id'] == null ? null : _toInt(json['winner_id']),
+      isDraw: json['is_draw'] == true,
+      ratedUserIds: rawRated is List
+          ? rawRated.map((e) => _toInt(e)).where((id) => id > 0).toList()
+          : const [],
       participants: rawParticipants is List
           ? rawParticipants
               .whereType<Map>()

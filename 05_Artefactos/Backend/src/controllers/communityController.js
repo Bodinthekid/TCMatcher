@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const db = require('../config/data_base');
 const Community = require('../models/Community');
+const Notification = require('../models/Notification');
 
 // GET /api/communities (suporta ?mine=true ou ?joined=true)
 exports.listCommunities = async (req, res) => {
@@ -104,8 +105,21 @@ exports.joinCommunity = async (req, res) => {
       return res.status(404).json({ message: 'Comunidade não encontrada.' });
     }
 
-    await Community.addMember(communityId, userId, 'MEMBER');
+    const added = await Community.addMember(communityId, userId, 'MEMBER');
     const updated = await Community.findById(communityId, userId);
+
+    if (added > 0 && Number(community.owner_id) !== userId) {
+      const [uRows] = await db.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
+      const memberName = uRows[0]?.name || 'Um jogador';
+      await Notification.create({
+        userId: community.owner_id,
+        typeId: Notification.TYPE.GENERAL,
+        title: 'Novo membro na comunidade',
+        subtitle: `${memberName} entrou em "${community.name}".`,
+        actionType: 'COMMUNITY_JOINED',
+        referenceId: communityId,
+      });
+    }
 
     return res.status(200).json({
       success: true,

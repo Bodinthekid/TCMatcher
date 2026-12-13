@@ -1,8 +1,9 @@
 const Match = require('../models/Match');
+const Notification = require('../models/Notification');
+const PlayerStats = require('../models/PlayerStats');
 
 const { STATUS, PARTICIPANT, ORIGIN } = Match;
 
-// Limites anti-spam
 const MAX_CREATED_PER_HOUR = 10;
 const MAX_PENDING_CREATED = 3;
 
@@ -19,14 +20,10 @@ function toPositiveInt(raw) {
   return Number.isInteger(n) && n > 0 ? n : null;
 }
 
-/**
- * Prazo para os convidados responderem, de acordo com o horário escolhido:
- *  now = 30 min · in30Min = 1h30 · tonight = fim do dia · thisWeekend = fim de domingo.
- * Nunca menos de 1 hora para "tonight"/"thisWeekend".
- */
 function computeInviteExpiry(startTime, now = new Date()) {
   const plusMinutes = (min) => new Date(now.getTime() + min * 60 * 1000);
-  const atLeastOneHour = (date) => (date.getTime() - now.getTime() < 3600 * 1000 ? plusMinutes(60) : date);
+  const atLeastOneHour = (date) =>
+    date.getTime() - now.getTime() < 3600 * 1000 ? plusMinutes(60) : date;
 
   switch (startTime) {
     case 'in30Min':
@@ -38,7 +35,7 @@ function computeInviteExpiry(startTime, now = new Date()) {
     }
     case 'thisWeekend': {
       const end = new Date(now);
-      const daysToSunday = (7 - end.getDay()) % 7; // 0 = domingo
+      const daysToSunday = (7 - end.getDay()) % 7;
       end.setDate(end.getDate() + daysToSunday);
       end.setHours(23, 59, 0, 0);
       return atLeastOneHour(end);
@@ -49,7 +46,6 @@ function computeInviteExpiry(startTime, now = new Date()) {
   }
 }
 
-/** Valida o corpo de POST /api/matches (sem tocar na base de dados). */
 function parseCreateBody(body, currentUserId) {
   const formatId = toPositiveInt(body?.format_id);
   if (!formatId) throw new HttpError(400, 'Escolhe um formato.');
@@ -87,7 +83,6 @@ function sendError(res, error, context) {
   return res.status(500).json({ message: 'Erro interno nas partidas.' });
 }
 
-// Corre `work(conn)` numa transação e devolve o resultado
 async function inTransaction(work) {
   const conn = await Match.getConnection();
   try {
@@ -103,8 +98,20 @@ async function inTransaction(work) {
   }
 }
 
-// Formata uma partida para o app
 function toApiMatch(m, currentUserId) {
+  const participants = (m.participants || []).map((p) => ({
+    user_id: Number(p.user_id),
+    name: p.name,
+    username: p.username ?? null,
+    avatar_url: p.avatar_url ?? null,
+    status: p.status_code,
+    is_creator: Number(p.user_id) === Number(m.created_by),
+    is_me: Number(p.user_id) === Number(currentUserId),
+    reported_winner_id: p.reported_winner_id ? Number(p.reported_winner_id) : null,
+    reported_draw: Boolean(p.reported_draw),
+    reported_at: p.reported_at ?? null,
+  }));
+
   return {
     id: m.id,
     status: m.status_code,
@@ -117,30 +124,21 @@ function toApiMatch(m, currentUserId) {
       max_players: m.max_players,
     },
     is_competitive: Boolean(m.is_competitive),
-    created_by: m.created_by,
-    is_creator: m.created_by === currentUserId,
+    created_by: Number(m.created_by),
+    is_creator: Number(m.created_by) === Number(currentUserId),
     my_status: m.my_status_id === PARTICIPANT.INVITED ? 'INVITED' : 'ACCEPTED',
     created_at: m.created_at,
     invite_expires_at: m.invite_expires_at,
     started_at: m.started_at,
-    participants: m.participants.map((p) => ({
-      user_id: p.user_id,
-      name: p.name,
-      username: p.username,
-      avatar_url: p.avatar_url,
-      status: p.status_code,
-      is_creator: p.user_id === m.created_by,
-      is_me: p.user_id === currentUserId,
-    })),
+    finished_at: m.finished_at ?? null,
+    report_deadline_at: m.report_deadline_at ?? null,
+    winner_id: m.winner_id ? Number(m.winner_id) : null,
+    is_draw: Boolean(m.is_draw),
+    rated_user_ids: m.rated_user_ids || [],
+    participants,
   };
 }
 
-/**
- * POST /api/matches
- * Body: { format_id, invited_user_ids: [..], origin: 'CHALLENGE'|'SEARCH',
- *         play_style: 'casual'|'competitive', start_time: 'now'|'in30Min'|'tonight'|'thisWeekend' }
- * Cria a partida (quem cria já aceitou) e envia os convites.
- */
 exports.createMatch = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -192,7 +190,7 @@ exports.createMatch = async (req, res) => {
         );
       }
 
-      return Match.createWithParticipants(
+      const createdId = await Match.createWithParticipants(
         {
           gameId: format.game_id,
           formatId: format.id,
@@ -204,6 +202,22 @@ exports.createMatch = async (req, res) => {
         },
         conn
       );
+
+      const creatorName = await Match.findUserName(userId, conn);
+      const isTable = input.invitedIds.length > 1;
+      await Notification.createMany(
+        input.invitedIds.map((targetId) => ({
+          userId: targetId,
+          typeId: Notification.TYPE.MATCH,
+          title: isTable ? 'Convite para mesa' : 'Novo desafio de partida',
+          subtitle: `${creatorName} convidou-te para ${format.game_name} · ${format.name}`,
+          actionType: 'MATCH_INVITE',
+          referenceId: createdId,
+        })),
+        conn
+      );
+
+      return createdId;
     });
 
     return res.status(201).json({ success: true, match_id: matchId });
@@ -212,10 +226,6 @@ exports.createMatch = async (req, res) => {
   }
 };
 
-/**
- * GET /api/matches/active
- * Convites recebidos/enviados e partidas em andamento do utilizador.
- */
 exports.getMyActiveMatches = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -230,14 +240,28 @@ exports.getMyActiveMatches = async (req, res) => {
   }
 };
 
-// Carrega e bloqueia a partida, garantindo que o utilizador participa nela
+exports.getMatchById = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+    const match = await Match.findByIdForUser(matchId, userId);
+    if (!match) throw new HttpError(404, 'Partida não encontrada.');
+    return res.status(200).json({
+      success: true,
+      match: toApiMatch(match, userId),
+    });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao obter partida');
+  }
+};
+
 async function loadForAction(conn, matchId, userId) {
   await Match.expireStale(conn);
   const match = await Match.lockMatch(matchId, conn);
   if (!match) throw new HttpError(404, 'Partida não encontrada.');
 
   const participants = await Match.findParticipants(matchId, conn);
-  const me = participants.find((p) => p.user_id === userId);
+  const me = participants.find((p) => Number(p.user_id) === Number(userId));
   if (!me) throw new HttpError(404, 'Partida não encontrada.');
 
   const accepted = participants.filter((p) => p.status_id === PARTICIPANT.ACCEPTED);
@@ -251,7 +275,6 @@ function matchIdFrom(req) {
   return id;
 }
 
-/** POST /api/matches/:id/accept — aceitar um convite. */
 exports.acceptMatch = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -270,6 +293,18 @@ exports.acceptMatch = async (req, res) => {
         throw new HttpError(409, 'A mesa já está cheia.', 'TABLE_FULL');
       }
       await Match.setParticipantStatus(matchId, userId, PARTICIPANT.ACCEPTED, conn);
+
+      await Notification.create(
+        {
+          userId: match.created_by,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Convite aceite',
+          subtitle: `${me.name} aceitou a partida de ${match.game_name} · ${match.format_name}.`,
+          actionType: 'MATCH_ACCEPTED',
+          referenceId: matchId,
+        },
+        conn
+      );
     });
 
     return res.status(200).json({ success: true });
@@ -278,10 +313,6 @@ exports.acceptMatch = async (req, res) => {
   }
 };
 
-/**
- * POST /api/matches/:id/decline — recusar o convite ou sair antes de começar.
- * Se deixarem de haver jogadores suficientes, a partida é cancelada.
- */
 exports.declineMatch = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -292,16 +323,27 @@ exports.declineMatch = async (req, res) => {
       if (match.status_id !== STATUS.PENDING) {
         throw new HttpError(409, 'Só podes sair antes de a partida começar.', 'NOT_PENDING');
       }
-      if (match.created_by === userId) {
+      if (Number(match.created_by) === userId) {
         throw new HttpError(400, 'Criaste esta partida: usa "Cancel".');
       }
       if (![PARTICIPANT.INVITED, PARTICIPANT.ACCEPTED].includes(me.status_id)) return false;
 
-      const nextStatus =
-        me.status_id === PARTICIPANT.INVITED ? PARTICIPANT.DECLINED : PARTICIPANT.LEFT;
+      const wasInvited = me.status_id === PARTICIPANT.INVITED;
+      const nextStatus = wasInvited ? PARTICIPANT.DECLINED : PARTICIPANT.LEFT;
       await Match.setParticipantStatus(matchId, userId, nextStatus, conn);
 
-      // Jogadores que ainda podem jogar (aceites + à espera de resposta), sem mim
+      await Notification.create(
+        {
+          userId: match.created_by,
+          typeId: Notification.TYPE.MATCH,
+          title: wasInvited ? 'Convite recusado' : 'Jogador saiu da mesa',
+          subtitle: `${me.name} ${wasInvited ? 'recusou' : 'saiu de'} ${match.game_name} · ${match.format_name}.`,
+          actionType: 'MATCH_DECLINED',
+          referenceId: matchId,
+        },
+        conn
+      );
+
       const stillPossible = accepted.length + invited.length - 1;
       if (stillPossible < match.min_players) {
         await Match.setMatchStatus(matchId, STATUS.CANCELLED, conn);
@@ -316,10 +358,6 @@ exports.declineMatch = async (req, res) => {
   }
 };
 
-/**
- * POST /api/matches/:id/start — quem criou começa a partida
- * (precisa do mínimo de jogadores aceites; quem não respondeu fica de fora).
- */
 exports.startMatch = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -327,7 +365,7 @@ exports.startMatch = async (req, res) => {
 
     await inTransaction(async (conn) => {
       const { match, accepted } = await loadForAction(conn, matchId, userId);
-      if (match.created_by !== userId) {
+      if (Number(match.created_by) !== userId) {
         throw new HttpError(403, 'Só quem criou a partida a pode começar.');
       }
       if (match.status_id !== STATUS.PENDING) {
@@ -355,6 +393,19 @@ exports.startMatch = async (req, res) => {
 
       await Match.dropUnansweredInvites(matchId, conn);
       await Match.setMatchStatus(matchId, STATUS.IN_PROGRESS, conn);
+
+      const others = accepted.filter((p) => Number(p.user_id) !== userId);
+      await Notification.createMany(
+        others.map((p) => ({
+          userId: p.user_id,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Partida iniciada!',
+          subtitle: `A tua partida de ${match.game_name} · ${match.format_name} começou.`,
+          actionType: 'MATCH_STARTED',
+          referenceId: matchId,
+        })),
+        conn
+      );
     });
 
     return res.status(200).json({ success: true });
@@ -364,23 +415,275 @@ exports.startMatch = async (req, res) => {
 };
 
 /**
- * POST /api/matches/:id/cancel — quem criou cancela (à espera ou em andamento).
- * (Na etapa dos resultados, uma partida em andamento passa a terminar com "Finish".)
+ * POST /api/matches/:id/finish
+ * Qualquer participante aceite pode terminar uma partida IN_PROGRESS.
+ * Muda para AWAITING_RESULTS e notifica TODOS os participantes para confirmarem o vencedor.
  */
+exports.finishMatch = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+
+    await inTransaction(async (conn) => {
+      const { match, me, accepted } = await loadForAction(conn, matchId, userId);
+      if (me.status_id !== PARTICIPANT.ACCEPTED) {
+        throw new HttpError(403, 'Só participantes da partida a podem terminar.');
+      }
+      if (match.status_id !== STATUS.IN_PROGRESS) {
+        throw new HttpError(409, 'Só podes terminar uma partida em andamento.', 'NOT_IN_PROGRESS');
+      }
+
+      await Match.setMatchStatus(matchId, STATUS.AWAITING_RESULTS, conn);
+
+      await Notification.createMany(
+        accepted.map((p) => ({
+          userId: p.user_id,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Confirma o vencedor da partida',
+          subtitle: `${match.game_name} · ${match.format_name} terminou. Toca para confirmar o vencedor.`,
+          actionType: 'CONFIRM_MATCH',
+          referenceId: matchId,
+        })),
+        conn
+      );
+    });
+
+    const updated = await Match.findByIdForUser(matchId, userId);
+    return res.status(200).json({
+      success: true,
+      match: updated ? toApiMatch(updated, userId) : null,
+    });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao terminar partida');
+  }
+};
+
+/**
+ * POST /api/matches/:id/report
+ * Body: { winner_id: number | null, is_draw: boolean }
+ * Cada participante confirma o vencedor (ou empate). Se TODOS confirmarem o mesmo
+ * resultado, a partida fica CONFIRMED, as estatísticas semanais são recalculadas e
+ * persistidas no perfil, e todos recebem notificação para avaliar os oponentes.
+ */
+exports.reportResult = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+    const isDraw = req.body?.is_draw === true;
+    const winnerId = isDraw ? null : toPositiveInt(req.body?.winner_id);
+
+    if (!isDraw && !winnerId) {
+      throw new HttpError(400, 'Seleciona o vencedor ou marca como empate.');
+    }
+
+    const outcome = await inTransaction(async (conn) => {
+      const { match, me, accepted } = await loadForAction(conn, matchId, userId);
+      if (me.status_id !== PARTICIPANT.ACCEPTED) {
+        throw new HttpError(403, 'Só participantes podem confirmar o resultado.');
+      }
+      if (![STATUS.AWAITING_RESULTS, STATUS.DISPUTED].includes(match.status_id)) {
+        throw new HttpError(409, 'Esta partida não está à espera de confirmação.', 'NOT_AWAITING');
+      }
+
+      const acceptedIds = accepted.map((p) => Number(p.user_id));
+      if (!isDraw && !acceptedIds.includes(winnerId)) {
+        throw new HttpError(400, 'O vencedor escolhido não participou nesta partida.');
+      }
+
+      await Match.setParticipantReport(matchId, userId, { winnerId, isDraw }, conn);
+
+      // Re-lê os votos de todos os participantes aceites
+      const refreshed = await Match.findParticipants(matchId, conn);
+      const acceptedVotes = refreshed.filter((p) => p.status_id === PARTICIPANT.ACCEPTED);
+      const allVoted = acceptedVotes.every((p) => p.reported_at !== null);
+
+      if (!allVoted) {
+        return { matchStatus: 'AWAITING_RESULTS' };
+      }
+
+      const voteKeys = new Set(
+        acceptedVotes.map((p) =>
+          p.reported_draw ? 'DRAW' : `W:${Number(p.reported_winner_id)}`
+        )
+      );
+
+      if (voteKeys.size === 1) {
+        const agreedDraw = Boolean(acceptedVotes[0].reported_draw);
+        const agreedWinnerId = agreedDraw ? null : Number(acceptedVotes[0].reported_winner_id);
+
+        await Match.confirmMatchResult(
+          matchId,
+          { winnerId: agreedWinnerId, isDraw: agreedDraw, participantIds: acceptedIds },
+          conn
+        );
+
+        // Atualiza e persiste permanentemente as estatísticas semanais de cada jogador
+        for (const uid of acceptedIds) {
+          await PlayerStats.syncWeeklyStats(uid, conn);
+        }
+
+        const winnerName = agreedDraw
+          ? 'Empate'
+          : (acceptedVotes.find((p) => Number(p.user_id) === agreedWinnerId)?.name || 'Vencedor');
+
+        await Notification.createMany(
+          acceptedIds.map((uid) => ({
+            userId: uid,
+            typeId: Notification.TYPE.MATCH,
+            title: 'Resultado confirmado! Avalia o teu oponente',
+            subtitle: agreedDraw
+              ? `${match.game_name} · ${match.format_name} terminou empatada. Toca para avaliar.`
+              : `Vencedor: ${winnerName} (${match.game_name} · ${match.format_name}). Toca para avaliar.`,
+            actionType: 'RATE_MATCH',
+            referenceId: matchId,
+          })),
+          conn
+        );
+
+        return { matchStatus: 'CONFIRMED' };
+      }
+
+      // Desacordo entre votos -> DISPUTED
+      await Match.setMatchStatus(matchId, STATUS.DISPUTED, conn);
+      await Notification.createMany(
+        acceptedIds.map((uid) => ({
+          userId: uid,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Resultado em disputa',
+          subtitle: `Os votos em ${match.game_name} · ${match.format_name} não coincidiram. Confirma novamente.`,
+          actionType: 'CONFIRM_MATCH',
+          referenceId: matchId,
+        })),
+        conn
+      );
+
+      return { matchStatus: 'DISPUTED' };
+    });
+
+    const updated = await Match.findByIdForUser(matchId, userId);
+    return res.status(200).json({
+      success: true,
+      match_status: outcome.matchStatus,
+      match: updated ? toApiMatch(updated, userId) : null,
+    });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao confirmar resultado');
+  }
+};
+
+/**
+ * POST /api/matches/:id/rate
+ * Body: { rated_id, stars (0-5), comment } OU { ratings: [{ rated_id, stars, comment }] }
+ */
+exports.rateMatch = async (req, res) => {
+  try {
+    const userId = Number(req.user.id);
+    const matchId = matchIdFrom(req);
+
+    const rawList = Array.isArray(req.body?.ratings)
+      ? req.body.ratings
+      : [
+          {
+            rated_id: req.body?.rated_id,
+            stars: req.body?.stars,
+            comment: req.body?.comment,
+          },
+        ];
+
+    if (!rawList.length) {
+      throw new HttpError(400, 'Envia pelo menos uma avaliação.');
+    }
+
+    const parsedRatings = rawList.map((item) => {
+      const ratedId = toPositiveInt(item?.rated_id);
+      const stars = Number(item?.stars);
+      const comment = typeof item?.comment === 'string' ? item.comment.trim() : '';
+      if (!ratedId || ratedId === userId) {
+        throw new HttpError(400, 'Oponente inválido para avaliação.');
+      }
+      if (!Number.isInteger(stars) || stars < 0 || stars > 5) {
+        throw new HttpError(400, 'A avaliação deve ser entre 0 e 5 estrelas.');
+      }
+      if (comment.length > 300) {
+        throw new HttpError(400, 'O comentário não pode exceder 300 carateres.');
+      }
+      return { ratedId, stars, comment };
+    });
+
+    await inTransaction(async (conn) => {
+      const { match, me, accepted } = await loadForAction(conn, matchId, userId);
+      if (me.status_id !== PARTICIPANT.ACCEPTED) {
+        throw new HttpError(403, 'Só participantes podem avaliar esta partida.');
+      }
+      if (match.status_id !== STATUS.CONFIRMED) {
+        throw new HttpError(409, 'Só podes avaliar após o resultado ser confirmado.');
+      }
+
+      const acceptedIds = new Set(accepted.map((p) => Number(p.user_id)));
+      for (const r of parsedRatings) {
+        if (!acceptedIds.has(r.ratedId)) {
+          throw new HttpError(400, 'O jogador avaliado não participou nesta partida.');
+        }
+        await Match.upsertRating(
+          {
+            matchId,
+            raterId: userId,
+            ratedId: r.ratedId,
+            stars: r.stars,
+            comment: r.comment,
+          },
+          conn
+        );
+
+        await Notification.create(
+          {
+            userId: r.ratedId,
+            typeId: Notification.TYPE.REVIEW,
+            title: `${me.name} avaliou-te (${r.stars}/5 ★)`,
+            subtitle: r.comment
+              ? r.comment
+              : `Nova avaliação após ${match.game_name} · ${match.format_name}.`,
+            actionType: 'NEW_REVIEW',
+            referenceId: matchId,
+          },
+          conn
+        );
+      }
+    });
+
+    return res.status(200).json({ success: true });
+  } catch (error) {
+    return sendError(res, error, 'Erro ao avaliar oponente');
+  }
+};
+
 exports.cancelMatch = async (req, res) => {
   try {
     const userId = Number(req.user.id);
     const matchId = matchIdFrom(req);
 
     await inTransaction(async (conn) => {
-      const { match } = await loadForAction(conn, matchId, userId);
-      if (match.created_by !== userId) {
+      const { match, me, accepted, invited } = await loadForAction(conn, matchId, userId);
+      if (Number(match.created_by) !== userId) {
         throw new HttpError(403, 'Só quem criou a partida a pode cancelar.');
       }
       if (![STATUS.PENDING, STATUS.IN_PROGRESS].includes(match.status_id)) {
         throw new HttpError(409, 'Esta partida já terminou.', 'NOT_ACTIVE');
       }
       await Match.setMatchStatus(matchId, STATUS.CANCELLED, conn);
+
+      const others = [...accepted, ...invited].filter((p) => Number(p.user_id) !== userId);
+      await Notification.createMany(
+        others.map((p) => ({
+          userId: p.user_id,
+          typeId: Notification.TYPE.MATCH,
+          title: 'Partida cancelada',
+          subtitle: `${me.name} cancelou ${match.game_name} · ${match.format_name}.`,
+          actionType: 'MATCH_CANCELLED',
+          referenceId: matchId,
+        })),
+        conn
+      );
     });
 
     return res.status(200).json({ success: true });
@@ -391,10 +694,6 @@ exports.cancelMatch = async (req, res) => {
 
 const MAX_CHAT_MESSAGE_LENGTH = 1000;
 
-/**
- * GET /api/matches/:id/messages?after_id=123
- * Mensagens do chat da mesa (só para quem aceitou). `after_id` devolve só as novas.
- */
 exports.getChatMessages = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -417,10 +716,6 @@ exports.getChatMessages = async (req, res) => {
   }
 };
 
-/**
- * POST /api/matches/:id/messages  Body: { content }
- * Envia uma mensagem para o chat da mesa (enquanto a partida está ativa).
- */
 exports.sendChatMessage = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -444,5 +739,4 @@ exports.sendChatMessage = async (req, res) => {
   }
 };
 
-// Exportado só para testes
 exports._internal = { computeInviteExpiry, parseCreateBody, HttpError };

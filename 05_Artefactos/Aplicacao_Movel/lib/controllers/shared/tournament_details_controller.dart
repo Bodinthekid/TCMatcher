@@ -10,13 +10,22 @@ class TournamentDetailsController extends ChangeNotifier {
 
   bool isEditing = false;
   bool isLoading = false;
+  late bool isFinished;
 
-  TournamentDetailsController({required this.tournament, required this.currentUserId})
-      : titleController = TextEditingController(text: tournament['title'] ?? ''),
-        locationController = TextEditingController(text: tournament['location_name'] ?? ''),
-        descriptionController = TextEditingController(text: tournament['description'] ?? '');
+  TournamentDetailsController({
+    required this.tournament,
+    required this.currentUserId,
+  })  : titleController = TextEditingController(text: tournament['title'] ?? ''),
+        locationController =
+            TextEditingController(text: tournament['location_name'] ?? ''),
+        descriptionController =
+            TextEditingController(text: tournament['description'] ?? ''),
+        isFinished =
+            (tournament['status'] ?? 'OPEN').toString().toUpperCase() ==
+                'FINISHED';
 
-  bool get isCreator => tournament['organizer_id']?.toString() == currentUserId.toString();
+  bool get isCreator =>
+      tournament['organizer_id']?.toString() == currentUserId.toString();
 
   void setEditing(bool value) {
     isEditing = value;
@@ -24,9 +33,13 @@ class TournamentDetailsController extends ChangeNotifier {
   }
 
   Future<bool> joinTournament() async {
+    if (isFinished) return false;
     isLoading = true;
     notifyListeners();
-    final ok = await TournamentController.joinTournament(tournament['id'], currentUserId);
+    final ok = await TournamentController.joinTournament(
+      tournament['id'],
+      currentUserId,
+    );
     isLoading = false;
     notifyListeners();
     return ok;
@@ -47,7 +60,23 @@ class TournamentDetailsController extends ChangeNotifier {
     return ok;
   }
 
-  Future<bool> deleteTournament() => TournamentController.deleteTournament(tournament['id']);
+  Future<({bool success, String? message})> finishTournament(
+    List<Map<String, dynamic>> placements,
+  ) async {
+    isLoading = true;
+    notifyListeners();
+    final res = await TournamentController.finishTournament(
+      tournamentId: tournament['id'],
+      placements: placements,
+    );
+    isLoading = false;
+    if (res.success) isFinished = true;
+    notifyListeners();
+    return res;
+  }
+
+  Future<bool> deleteTournament() =>
+      TournamentController.deleteTournament(tournament['id']);
 
   @override
   void dispose() {

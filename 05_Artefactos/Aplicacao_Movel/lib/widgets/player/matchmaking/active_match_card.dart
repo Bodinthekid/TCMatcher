@@ -7,8 +7,8 @@ import '../../../utils/game_visuals.dart';
 import '../../shared/fit_label.dart';
 import '../../shared/open_direct_message.dart';
 import '../../shared/shared_widgets.dart';
+import 'confirm_match_result_sheet.dart';
 
-/// Cartão de uma partida ativa: convite recebido, convite enviado ou em andamento.
 class ActiveMatchCard extends StatelessWidget {
   final ActiveMatch match;
   final MatchController controller;
@@ -16,7 +16,6 @@ class ActiveMatchCard extends StatelessWidget {
   const ActiveMatchCard({super.key, required this.match, required this.controller});
 
   static String _two(int n) => n.toString().padLeft(2, '0');
-
   static String _clock(DateTime d) => '${_two(d.hour)}:${_two(d.minute)}';
 
   String? get _expiryText {
@@ -36,6 +35,14 @@ class ActiveMatchCard extends StatelessWidget {
 
   String get _headline {
     final creatorName = match.creator?.name ?? 'Someone';
+    if (match.isDisputed) {
+      return 'Result disputed · ${match.votedCount}/${match.acceptedCount} voted';
+    }
+    if (match.isAwaitingResults) {
+      return match.hasMyVote
+          ? 'Waiting for others to confirm · ${match.votedCount}/${match.acceptedCount}'
+          : 'Match finished · Confirm the winner';
+    }
     if (match.isInProgress) {
       final started = match.startedAt;
       return started == null ? 'Match in progress' : 'In progress since ${_clock(started)}';
@@ -50,7 +57,7 @@ class ActiveMatchCard extends StatelessWidget {
           ? 'Ready to start · ${match.acceptedCount}/${match.activeParticipants.length} accepted'
           : 'Waiting for players · ${match.acceptedCount}/${match.activeParticipants.length} accepted';
     }
-    return 'You\'re in · waiting for $creatorName to start';
+    return "You're in · waiting for $creatorName to start";
   }
 
   Future<void> _run(
@@ -67,6 +74,39 @@ class ActiveMatchCard extends StatelessWidget {
     }
   }
 
+  Future<void> _finishMatch(BuildContext context) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surface,
+        title: const Text('Finish match?', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'All participants will receive a notification to confirm the winner.',
+          style: TextStyle(color: AppColors.textSecondary),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Not yet')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: AppColors.primaryPurple),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Finish match', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !context.mounted) return;
+
+    final res = await controller.finish(match.id);
+    if (!context.mounted) return;
+    if (res.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.error!)));
+      return;
+    }
+    if (res.match != null) {
+      await showConfirmMatchResultSheet(context: context, match: res.match!);
+    }
+  }
+
   Future<void> _confirmCancel(BuildContext context) async {
     final ok = await showDialog<bool>(
       context: context,
@@ -75,7 +115,7 @@ class ActiveMatchCard extends StatelessWidget {
         title: const Text('Cancel match?', style: TextStyle(color: Colors.white)),
         content: Text(
           match.isInProgress
-              ? 'The match will not count for anyone\'s stats.'
+              ? "The match will not count for anyone's stats."
               : 'All invites for this match will be cancelled.',
           style: const TextStyle(color: AppColors.textSecondary),
         ),
@@ -103,8 +143,6 @@ class ActiveMatchCard extends StatelessWidget {
     );
   }
 
-  /// Mesa multiplayer em que já aceitei: o Message abre o chat da mesa
-  /// ou uma conversa privada com alguém da mesa.
   bool get _hasTableChat =>
       !match.isOneVsOne && !match.isIncomingInvite && match.myStatus == 'ACCEPTED';
 
@@ -196,7 +234,10 @@ class ActiveMatchCard extends StatelessWidget {
   Widget _participantChip(MatchParticipant p) {
     final IconData icon;
     final Color color;
-    if (p.isAccepted) {
+    if (match.isAwaitingConfirmation) {
+      icon = p.hasReported ? Icons.check_circle_rounded : Icons.schedule_rounded;
+      color = p.hasReported ? AppColors.accentCyan : AppColors.textMuted;
+    } else if (p.isAccepted) {
       icon = Icons.check_circle_rounded;
       color = AppColors.statusOnline;
     } else {
@@ -214,7 +255,11 @@ class ActiveMatchCard extends StatelessWidget {
             p.isMe ? 'You' : p.name.split(' ').first,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w600),
+            style: const TextStyle(
+              color: Colors.white,
+              fontSize: 12.5,
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(width: 3),
           Icon(icon, color: color, size: 14),
@@ -263,7 +308,20 @@ class ActiveMatchCard extends StatelessWidget {
 
     final buttons = <Widget>[];
 
-    if (match.isIncomingInvite) {
+    if (match.isAwaitingConfirmation) {
+      buttons.add(Expanded(
+        child: _button(
+          label: match.hasMyVote && !match.isDisputed
+              ? 'Update vote'
+              : 'Confirm winner',
+          primary: true,
+          icon: Icons.emoji_events_outlined,
+          onPressed: busy
+              ? null
+              : () => showConfirmMatchResultSheet(context: context, match: match),
+        ),
+      ));
+    } else if (match.isIncomingInvite) {
       buttons.add(Expanded(
         child: _button(
           label: 'Accept',
@@ -307,14 +365,25 @@ class ActiveMatchCard extends StatelessWidget {
           onPressed: busy ? null : () => _run(context, controller.decline),
         ),
       ));
-    } else if (match.isInProgress && match.isCreator) {
+    } else if (match.isInProgress) {
       buttons.add(Expanded(
         child: _button(
-          label: 'Cancel match',
-          danger: true,
-          onPressed: busy ? null : () => _confirmCancel(context),
+          label: 'Finish match',
+          primary: true,
+          icon: Icons.flag_rounded,
+          onPressed: busy ? null : () => _finishMatch(context),
         ),
       ));
+      if (match.isCreator) {
+        buttons.add(const SizedBox(width: 8));
+        buttons.add(Flexible(
+          child: _button(
+            label: 'Cancel',
+            danger: true,
+            onPressed: busy ? null : () => _confirmCancel(context),
+          ),
+        ));
+      }
     }
 
     if (_hasTableChat || chatWith != null) {
@@ -330,7 +399,9 @@ class ActiveMatchCard extends StatelessWidget {
               icon: Icons.chat_bubble_outline_rounded,
               onPressed: () => _message(context, chatWith!),
             );
-      buttons.add(buttons.isEmpty ? Expanded(child: chatButton) : Flexible(child: chatButton));
+      buttons.add(
+        buttons.isEmpty ? Expanded(child: chatButton) : Flexible(child: chatButton),
+      );
     }
     return buttons;
   }
@@ -338,7 +409,11 @@ class ActiveMatchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final visuals = GameVisuals.of(match.gameId);
-    final highlight = match.isIncomingInvite || match.isInProgress;
+    final highlight =
+        match.isIncomingInvite || match.isInProgress || match.isAwaitingConfirmation;
+    final borderColor = match.isDisputed
+        ? AppColors.errorRed
+        : (highlight ? AppColors.accentCyan : AppColors.cardBorder);
     final expiry = match.isPending ? _expiryText : null;
     final actions = _actions(context);
 
@@ -348,7 +423,7 @@ class ActiveMatchCard extends StatelessWidget {
         color: AppColors.surface,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(
-          color: highlight ? AppColors.accentCyan : AppColors.cardBorder,
+          color: borderColor,
           width: highlight ? 1.3 : 1,
         ),
       ),
@@ -398,13 +473,6 @@ class ActiveMatchCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           Wrap(children: match.activeParticipants.map(_participantChip).toList()),
-          if (match.isInProgress) ...[
-            const SizedBox(height: 4),
-            const Text(
-              'Reporting the result (win / loss / draw) arrives in the next update.',
-              style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-            ),
-          ],
           if (actions.isNotEmpty) ...[
             const SizedBox(height: 10),
             Row(children: actions),
@@ -415,7 +483,6 @@ class ActiveMatchCard extends StatelessWidget {
   }
 }
 
-/// Secção "YOUR MATCHES": abre e fecha; fechada mostra só um resumo.
 class ActiveMatchesSection extends StatelessWidget {
   final MatchController controller;
 
@@ -427,10 +494,16 @@ class ActiveMatchesSection extends StatelessWidget {
     if (matches.isEmpty) return const SizedBox.shrink();
 
     final expanded = controller.sectionExpanded;
-    final hasNewInvite = controller.incomingInviteCount > 0;
+    final hasActionNeeded = controller.incomingInviteCount > 0;
 
-    // Convites recebidos primeiro, depois em andamento, depois os enviados.
-    int rank(ActiveMatch m) => m.isIncomingInvite ? 0 : (m.isInProgress ? 1 : 2);
+    int rank(ActiveMatch m) {
+      if (m.needsMyConfirmation) return 0;
+      if (m.isIncomingInvite) return 1;
+      if (m.isInProgress) return 2;
+      if (m.isAwaitingConfirmation) return 3;
+      return 4;
+    }
+
     final ordered = [...matches]..sort((a, b) => rank(a).compareTo(rank(b)));
 
     return Padding(
@@ -447,7 +520,7 @@ class ActiveMatchesSection extends StatelessWidget {
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: hasNewInvite ? AppColors.accentCyan : AppColors.cardBorder,
+                  color: hasActionNeeded ? AppColors.accentCyan : AppColors.cardBorder,
                 ),
               ),
               child: Row(
@@ -486,7 +559,7 @@ class ActiveMatchesSection extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (hasNewInvite) ...[
+                  if (hasActionNeeded) ...[
                     const SizedBox(width: 8),
                     Container(
                       width: 9,

@@ -1,5 +1,11 @@
 const db = require('../config/data_base');
 const Connection = require('../models/Connection');
+const Notification = require('../models/Notification');
+
+async function getUserName(userId) {
+  const [rows] = await db.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
+  return rows[0]?.name || 'Um jogador';
+}
 
 // POST /api/connections/request/:targetUserId
 exports.sendRequest = async (req, res) => {
@@ -20,6 +26,7 @@ exports.sendRequest = async (req, res) => {
     }
 
     const existing = await Connection.findLatestBetween(requesterId, addresseeId);
+    const requesterName = await getUserName(requesterId);
 
     if (existing) {
       if (existing.status_id === Connection.STATUS_ID.ACCEPTED) {
@@ -31,9 +38,16 @@ exports.sendRequest = async (req, res) => {
       }
 
       if (existing.status_id === Connection.STATUS_ID.PENDING) {
-        // Se o outro utilizador já tinha enviado pedido pendente, aceita automaticamente
         if (Number(existing.requester_id) === addresseeId) {
           await Connection.updateStatus(existing.id, Connection.STATUS_ID.ACCEPTED);
+          await Notification.create({
+            userId: addresseeId,
+            typeId: Notification.TYPE.CONNECTION,
+            title: 'Pedido de conexão aceite!',
+            subtitle: `${requesterName} aceitou o teu pedido de conexão.`,
+            actionType: 'CONNECTION_ACCEPTED',
+            referenceId: existing.id,
+          });
           return res.status(200).json({
             success: true,
             status: 'ACCEPTED',
@@ -50,6 +64,15 @@ exports.sendRequest = async (req, res) => {
     }
 
     const connectionId = await Connection.createPending(requesterId, addresseeId);
+
+    await Notification.create({
+      userId: addresseeId,
+      typeId: Notification.TYPE.CONNECTION,
+      title: 'Novo pedido de conexão',
+      subtitle: `${requesterName} quer conectar-se contigo.`,
+      actionType: 'CONNECTION_REQUEST',
+      referenceId: connectionId,
+    });
 
     return res.status(201).json({
       success: true,
@@ -92,6 +115,18 @@ exports.respondRequest = async (req, res) => {
 
     await Connection.updateStatus(connectionId, newStatusId);
 
+    if (action === 'ACCEPT') {
+      const responderName = await getUserName(userId);
+      await Notification.create({
+        userId: conn.requester_id,
+        typeId: Notification.TYPE.CONNECTION,
+        title: 'Conexão aceite!',
+        subtitle: `${responderName} aceitou o teu pedido de conexão.`,
+        actionType: 'CONNECTION_ACCEPTED',
+        referenceId: connectionId,
+      });
+    }
+
     return res.status(200).json({
       success: true,
       status: action === 'ACCEPT' ? 'ACCEPTED' : 'DECLINED',
@@ -103,7 +138,6 @@ exports.respondRequest = async (req, res) => {
   }
 };
 
-// GET /api/connections/user/:userId
 exports.getUserConnections = async (req, res) => {
   try {
     const currentUserId = Number(req.user.id);
@@ -145,7 +179,6 @@ exports.getUserConnections = async (req, res) => {
   }
 };
 
-// GET /api/connections/me/pending
 exports.getMyPendingRequests = async (req, res) => {
   try {
     const userId = Number(req.user.id);
@@ -162,7 +195,6 @@ exports.getMyPendingRequests = async (req, res) => {
   }
 };
 
-// DELETE /api/connections/:targetUserId
 exports.removeConnection = async (req, res) => {
   try {
     const userId = Number(req.user.id);

@@ -17,12 +17,15 @@ router.use(auth, matchesLimiter);
 
 router.post('/', matchController.createMatch);
 router.get('/active', matchController.getMyActiveMatches);
+router.get('/:id', matchController.getMatchById);
 router.post('/:id/accept', matchController.acceptMatch);
 router.post('/:id/decline', matchController.declineMatch);
 router.post('/:id/start', matchController.startMatch);
+router.post('/:id/finish', matchController.finishMatch);
+router.post('/:id/report', matchController.reportResult);
+router.post('/:id/rate', matchController.rateMatch);
 router.post('/:id/cancel', matchController.cancelMatch);
 
-// Chat da mesa (limite próprio: o app atualiza a conversa a cada 3 s)
 const chatLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 40,

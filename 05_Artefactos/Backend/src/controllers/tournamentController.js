@@ -1,4 +1,6 @@
+const db = require('../config/data_base');
 const Tournament = require('../models/Tournament');
+const Notification = require('../models/Notification');
 
 function toPositiveInt(raw) {
   const n = Number(raw);
@@ -177,21 +179,41 @@ exports.joinTournament = async (req, res) => {
       return res.status(400).json({ success: false, message: 'ID do torneio inválido.' });
     }
 
-    const status = await Tournament.join(id, userId);
+    const outcome = await Tournament.join(id, userId);
 
-    if (status === 'not_found') {
+    if (outcome.status === 'not_found') {
       return res.status(404).json({ success: false, message: 'Torneio não encontrado.' });
     }
-    if (status === 'already_joined') {
+    if (outcome.status === 'finished') {
+      return res.status(409).json({
+        success: false,
+        message: 'Este torneio já terminou.',
+      });
+    }
+    if (outcome.status === 'already_joined') {
       return res.status(409).json({
         success: false,
         message: 'You are already registered for this tournament.',
       });
     }
-    if (status === 'full') {
+    if (outcome.status === 'full') {
       return res.status(409).json({
         success: false,
         message: 'Este torneio já atingiu o limite máximo de participantes.',
+      });
+    }
+
+    const organizerId = Number(outcome.tournament?.organizer_id);
+    if (organizerId && organizerId !== userId) {
+      const [uRows] = await db.query('SELECT name FROM users WHERE id = ? LIMIT 1', [userId]);
+      const joinerName = uRows[0]?.name || 'Um jogador';
+      await Notification.create({
+        userId: organizerId,
+        typeId: Notification.TYPE.TOURNAMENT,
+        title: 'Nova inscrição no torneio',
+        subtitle: `${joinerName} inscreveu-se em "${outcome.tournament.title}".`,
+        actionType: 'TOURNAMENT_JOINED',
+        referenceId: id,
       });
     }
 
@@ -207,6 +229,87 @@ exports.joinTournament = async (req, res) => {
     return res.status(500).json({
       success: false,
       message: 'Erro interno ao processar inscrição.',
+      error: error.message,
+    });
+  }
+};
+
+/**
+ * POST /api/tournaments/:id/finish
+ * Body: { placements: [{ user_id: number, placement: number }, ...] }
+ * Apenas o criador do torneio pode terminar e atribuir as posições finais.
+ */
+exports.finishTournament = async (req, res) => {
+  try {
+    const id = toPositiveInt(req.params.id);
+    const organizerId = Number(req.user.id);
+    if (!id) {
+      return res.status(400).json({ success: false, message: 'ID do torneio inválido.' });
+    }
+
+    const existing = await Tournament.findById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Torneio não encontrado.' });
+    }
+    if (Number(existing.organizer_id) !== organizerId) {
+      return res.status(403).json({
+        success: false,
+        message: 'Apenas o criador do torneio o pode terminar.',
+      });
+    }
+
+    const rawPlacements = Array.isArray(req.body?.placements) ? req.body.placements : [];
+    const seenUsers = new Set();
+    const placements = [];
+
+    for (const item of rawPlacements) {
+      const uid = toPositiveInt(item?.user_id);
+      const place = toPositiveInt(item?.placement);
+      if (!uid || !place || seenUsers.has(uid)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Posições de participantes inválidas ou duplicadas.',
+        });
+      }
+      seenUsers.add(uid);
+      placements.push({ user_id: uid, placement: place });
+    }
+
+    const outcome = await Tournament.finishWithPlacements(id, placements);
+
+    if (outcome.status === 'not_found') {
+      return res.status(404).json({ success: false, message: 'Torneio não encontrado.' });
+    }
+    if (outcome.status === 'already_finished') {
+      return res.status(409).json({ success: false, message: 'Este torneio já foi terminado.' });
+    }
+    if (outcome.status === 'invalid_participant') {
+      return res.status(400).json({
+        success: false,
+        message: 'Um dos jogadores selecionados não está inscrito neste torneio.',
+      });
+    }
+
+    await Notification.createMany(
+      placements.map((p) => ({
+        userId: p.user_id,
+        typeId: Notification.TYPE.TOURNAMENT,
+        title: `Torneio terminado: ${p.placement}º lugar!`,
+        subtitle: `Ficaste em ${p.placement}º lugar em "${existing.title}". Já aparece no teu perfil.`,
+        actionType: 'TOURNAMENT_FINISHED',
+        referenceId: id,
+      }))
+    );
+
+    return res.status(200).json({
+      success: true,
+      message: 'Torneio terminado e classificações guardadas!',
+    });
+  } catch (error) {
+    console.error('Erro ao terminar torneio:', error);
+    return res.status(500).json({
+      success: false,
+      message: 'Erro interno ao terminar torneio.',
       error: error.message,
     });
   }

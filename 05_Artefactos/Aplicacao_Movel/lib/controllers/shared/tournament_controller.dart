@@ -1,7 +1,6 @@
 import '../../services/shared/tournament_service.dart';
 
 class TournamentController {
-  // Lógica para criar um torneio casual
   static Future<bool> createCasualTournament({
     required int organizerId,
     required int gameId,
@@ -14,7 +13,7 @@ class TournamentController {
   }) async {
     final bodyData = {
       'organizer_id': organizerId,
-      'type_id': 2, // 2 = Casual
+      'type_id': 2,
       'game_id': gameId,
       'title': title,
       'description': description,
@@ -29,12 +28,10 @@ class TournamentController {
     return response != null && response['success'] == true;
   }
 
-  // Lógica para carregar a lista de torneios
   static Future<List<dynamic>> getTournamentsList() async {
     return await TournamentService.fetchTournaments();
   }
 
-  // Participar num torneio
   static Future<bool> joinTournament(int tournamentId, int userId) async {
     final response = await TournamentService.post(
       '/tournaments/$tournamentId/join',
@@ -43,7 +40,6 @@ class TournamentController {
     return response != null && response['success'] == true;
   }
 
-  // Buscar participantes inscritos num torneio específico
   static Future<List<Map<String, dynamic>>> getTournamentParticipants(
     int tournamentId,
   ) async {
@@ -69,7 +65,6 @@ class TournamentController {
     }
   }
 
-  // Atualizar um torneio (modo criador)
   static Future<bool> updateTournament({
     required int tournamentId,
     required String title,
@@ -87,7 +82,19 @@ class TournamentController {
     return response != null && response['success'] == true;
   }
 
-  // Apagar / Cancelar um torneio (modo criador)
+  static Future<({bool success, String? message})> finishTournament({
+    required int tournamentId,
+    required List<Map<String, dynamic>> placements,
+  }) async {
+    final response = await TournamentService.post(
+      '/tournaments/$tournamentId/finish',
+      {'placements': placements},
+    );
+    final ok = response is Map && response['success'] == true;
+    final msg = response is Map ? response['message']?.toString() : null;
+    return (success: ok, message: msg);
+  }
+
   static Future<bool> deleteTournament(int tournamentId) async {
     final response = await TournamentService.delete('/tournaments/$tournamentId');
     return response != null && response['success'] == true;
