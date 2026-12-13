@@ -16,7 +16,7 @@
         <!-- 🗺️ CHAVE DA API DO GOOGLE MAPS -->
         <meta-data
             android:name="com.google.android.geo.API_KEY"
-            android:value="AIzaSyBQgDdv6yJETOTmIQCQIcB-RB26L5-6cI8"/>
+            android:value="${MAPS_API_KEY}"/>
 
         <activity
             android:name=".MainActivity"
