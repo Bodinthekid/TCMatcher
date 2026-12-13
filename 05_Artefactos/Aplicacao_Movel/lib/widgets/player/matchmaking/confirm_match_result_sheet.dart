@@ -121,7 +121,10 @@ class _ConfirmMatchResultSheetState extends State<_ConfirmMatchResultSheet> {
   }) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: ListTile(
+      child: Material(
+        // Material próprio: a cor e o efeito de toque da ListTile ficam visíveis
+        type: MaterialType.transparency,
+        child: ListTile(
         onTap: _isSubmitting ? null : onTap,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -145,6 +148,7 @@ class _ConfirmMatchResultSheetState extends State<_ConfirmMatchResultSheet> {
           selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
           color: selected ? AppColors.accentCyan : AppColors.textMuted,
         ),
+      ),
       ),
     );
   }

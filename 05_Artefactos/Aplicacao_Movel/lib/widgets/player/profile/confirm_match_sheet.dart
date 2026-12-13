@@ -39,7 +39,10 @@ void showConfirmMatchSheet({
                 final selected = selectedWinner == p;
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 8),
-                  child: ListTile(
+                  child: Material(
+        // Material próprio: a cor e o efeito de toque da ListTile ficam visíveis
+        type: MaterialType.transparency,
+        child: ListTile(
                     onTap: () => setState(() => selectedWinner = p),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(14),
@@ -54,6 +57,7 @@ void showConfirmMatchSheet({
                       color: selected ? AppColors.accentCyan : AppColors.textMuted,
                     ),
                   ),
+      ),
                 );
               }),
               const SizedBox(height: 12),

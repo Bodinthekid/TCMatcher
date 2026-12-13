@@ -3,6 +3,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:scaled_app/scaled_app.dart';
 import 'controllers/shared/auth_controller.dart';
 import 'screens/shared/splash_screen.dart';
+import 'services/shared/api_http_client.dart';
 import 'services/shared/app_polling_manager.dart';
 import 'services/shared/polling_lifecycle_helper.dart';
 import 'theme/app_colors.dart';
@@ -14,6 +15,9 @@ Future<void> main() async {
   );
 
   await dotenv.load(fileName: '.env', isOptional: true);
+  // Escolhe o endereço da API que responde (o do .env ou, em alternativa, o do
+  // próprio computador), para correr no PC sem mudar o .env.
+  await ApiHttpClient.resolveBaseUrl();
 
   final authController = AuthController();
 
