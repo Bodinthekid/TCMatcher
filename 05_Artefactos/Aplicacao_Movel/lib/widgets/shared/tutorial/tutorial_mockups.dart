@@ -682,7 +682,10 @@ Widget _choiceTile({
 }) {
   return Padding(
     padding: const EdgeInsets.only(bottom: 8),
-    child: ListTile(
+    child: Material(
+        // Material próprio: a cor e o efeito de toque da ListTile ficam visíveis
+        type: MaterialType.transparency,
+        child: ListTile(
       onTap: () {},
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(14),
@@ -701,6 +704,7 @@ Widget _choiceTile({
         color: selected ? AppColors.accentCyan : AppColors.textMuted,
       ),
     ),
+      ),
   );
 }
 

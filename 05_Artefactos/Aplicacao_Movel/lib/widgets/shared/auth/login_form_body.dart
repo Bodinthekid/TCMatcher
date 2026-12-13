@@ -1,8 +1,11 @@
-// Formulário de login (email e password).
+// Formulário de login (email e password) dentro de um cartão sólido.
+// - Os elementos entram em sequência (fade + deslize) quando o ecrã abre.
+// - O campo ativo ganha contorno ciano; a password tem botão para mostrar/esconder.
+// - Quando o login falha, o ecrã incrementa [shakeTrigger] e o cartão abana.
 import 'package:flutter/material.dart';
-import '../../../theme/app_colors.dart';
 import '../../../utils/auth_validators.dart';
 import 'auth_logo.dart';
+import 'auth_ui.dart';
 
 class LoginFormBody extends StatelessWidget {
   final GlobalKey<FormState> formKey;
@@ -12,6 +15,9 @@ class LoginFormBody extends StatelessWidget {
   final VoidCallback onLoginTap;
   final VoidCallback onRegisterTap;
 
+  /// Cada vez que este número muda, o cartão abana (ex.: password errada).
+  final int shakeTrigger;
+
   const LoginFormBody({
     super.key,
     required this.formKey,
@@ -20,19 +26,8 @@ class LoginFormBody extends StatelessWidget {
     required this.isSubmitting,
     required this.onLoginTap,
     required this.onRegisterTap,
+    this.shakeTrigger = 0,
   });
-
-  InputDecoration _fieldDecoration(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
-        filled: true,
-        fillColor: AppColors.surfaceLight,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: BorderSide.none,
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
@@ -41,73 +36,61 @@ class LoginFormBody extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Center(
-            child: Image.asset(
-              'assets/images/logo2.png',
-              height: 70,
-              fit: BoxFit.contain,
-              errorBuilder: (_, _, _) => const AuthLogo(fallbackIcon: Icons.style_rounded),
+          // 1.º a aparecer: o logótipo (se a imagem faltar, mostra o ícone de reserva).
+          AuthAppear(
+            child: Center(
+              child: Image.asset(
+                'assets/images/logo2.png',
+                height: 76,
+                fit: BoxFit.contain,
+                errorBuilder: (_, _, _) => const AuthLogo(fallbackIcon: Icons.style_rounded),
+              ),
             ),
           ),
-          const SizedBox(height: 36),
-          TextFormField(
-            controller: emailController,
-            keyboardType: TextInputType.emailAddress,
-            style: const TextStyle(color: Colors.white),
-            validator: AuthValidators.email,
-            decoration: _fieldDecoration('Email'),
+          const SizedBox(height: 34),
+          // 2.º: o cartão com os campos; é este que abana quando o login falha.
+          AuthAppear(
+            delay: const Duration(milliseconds: 180),
+            child: AuthShake(
+              trigger: shakeTrigger,
+              child: AuthCard(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    AuthTextInput(
+                      controller: emailController,
+                      hint: 'Email',
+                      icon: Icons.mail_outline_rounded,
+                      keyboardType: TextInputType.emailAddress,
+                      autofillHints: const [AutofillHints.email],
+                      validator: AuthValidators.email,
+                    ),
+                    const SizedBox(height: 14),
+                    AuthPasswordField(
+                      controller: passwordController,
+                      textInputAction: TextInputAction.done,
+                      autofillHints: const [AutofillHints.password],
+                      // "Concluído" no teclado faz login (se não houver um pedido em curso).
+                      onSubmitted: (_) {
+                        if (!isSubmitting) onLoginTap();
+                      },
+                      validator: (v) => AuthValidators.requiredField(v, 'Please enter your password.'),
+                    ),
+                    const SizedBox(height: 22),
+                    AuthPrimaryButton(label: 'Log in', isLoading: isSubmitting, onTap: onLoginTap),
+                  ],
+                ),
+              ),
+            ),
           ),
-          const SizedBox(height: 14),
-          TextFormField(
-            controller: passwordController,
-            obscureText: true,
-            style: const TextStyle(color: Colors.white),
-            validator: (v) => AuthValidators.requiredField(v, 'Please enter your password.'),
-            decoration: _fieldDecoration('Password'),
-          ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: GestureDetector(
+          const SizedBox(height: 22),
+          // 3.º: o link para o registo.
+          AuthAppear(
+            delay: const Duration(milliseconds: 360),
+            child: AuthLinkText(
+              text: "Still don't have an account? ",
+              highlight: 'Register!',
               onTap: isSubmitting ? null : onRegisterTap,
-              child: const Padding(
-                padding: EdgeInsets.only(left: 8, top: 2, bottom: 2),
-                child: Text.rich(
-                  TextSpan(
-                    text: "Still don't have an account? ",
-                    style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-                    children: [
-                      TextSpan(
-                        text: 'Register!',
-                        style: TextStyle(color: AppColors.accentCyan, fontWeight: FontWeight.w700),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 24),
-          Center(
-            child: SizedBox(
-              width: 150,
-              height: 46,
-              child: ElevatedButton(
-                onPressed: isSubmitting ? null : onLoginTap,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryPurple,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
-                ),
-                child: isSubmitting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Login', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
-              ),
             ),
           ),
         ],

@@ -1,9 +1,10 @@
-// Formulário de registo de jogador.
+// Formulário de registo de jogador, com o mesmo visual do login
+// (cartão sólido, campos com ícone, botão roxo, entrada em sequência e abanão no erro).
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
-import '../../../theme/app_colors.dart';
 import '../../../utils/auth_validators.dart';
 import 'auth_logo.dart';
+import 'auth_ui.dart';
 
 class RegisterPlayerForm extends StatelessWidget {
   final GlobalKey<FormState> formKey;
@@ -16,6 +17,9 @@ class RegisterPlayerForm extends StatelessWidget {
   final VoidCallback onBack;
   final VoidCallback onRegisterStore;
 
+  /// Cada vez que este número muda, o cartão abana (ex.: campos inválidos).
+  final int shakeTrigger;
+
   const RegisterPlayerForm({
     super.key,
     required this.formKey,
@@ -27,102 +31,106 @@ class RegisterPlayerForm extends StatelessWidget {
     required this.onRegister,
     required this.onBack,
     required this.onRegisterStore,
+    this.shakeTrigger = 0,
   });
-
-  InputDecoration _decoration(String hint) => InputDecoration(
-        hintText: hint,
-        hintStyle: const TextStyle(color: AppColors.textSecondary, fontSize: 15),
-        filled: true,
-        fillColor: AppColors.surfaceLight,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(28),
-          borderSide: BorderSide.none,
-        ),
-      );
 
   @override
   Widget build(BuildContext context) {
+    // Redesenha quando o AuthController muda (ex.: começa/acaba o pedido de registo),
+    // para o botão mostrar o carregamento e os links ficarem desativados.
     return ListenableBuilder(
       listenable: authController,
-      builder: (_, _) => Form(
-        key: formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            const Center(child: AuthLogo(fallbackIcon: Icons.person_add_alt_1_rounded)),
-            const SizedBox(height: 28),
-            TextFormField(
-              controller: nameController,
-              style: const TextStyle(color: Colors.white),
-              validator: (v) => AuthValidators.requiredField(v, 'Please enter your name.'),
-              decoration: _decoration('Name'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: emailController,
-              keyboardType: TextInputType.emailAddress,
-              style: const TextStyle(color: Colors.white),
-              validator: AuthValidators.email,
-              decoration: _decoration('Email'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: passwordController,
-              obscureText: true,
-              style: const TextStyle(color: Colors.white),
-              validator: (v) => AuthValidators.requiredField(v, 'Please enter a password.'),
-              decoration: _decoration('Password'),
-            ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: confirmPasswordController,
-              obscureText: true,
-              style: const TextStyle(color: Colors.white),
-              validator: (v) => AuthValidators.confirmPassword(v, passwordController.text),
-              decoration: _decoration('Confirm Password'),
-            ),
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: GestureDetector(
-                onTap: authController.isLoading ? null : onRegisterStore,
-                child: const Padding(
-                  padding: EdgeInsets.only(left: 8, top: 2, bottom: 2),
-                  child: Text(
-                    'Register as Store!',
-                    style: TextStyle(
-                      color: AppColors.accentCyan,
-                      fontSize: 13.5,
-                      fontWeight: FontWeight.w700,
+      builder: (_, _) {
+        final loading = authController.isLoading;
+        return Form(
+          key: formKey,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AuthAppear(
+                child: Center(
+                  child: Image.asset(
+                    'assets/images/logo2.png',
+                    height: 64,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, _, _) =>
+                        const AuthLogo(fallbackIcon: Icons.person_add_alt_1_rounded),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 28),
+              // Cartão com os campos: entra a seguir ao logótipo e abana no erro.
+              AuthAppear(
+                delay: const Duration(milliseconds: 180),
+                child: AuthShake(
+                  trigger: shakeTrigger,
+                  child: AuthCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AuthTextInput(
+                          controller: nameController,
+                          hint: 'Name',
+                          icon: Icons.person_outline_rounded,
+                          autofillHints: const [AutofillHints.name],
+                          validator: (v) => AuthValidators.requiredField(v, 'Please enter your name.'),
+                        ),
+                        const SizedBox(height: 12),
+                        AuthTextInput(
+                          controller: emailController,
+                          hint: 'Email',
+                          icon: Icons.mail_outline_rounded,
+                          keyboardType: TextInputType.emailAddress,
+                          autofillHints: const [AutofillHints.email],
+                          validator: AuthValidators.email,
+                        ),
+                        const SizedBox(height: 12),
+                        AuthPasswordField(
+                          controller: passwordController,
+                          autofillHints: const [AutofillHints.newPassword],
+                          validator: (v) => AuthValidators.requiredField(v, 'Please enter a password.'),
+                        ),
+                        const SizedBox(height: 12),
+                        AuthPasswordField(
+                          controller: confirmPasswordController,
+                          hint: 'Confirm Password',
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) {
+                            if (!loading) onRegister();
+                          },
+                          // Tem de ser igual à password escrita no campo anterior.
+                          validator: (v) => AuthValidators.confirmPassword(v, passwordController.text),
+                        ),
+                        const SizedBox(height: 22),
+                        AuthPrimaryButton(label: 'Create account', isLoading: loading, onTap: onRegister),
+                      ],
                     ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 22),
-            SizedBox(
-              height: 46,
-              child: ElevatedButton(
-                onPressed: authController.isLoading ? null : onRegister,
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: AppColors.primaryPurple,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
+              const SizedBox(height: 18),
+              // Links por baixo do cartão (os últimos a aparecer).
+              AuthAppear(
+                delay: const Duration(milliseconds: 360),
+                child: Column(
+                  children: [
+                    AuthLinkText(
+                      text: 'Own a store? ',
+                      highlight: 'Register as Store!',
+                      onTap: loading ? null : onRegisterStore,
+                    ),
+                    AuthLinkText(
+                      text: 'Already have an account? ',
+                      highlight: 'Log in',
+                      onTap: loading ? null : onBack,
+                    ),
+                  ],
                 ),
-                child: authController.isLoading
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
-                      )
-                    : const Text('Register', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
               ),
-            ),
-          ],
-        ),
-      ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

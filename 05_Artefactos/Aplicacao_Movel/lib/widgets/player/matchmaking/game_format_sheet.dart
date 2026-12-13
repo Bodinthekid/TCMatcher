@@ -50,7 +50,10 @@ class _GameFormatSheetBody extends StatelessWidget {
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      child: ListTile(
+      child: Material(
+        // Material próprio: a cor e o efeito de toque da ListTile ficam visíveis
+        type: MaterialType.transparency,
+        child: ListTile(
         onTap: onTap,
         tileColor: AppColors.background,
         shape: RoundedRectangleBorder(
@@ -76,6 +79,7 @@ class _GameFormatSheetBody extends StatelessWidget {
           selected ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
           color: selected ? AppColors.accentCyan : AppColors.textMuted,
         ),
+      ),
       ),
     );
   }
