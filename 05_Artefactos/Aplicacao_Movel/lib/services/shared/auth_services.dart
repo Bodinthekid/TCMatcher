@@ -97,4 +97,18 @@ class AuthService {
   static bool isTokenExpired(String token) => JwtTokenHelper.isExpired(token);
   static Future<bool> restoreSession() => AuthSessionManager.restore();
   static Future<void> clearSession() => AuthSessionManager.clear();
+
+  /// Apaga a conta da sessão no servidor (DELETE /users/me, pede a palavra-passe).
+  /// Lança uma exceção com a mensagem do servidor se falhar.
+  static Future<void> deleteAccountAPI(String password) async {
+    final response = await ApiHttpClient.send(
+      () => http.delete(
+        Uri.parse('$baseUrl/users/me'),
+        headers: ApiHttpClient.authHeaders(currentToken),
+        body: jsonEncode({'password': password}),
+      ),
+      timeout: const Duration(seconds: 15),
+    );
+    ApiHttpClient.parseResponse(response, 200, 'Could not delete the account.');
+  }
 }

@@ -179,3 +179,64 @@ exports.loginUser = async (req, res) => {
     return res.status(500).json({ message: 'Internal error logging in.', error: error.message });
   }
 };
+
+// ---------------------------------------------------------------------------
+// Apagar a própria conta
+// ---------------------------------------------------------------------------
+
+/** Apaga um ficheiro de /uploads/<pasta>/ (avatar, banner) sem falhar. */
+function removeUpload(relativeUrl, folder) {
+  if (typeof relativeUrl !== 'string' || !relativeUrl.startsWith(`/uploads/${folder}/`)) return;
+  fs.promises.unlink(path.join(__dirname, '../..', relativeUrl)).catch(() => {});
+}
+
+/**
+ * DELETE /api/users/me   Body: { password }
+ * Apaga a conta da sessão e tudo o que lhe pertence. As FKs da BD (v2.5) estão
+ * em ON DELETE CASCADE: perfil de jogador/loja, ligações, mensagens, partidas
+ * criadas, torneios organizados, comunidades criadas, notificações, etc.
+ */
+exports.deleteMyAccount = async (req, res) => {
+  const conn = await db.getConnection();
+  try {
+    const userId = Number(req.user.id);
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    if (!password) {
+      return res.status(400).json({ message: 'Enter your password to delete your account.' });
+    }
+
+    const [rows] = await conn.query(
+      `SELECT u.id, u.password, u.avatar_url, s.banner_url
+       FROM users u LEFT JOIN stores s ON s.user_id = u.id
+       WHERE u.id = ? LIMIT 1`,
+      [userId]
+    );
+    const user = rows[0];
+    if (!user) return res.status(404).json({ message: 'Account not found.' });
+    // Mesma verificação do login
+    if (user.password !== password) {
+      return res.status(401).json({ message: 'Incorrect password.' });
+    }
+
+    await conn.beginTransaction();
+    await conn.query('DELETE FROM users WHERE id = ?', [userId]);
+    await conn.commit();
+
+    removeUpload(user.avatar_url, 'avatars');
+    removeUpload(user.banner_url, 'banners');
+
+    return res.status(200).json({ success: true, message: 'Your account was deleted.' });
+  } catch (error) {
+    await conn.rollback().catch(() => {});
+    if (error.code === 'ER_ROW_IS_REFERENCED_2' || error.errno === 1451) {
+      console.error('Delete account blocked by a foreign key (run upgrade.sql to 2.5):', error.sqlMessage);
+      return res.status(409).json({
+        message: 'The account could not be deleted because of linked data. Please contact support.',
+      });
+    }
+    console.error('Error deleting account:', error);
+    return res.status(500).json({ message: 'Internal error while deleting the account.' });
+  } finally {
+    conn.release();
+  }
+};

@@ -1,6 +1,8 @@
 // Diálogos das definições de privacidade (bloqueios, alterar password, apagar conta).
 import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
+import '../../../controllers/store/store_profile_controller.dart';
+import '../../../services/shared/auth_services.dart';
 import '../../../screens/shared/login_screen.dart';
 import '../../../theme/app_colors.dart';
 import '../../../utils/dialog_helpers.dart';
@@ -91,33 +93,96 @@ class PrivacyDialogs {
     );
   }
 
-  static void showDeleteAccount(BuildContext context) {
-    showDialog<void>(
+  /// Apaga a conta de verdade: pede a palavra-passe, chama DELETE /users/me,
+  /// termina a sessão e volta ao login.
+  static Future<void> showDeleteAccount(BuildContext context) async {
+    final passwordCtrl = TextEditingController();
+    var isDeleting = false;
+    String? error;
+
+    final deleted = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        backgroundColor: AppColors.surface,
-        title: const Text('Delete Account', style: TextStyle(color: AppColors.errorRed)),
-        content: const Text(
-          'This action is permanent and will remove your profile and connections.',
-          style: TextStyle(color: AppColors.textSecondary),
-        ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(backgroundColor: AppColors.errorRed),
-            onPressed: () async {
-              Navigator.pop(ctx);
-              await AuthController.performFullLogout();
-              if (!context.mounted) return;
-              Navigator.of(context, rootNavigator: true).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const LoginScreen()),
-                (_) => false,
-              );
-            },
-            child: const Text('Delete', style: TextStyle(color: Colors.white)),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) {
+          Future<void> confirm() async {
+            final password = passwordCtrl.text;
+            if (password.isEmpty) {
+              setDialogState(() => error = 'Enter your password to confirm.');
+              return;
+            }
+            setDialogState(() {
+              isDeleting = true;
+              error = null;
+            });
+            try {
+              await AuthService.deleteAccountAPI(password);
+              if (ctx.mounted) Navigator.pop(ctx, true);
+            } catch (e) {
+              setDialogState(() {
+                isDeleting = false;
+                error = e.toString().replaceFirst('Exception: ', '');
+              });
+            }
+          }
+
+          return AlertDialog(
+            backgroundColor: AppColors.surface,
+            title: const Text('Delete Account', style: TextStyle(color: AppColors.errorRed)),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text(
+                  'This is permanent. Your profile, connections, messages, matches you created, '
+                  'tournaments you organize and communities you own will be deleted.',
+                  style: TextStyle(color: AppColors.textSecondary),
+                ),
+                const SizedBox(height: 14),
+                _field(passwordCtrl, 'Password'),
+                if (error != null) ...[
+                  const SizedBox(height: 8),
+                  Text(error!, style: const TextStyle(color: AppColors.errorRed, fontSize: 12.5)),
+                ],
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: isDeleting ? null : () => Navigator.pop(ctx, false),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(backgroundColor: AppColors.errorRed),
+                onPressed: isDeleting ? null : confirm,
+                child: isDeleting
+                    ? const SizedBox(
+                        width: 16,
+                        height: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      )
+                    : const Text('Delete', style: TextStyle(color: Colors.white)),
+              ),
+            ],
+          );
+        },
       ),
+    );
+
+    // Só depois de o diálogo acabar de fechar (evita o erro _dependents.isEmpty)
+    disposeAfterDialog([passwordCtrl]);
+
+    if (deleted != true || !context.mounted) return;
+    // Guardados antes de sair deste ecrã (o contexto deixa de existir a seguir)
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final messenger = ScaffoldMessenger.of(context);
+    StoreProfileController.clearCache();
+    await AuthController.performFullLogout();
+    navigator.pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => const LoginScreen()),
+      (_) => false,
+    );
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Your account was deleted.')),
     );
   }
 }

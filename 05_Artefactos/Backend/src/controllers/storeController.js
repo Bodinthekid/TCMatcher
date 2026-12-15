@@ -495,8 +495,9 @@ async function fetchGooglePlaces(lat, lon) {
 
 /**
  * GET /api/stores/nearby?lat=&lon=
- * Lojas do Google Maps + lojas registadas na app. Uma loja registada liga ao
- * seu perfil (store_user_id); só as aprovadas aparecem como verificadas.
+ * Lojas do Google Maps. As contas de loja não criam pins próprios: um local do
+ * Google reivindicado liga ao perfil da loja (store_user_id); só as aprovadas
+ * aparecem como verificadas.
  */
 exports.getNearbyStores = async (req, res) => {
   try {
@@ -506,23 +507,20 @@ exports.getNearbyStores = async (req, res) => {
       throw new HttpError(400, 'Valid latitude and longitude are required.');
     }
 
-    const [googleStores, registered] = await Promise.all([
-      fetchGooglePlaces(lat, lon).catch((err) => {
-        console.error('Google Places failed:', err?.message);
-        return [];
-      }),
-      Store.findRegisteredNear(lat, lon, NEARBY_STORES_RADIUS_M),
-    ]);
+    const googleStores = await fetchGooglePlaces(lat, lon).catch((err) => {
+      console.error('Google Places failed:', err?.message);
+      return [];
+    });
 
-    const byPlace = new Map(
-      registered.filter((s) => s.google_place_id).map((s) => [s.google_place_id, s])
-    );
-    const linkedUserIds = new Set();
+    // Só os pins do Google Maps. Uma conta de loja NÃO cria pin próprio no mapa:
+    // se reivindicou um destes locais, o pin existente só fica ligado ao perfil
+    // da loja (e verificado, se aprovado).
+    const linked = await Store.findByPlaceIds(googleStores.map((g) => g.id));
+    const byPlace = new Map(linked.map((s) => [s.google_place_id, s]));
 
     const merged = googleStores.map((g) => {
       const mine = byPlace.get(g.id);
       if (!mine) return { ...g };
-      linkedUserIds.add(Number(mine.user_id));
       return {
         ...g,
         name: mine.store_name || g.name,
@@ -532,26 +530,6 @@ exports.getNearbyStores = async (req, res) => {
         opening_hours: mine.opening_hours || null,
       };
     });
-
-    for (const s of registered) {
-      if (linkedUserIds.has(Number(s.user_id))) continue;
-      if (s.latitude == null || s.longitude == null) continue;
-      const sLat = Number(s.latitude);
-      const sLon = Number(s.longitude);
-      if (haversineMeters(lat, lon, sLat, sLon) > NEARBY_STORES_RADIUS_M) continue;
-      merged.push({
-        id: `store:${s.user_id}`,
-        name: s.store_name,
-        lat: sLat,
-        lon: sLon,
-        address: s.address,
-        rating: 0,
-        is_verified: s.status === 'approved',
-        store_user_id: Number(s.user_id),
-        phone: s.phone || null,
-        opening_hours: s.opening_hours || null,
-      });
-    }
 
     return res.status(200).json({ success: true, count: merged.length, stores: merged });
   } catch (error) {
