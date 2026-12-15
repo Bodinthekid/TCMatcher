@@ -3,10 +3,12 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 import '../../../controllers/player/discover_map_controller.dart';
 import '../../../models/player/nearby_player_model.dart';
+import '../../../models/store/tcg_store_model.dart';
 import '../../../theme/app_colors.dart';
 import 'discover_store_info_dialog.dart';
 import 'nearby_player_map_icon_helper.dart';
@@ -87,17 +89,25 @@ class DiscoverMapPreviewState extends State<DiscoverMapPreview> {
     );
   }
 
+  /// Toque numa loja: anima a câmara até ela e mostra o cartão de detalhes.
+  void _openStore(TcgStoreModel store) {
+    HapticFeedback.selectionClick();
+    _googleMapController?.animateCamera(
+      CameraUpdate.newLatLng(LatLng(store.lat, store.lon)),
+    );
+    showDiscoverStoreDialog(context, store);
+  }
+
   Set<Marker> _buildStoreMarkers() {
     return _controller.stores
         .map(
           (s) => Marker(
             markerId: MarkerId('google_store_${s.id}'),
             position: LatLng(s.lat, s.lon),
-            infoWindow: InfoWindow(
-              title: s.name,
-              snippet: s.address,
-              onTap: () => showDiscoverStoreDialog(context, s),
-            ),
+            // Sem InfoWindow (balão branco do Google): ao tocar, centra o
+            // mapa na loja e abre o cartão com os dados no estilo da app.
+            consumeTapEvents: true,
+            onTap: () => _openStore(s),
             icon: _controller.storeIcon ??
                 BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet),
           ),
