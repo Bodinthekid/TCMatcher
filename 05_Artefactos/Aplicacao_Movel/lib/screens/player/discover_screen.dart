@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:pointer_interceptor/pointer_interceptor.dart';
 
 import '../../controllers/player/discover_controller.dart';
 import '../../models/player/nearby_player_model.dart';
@@ -178,7 +179,8 @@ class _DiscoverScreenState extends State<DiscoverScreen>
                               child: child!,
                             );
                           },
-                          child: _recenterButton(),
+                          // PointerInterceptor: no Chrome o botão por cima do mapa recebe o toque
+                          child: PointerInterceptor(child: _recenterButton()),
                         ),
                       ],
                     ),

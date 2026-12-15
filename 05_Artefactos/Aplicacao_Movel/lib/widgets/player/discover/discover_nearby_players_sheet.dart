@@ -40,16 +40,18 @@ class DiscoverNearbyPlayersSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // No Chrome (web) o mapa é um elemento HTML: o PointerInterceptor tem de
+    // cobrir SÓ a folha visível, senão bloqueia o mapa e o painel de cima.
     return Positioned.fill(
-      child: PointerInterceptor(
-        child: DraggableScrollableSheet(
+      child: DraggableScrollableSheet(
           controller: controller,
           initialChildSize: initialChildSize,
           minChildSize: minChildSize,
           maxChildSize: maxChildSize,
           snap: true,
           snapSizes: snapSizes,
-          builder: (_, scrollController) => Container(
+          builder: (_, scrollController) => PointerInterceptor(
+            child: Container(
             decoration: BoxDecoration(
               color: AppColors.surface.withValues(alpha: 0.96),
               borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
