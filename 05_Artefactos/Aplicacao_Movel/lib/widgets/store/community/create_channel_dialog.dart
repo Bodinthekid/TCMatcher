@@ -2,6 +2,7 @@
 import 'package:flutter/material.dart';
 import '../../../models/store/store_community_models.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/dialog_helpers.dart';
 
 Future<CommunityChannel?> showCreateChannelDialog(BuildContext context) async {
   final nameCtrl = TextEditingController();
@@ -54,7 +55,7 @@ Future<CommunityChannel?> showCreateChannelDialog(BuildContext context) async {
     ),
   );
 
-  nameCtrl.dispose();
-  topicCtrl.dispose();
+  // Só depois de o diálogo acabar de fechar (evita o erro _dependents.isEmpty)
+  disposeAfterDialog([nameCtrl, topicCtrl]);
   return created;
 }

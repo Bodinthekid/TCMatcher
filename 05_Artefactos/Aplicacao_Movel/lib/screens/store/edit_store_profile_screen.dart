@@ -42,12 +42,6 @@ class _EditStoreProfileScreenState extends State<EditStoreProfileScreen> {
     }
   }
 
-  Future<void> _useLocation() async {
-    final err = await _controller.useCurrentLocation();
-    if (!mounted) return;
-    _snack(err ?? 'Location updated. Tap Done to save.');
-  }
-
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -87,9 +81,6 @@ class _EditStoreProfileScreenState extends State<EditStoreProfileScreen> {
                     phoneController: _controller.phoneController,
                     websiteController: _controller.websiteController,
                     tablesController: _controller.tablesController,
-                    hasLocation: _controller.hasLocation,
-                    isLocating: _controller.isLocating,
-                    onUseCurrentLocation: _useLocation,
                   ),
                 ],
               ),

@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import '../../models/store/store_profile_data.dart';
 import '../../screens/player/profile_screen.dart';
+import '../../screens/store/store_profile_screen.dart';
 import '../../services/shared/auth_services.dart';
 import '../../theme/app_colors.dart';
 
@@ -84,12 +86,31 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
     }).toList();
   }
 
+  /// Conta de loja (account_type_id = 2) → abre o perfil da loja.
+  bool _isStoreMember(Map<String, dynamic> map) {
+    final raw = map['is_store'];
+    return raw == true || raw == 1 || raw?.toString() == '1' || _parseId(map['account_type_id']) == 2;
+  }
+
   void _openMemberProfile({
     required int? memberId,
     required String name,
     required String username,
     String? avatarUrl,
+    bool isStore = false,
   }) {
+    if (isStore && memberId != null) {
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StoreProfileScreen(
+            storeData: StoreProfileData.placeholder(name: name, userId: memberId),
+            showBackButton: true,
+          ),
+        ),
+      );
+      return;
+    }
     final effectiveCurrentId = widget.currentUserId ?? AuthService.currentUserId;
     final isSelf = memberId != null &&
         effectiveCurrentId != null &&
@@ -316,15 +337,19 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                       final avatarUrl =
                           (map['avatar_url'] ?? map['avatarUrl'])?.toString();
                       final role = (map['role'] ?? 'MEMBER').toString();
+                      final isStore = _isStoreMember(map);
                       final isOwnerRow = role.toUpperCase() == 'OWNER' ||
                           (widget.currentUserId != null &&
                               memberId == widget.currentUserId);
                       final canRemove =
                           widget.isOwner && memberId != null && !isOwnerRow;
 
-                      final subtitleText = username.isNotEmpty
-                          ? '@$username · ${role.toUpperCase()}'
+                      final roleLabel = isStore
+                          ? (role.toUpperCase() == 'OWNER' ? 'STORE · OWNER' : 'STORE')
                           : role.toUpperCase();
+                      final subtitleText = username.isNotEmpty
+                          ? '@$username · $roleLabel'
+                          : roleLabel;
 
                       // Uses the same rounded card layout as nearby player list items
                       // and navigates directly to the tapped member's profile.
@@ -335,6 +360,7 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                           name: name,
                           username: username,
                           avatarUrl: avatarUrl,
+                          isStore: isStore,
                         ),
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -355,15 +381,26 @@ class _CommunityMembersScreenState extends State<CommunityMembersScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      name,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: AppColors.textPrimary,
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w700,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            name,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: AppColors.textPrimary,
+                                              fontSize: 14.5,
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        if (isStore) ...[
+                                          const SizedBox(width: 6),
+                                          const Icon(Icons.storefront_rounded,
+                                              color: AppColors.accentCyan, size: 15),
+                                        ],
+                                      ],
                                     ),
                                     const SizedBox(height: 3),
                                     Text(

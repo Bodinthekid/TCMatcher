@@ -21,6 +21,8 @@ class Community {
         ) AS online_count,
         CASE WHEN cm_me.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_member,
         cm_me.role AS member_role,
+        -- Verificada = criada por uma conta de loja (account_type_id = 2)
+        MAX(owner_u.account_type_id = 2) AS is_verified,
         MAX(ccm.sent_at) AS last_message_at,
         COUNT(
           DISTINCT CASE
@@ -32,6 +34,8 @@ class Community {
           END
         ) AS unread_count
       FROM communities c
+      LEFT JOIN users owner_u
+        ON owner_u.id = c.owner_id
       LEFT JOIN community_members cm_all
         ON cm_all.community_id = c.id
       LEFT JOIN players pp_all
@@ -78,8 +82,10 @@ class Community {
           END
         ) AS online_count,
         CASE WHEN cm_me.user_id IS NOT NULL THEN 1 ELSE 0 END AS is_member,
-        cm_me.role AS member_role
+        cm_me.role AS member_role,
+        MAX(owner_u.account_type_id = 2) AS is_verified
       FROM communities c
+      LEFT JOIN users owner_u ON owner_u.id = c.owner_id
       LEFT JOIN community_members cm_all ON cm_all.community_id = c.id
       LEFT JOIN players pp_all ON pp_all.user_id = cm_all.user_id
       LEFT JOIN community_members cm_me ON cm_me.community_id = c.id AND cm_me.user_id = ?
@@ -97,15 +103,16 @@ class Community {
         cm.user_id,
         cm.role,
         cm.joined_at,
-        u.name,
+        COALESCE(st.store_name, u.name) AS name,
         u.username,
-        u.email,
         u.account_type_id,
+        (u.account_type_id = 2) AS is_store,
         u.avatar_url
       FROM community_members cm
       JOIN users u ON u.id = cm.user_id
+      LEFT JOIN stores st ON st.user_id = u.id
       WHERE cm.community_id = ?
-      ORDER BY cm.joined_at ASC
+      ORDER BY (cm.role = 'OWNER') DESC, cm.joined_at ASC
     `;
     const [rows] = await db.execute(sql, [communityId]);
     return rows;

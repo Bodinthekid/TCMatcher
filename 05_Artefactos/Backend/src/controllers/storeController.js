@@ -250,7 +250,7 @@ exports.getMyStore = async (req, res) => {
  * PUT /api/stores/me
  * Body (tudo opcional exceto nome/morada na 1.ª vez): store_name, username,
  * address, phone, opening_hours, bio, website, tables_count, avatar_url,
- * banner_url, latitude + longitude.
+ * banner_url. (latitude/longitude são ignorados: a localização vem do Google Maps.)
  */
 exports.updateMyStore = async (req, res) => {
   try {
@@ -295,12 +295,11 @@ exports.updateMyStore = async (req, res) => {
       }
     }
 
-    const location = parseLatLon(b.latitude, b.longitude);
+    // A localização da loja NÃO vem do GPS do telemóvel: só da loja do
+    // Google Maps escolhida em /stores/me/claim. latitude/longitude são ignorados.
     await Store.upsertProfile(userId, fields, {
       avatarUrl: normalizeImageUrl(b.avatar_url, 'avatars'),
       username,
-      latitude: location?.lat,
-      longitude: location?.lon,
     });
 
     const profile = await buildProfile(userId, userId);
@@ -575,7 +574,7 @@ exports.getPlayersNearMyStore = async (req, res) => {
     if (!store || store.latitude == null || store.longitude == null) {
       throw new HttpError(
         409,
-        'Set the store location in your profile to see nearby players.',
+        'Link your store to Google Maps to see nearby players.',
         'NEEDS_LOCATION'
       );
     }

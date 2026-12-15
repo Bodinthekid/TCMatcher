@@ -33,6 +33,9 @@ class PlayerStoreCommunity {
   // Indica se o jogador já enviou um pedido de entrada pendente de aprovação.
   final bool hasPendingJoinRequest;
 
+  // Comunidade verificada: criada por uma conta de loja (mostra o selo ✓).
+  final bool isVerified;
+
   // Canais pertencentes à comunidade.
   final List<CommunityChannel> channels;
 
@@ -56,6 +59,7 @@ class PlayerStoreCommunity {
     this.unreadCount = 0,
     this.isPrivate = false,
     this.hasPendingJoinRequest = false,
+    this.isVerified = false,
   });
 }
 

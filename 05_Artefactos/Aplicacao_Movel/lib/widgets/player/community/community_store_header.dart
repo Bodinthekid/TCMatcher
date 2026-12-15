@@ -32,8 +32,14 @@ class CommunityStoreHeader extends StatelessWidget {
                   style: const TextStyle(color: Colors.white, fontSize: 18.5, fontWeight: FontWeight.w800),
                 ),
               ),
-              const SizedBox(width: 6),
-              const Icon(Icons.verified_rounded, color: AppColors.accentCyan, size: 16),
+              // Selo só nas comunidades criadas por lojas
+              if (store.isVerified) ...[
+                const SizedBox(width: 6),
+                const Tooltip(
+                  message: 'Official store community',
+                  child: Icon(Icons.verified_rounded, color: AppColors.accentCyan, size: 16),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 4),

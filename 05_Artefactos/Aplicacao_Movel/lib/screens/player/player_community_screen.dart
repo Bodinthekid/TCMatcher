@@ -9,6 +9,7 @@ import '../../theme/app_colors.dart';
 import '../../widgets/player/community/community_join_store_sheet.dart';
 import '../../widgets/player/community/player_community_active_view.dart';
 import '../shared/community_management_screen.dart';
+import '../../utils/dialog_helpers.dart';
 
 class PlayerCommunityScreen extends StatefulWidget {
   const PlayerCommunityScreen({super.key});
@@ -161,8 +162,8 @@ class _PlayerCommunityScreenState extends State<PlayerCommunityScreen> {
         false;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      nameCtrl.dispose();
-      descCtrl.dispose();
+      // Só depois de o diálogo acabar de fechar (evita o erro _dependents.isEmpty)
+      disposeAfterDialog([nameCtrl, descCtrl]);
     });
 
     if (!created || !mounted || _isDisposing) return;

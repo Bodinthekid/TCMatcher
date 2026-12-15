@@ -154,6 +154,12 @@ GROUP BY u.id, u.name;
 
 ## 4. O que mudou
 
+### Comunidades — membros-loja (sem mudanças na base de dados)
+
+- **Membros**: a loja aparece com o nome da loja e o selo STORE; tocar abre o **perfil da loja** (antes abria um perfil de jogador). O email dos membros deixou de ser enviado.
+- Nas mensagens dos canais o autor-loja aparece com o nome da loja e o selo STORE.
+- Corrigido o ecrã vermelho `'_dependents.isEmpty'` ao fechar diálogos com campos de texto (criar canal/comunidade, editar comunidade, palavra-passe, suporte).
+
 ### Versão 2.3 — torneios mais seguros
 
 - **Tutorial de boas-vindas** (inglês): aparece na 1.ª abertura do app no telemóvel, depois do splash e antes do login (9 páginas; cada uma mostra um ecrã real do app, montado com os próprios widgets e dados de exemplo). Pode ser revisto em Settings → App Tutorial. Para voltar a mostrá-lo a todos, subir `_version` em `services/shared/tutorial_service.dart`.

@@ -250,6 +250,7 @@ class PlayerCommunityController extends ChangeNotifier {
         hasPendingJoinRequest: m['has_pending_request'] == true ||
             m['hasPendingRequest'] == true ||
             '${m['join_request_status'] ?? ''}'.toUpperCase() == 'PENDING',
+        isVerified: PlayerCommunityApiMapper.isVerifiedCommunity(m),
         channels: isCurrent ? mappedChannels : const [],
         members: const [],
         messages: isCurrent ? mappedMessages : const [],

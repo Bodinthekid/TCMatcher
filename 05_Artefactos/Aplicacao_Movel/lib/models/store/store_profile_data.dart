@@ -145,7 +145,8 @@ class StoreProfileData {
       tournaments.where((t) => !t.isUpcoming).toList();
 
   /// Perfil vazio enquanto carrega.
-  static StoreProfileData placeholder({String name = 'Store'}) => StoreProfileData(
+  static StoreProfileData placeholder({String name = 'Store', int? userId}) => StoreProfileData(
+        userId: userId,
         name: name,
         username: '',
         avatarUrl: '',

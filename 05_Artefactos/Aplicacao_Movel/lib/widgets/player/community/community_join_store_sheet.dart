@@ -155,6 +155,15 @@ class _JoinStoreCommunitySheetState extends State<_JoinStoreCommunitySheet> {
                                     ),
                                   ),
                                 ),
+                                if (store.isVerified)
+                                  const Padding(
+                                    padding: EdgeInsets.only(left: 6),
+                                    child: Icon(
+                                      Icons.verified_rounded,
+                                      size: 16,
+                                      color: AppColors.accentCyan,
+                                    ),
+                                  ),
                                 if (isPrivate)
                                   const Padding(
                                     padding: EdgeInsets.only(left: 6),

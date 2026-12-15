@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../controllers/shared/auth_controller.dart';
 import '../../../screens/shared/login_screen.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/dialog_helpers.dart';
 
 class PrivacyDialogs {
   static Widget _field(TextEditingController c, String hint) => TextField(
@@ -62,9 +63,8 @@ class PrivacyDialogs {
       ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      currentCtrl.dispose();
-      newCtrl.dispose();
-      confirmCtrl.dispose();
+      // Só depois de o diálogo acabar de fechar (evita o erro _dependents.isEmpty)
+      disposeAfterDialog([currentCtrl, newCtrl, confirmCtrl]);
     });
   }
 

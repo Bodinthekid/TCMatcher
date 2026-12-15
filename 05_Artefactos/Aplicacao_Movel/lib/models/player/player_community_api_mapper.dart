@@ -72,6 +72,10 @@ class PlayerCommunityApiMapper {
     return _palette[hash % _palette.length];
   }
 
+  /// Verificada = criada por uma loja (o servidor envia is_verified).
+  static bool isVerifiedCommunity(Map<String, dynamic> map) =>
+      _parseBool(map['is_verified'] ?? map['isVerified']);
+
   static PlayerStoreCommunity toPlayerStoreCommunity(
     Map<String, dynamic> map, {
     List<CommunityChannel> channels = const [],
@@ -114,6 +118,7 @@ class PlayerCommunityApiMapper {
       unreadCount: _parseInt(map['unread_count'] ?? map['unreadCount']),
       isPrivate: isPrivate,
       hasPendingJoinRequest: hasPendingJoinRequest,
+      isVerified: isVerifiedCommunity(map),
       channels: channels,
       members: members,
       messages: messages,
@@ -129,7 +134,11 @@ class PlayerCommunityApiMapper {
             map['author'] ??
             'Member')
         .toString();
-    final role = (map['sender_role'] ?? map['role'] ?? 'PLAYER').toString();
+    // Lojas aparecem com o selo STORE (conta do tipo 2)
+    final accountType = parseId(map['sender_account_type_id']);
+    final role = accountType == 2
+        ? 'STORE'
+        : (map['sender_role'] ?? map['role'] ?? 'PLAYER').toString();
     final sentAt = (map['sent_at'] ?? map['timestamp'] ?? '').toString();
 
     return CommunityMessage(

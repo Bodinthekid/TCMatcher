@@ -34,7 +34,7 @@ class _StoreCommunityScreenState extends State<StoreCommunityScreen> {
     final created = await showCreateChannelDialog(context);
     if (created == null || !mounted) return;
     final err = await _controller.createChannel(created.name, category: created.category);
-    if (err != null) _snack(err);
+    if (err != null && mounted) _snack(err);
   }
 
   Future<void> _send() async {

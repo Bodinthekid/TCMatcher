@@ -1,6 +1,7 @@
 // Diálogos das páginas de ajuda (FAQ, contactos, política de privacidade).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/dialog_helpers.dart';
 
 class HelpSupportDialogs {
   static Future<void> showContact(
@@ -45,7 +46,8 @@ class HelpSupportDialogs {
       ),
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      msgCtrl.dispose();
+      // Só depois de o diálogo acabar de fechar (evita o erro _dependents.isEmpty)
+      disposeAfterDialog([msgCtrl]);
     });
   }
 

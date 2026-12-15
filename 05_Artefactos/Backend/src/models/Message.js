@@ -39,12 +39,13 @@ class Message {
           m.sender_id,
           m.content,
           m.sent_at,
-          u.name AS sender_name,
+          COALESCE(st.store_name, u.name) AS sender_name,
           u.username AS sender_username,
           u.avatar_url AS sender_avatar_url,
           u.account_type_id AS sender_account_type_id
        FROM community_channel_messages m
        INNER JOIN users u ON u.id = m.sender_id
+       LEFT JOIN stores st ON st.user_id = u.id
        WHERE m.channel_id = ?
        ORDER BY m.sent_at ASC, m.id ASC
        LIMIT ?`,
@@ -68,12 +69,13 @@ class Message {
           m.sender_id,
           m.content,
           m.sent_at,
-          u.name AS sender_name,
+          COALESCE(st.store_name, u.name) AS sender_name,
           u.username AS sender_username,
           u.avatar_url AS sender_avatar_url,
           u.account_type_id AS sender_account_type_id
        FROM community_channel_messages m
        INNER JOIN users u ON u.id = m.sender_id
+       LEFT JOIN stores st ON st.user_id = u.id
        WHERE m.id = ?`,
       [result.insertId]
     );

@@ -1,6 +1,7 @@
 // Folha com os membros de uma comunidade; o dono pode retirar membros.
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/dialog_helpers.dart';
 
 Future<void> showCommunityMembersSheet({
   required BuildContext context,
@@ -195,6 +196,6 @@ Future<void> showCommunityMembersSheet({
   );
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    searchCtrl.dispose();
+    disposeAfterDialog([searchCtrl]);
   });
 }

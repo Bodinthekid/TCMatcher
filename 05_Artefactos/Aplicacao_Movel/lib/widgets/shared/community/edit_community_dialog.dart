@@ -1,6 +1,7 @@
 // Diálogo para editar ou apagar uma comunidade (usado pelo dono).
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
+import '../../../utils/dialog_helpers.dart';
 
 Future<String?> showEditCommunityModal({
   required BuildContext context,
@@ -178,8 +179,8 @@ Future<String?> showEditCommunityModal({
   );
 
   WidgetsBinding.instance.addPostFrameCallback((_) {
-    nameCtrl.dispose();
-    descCtrl.dispose();
+    // Só depois de o diálogo acabar de fechar (evita o erro _dependents.isEmpty)
+    disposeAfterDialog([nameCtrl, descCtrl]);
   });
 
   return resultAction;

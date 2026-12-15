@@ -1,7 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../models/store/store_profile_data.dart';
-import '../../services/player/nearby_player_service.dart';
 import '../../services/shared/avatar_services.dart';
 import '../../services/store/store_service.dart';
 import '../../utils/avatar_picker_helper.dart';
@@ -19,10 +18,6 @@ class EditStoreProfileController extends ChangeNotifier {
   /// URL a mostrar (pode ser um ficheiro local acabado de escolher).
   String avatarUrl;
   String bannerUrl;
-  double? latitude;
-  double? longitude;
-  bool locationChanged = false;
-  bool isLocating = false;
   bool isSaving = false;
 
   EditStoreProfileController(StoreProfileData store)
@@ -37,11 +32,7 @@ class EditStoreProfileController extends ChangeNotifier {
           text: store.tablesCount > 0 ? store.tablesCount.toString() : '',
         ),
         avatarUrl = store.avatarUrl,
-        bannerUrl = store.bannerUrl,
-        latitude = store.latitude,
-        longitude = store.longitude;
-
-  bool get hasLocation => latitude != null && longitude != null;
+        bannerUrl = store.bannerUrl;
 
   void setAvatarUrl(String url) {
     avatarUrl = url;
@@ -61,24 +52,6 @@ class EditStoreProfileController extends ChangeNotifier {
   Future<void> pickBannerFromGallery() async {
     final file = await AvatarPickerHelper.pickAndCropBanner();
     if (file != null) setBannerUrl(file.path);
-  }
-
-  /// Usa a localização atual do telemóvel como localização da loja.
-  Future<String?> useCurrentLocation() async {
-    isLocating = true;
-    notifyListeners();
-    try {
-      final pos = await NearbyPlayerService.getCurrentPosition();
-      latitude = pos.latitude;
-      longitude = pos.longitude;
-      locationChanged = true;
-      return null;
-    } catch (e) {
-      return e.toString().replaceFirst('Exception: ', '');
-    } finally {
-      isLocating = false;
-      notifyListeners();
-    }
   }
 
   static bool _isLocalFile(String url) {
@@ -120,7 +93,6 @@ class EditStoreProfileController extends ChangeNotifier {
         'tables_count': tables,
         'avatar_url': avatar,
         'banner_url': banner,
-        if (locationChanged && hasLocation) ...{'latitude': latitude, 'longitude': longitude},
       });
     } finally {
       isSaving = false;
