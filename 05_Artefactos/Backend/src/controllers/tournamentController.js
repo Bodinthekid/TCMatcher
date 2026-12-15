@@ -435,7 +435,7 @@ exports.finishTournament = async (req, res) => {
       }))
     );
 
-    // Torneio de uma loja: convida todos os participantes a avaliar a loja
+    // Torneio de uma loja: convida os participantes a avaliar a loja
     if ((await Tournament.findAccountTypeId(existing.organizer_id)) === STORE_ACCOUNT_TYPE_ID) {
       const participantIds = await Tournament.findParticipantIds(id);
       await Notification.createMany(

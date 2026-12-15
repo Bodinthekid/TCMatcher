@@ -11,6 +11,22 @@ async function getUserName(userId) {
   return rows[0]?.name || 'A player';
 }
 
+/** Corre `work(conn)` numa transação. */
+async function inTransaction(work) {
+  const conn = await db.getConnection();
+  try {
+    await conn.beginTransaction();
+    const result = await work(conn);
+    await conn.commit();
+    return result;
+  } catch (err) {
+    await conn.rollback();
+    throw err;
+  } finally {
+    conn.release();
+  }
+}
+
 // POST /api/connections/request/:targetUserId
 exports.sendRequest = async (req, res) => {
   try {
@@ -24,64 +40,60 @@ exports.sendRequest = async (req, res) => {
       return res.status(400).json({ message: 'You cannot send a connection request to yourself.' });
     }
 
-    const [targetRows] = await db.query('SELECT id FROM users WHERE id = ?', [addresseeId]);
-    if (!targetRows.length) {
-      return res.status(404).json({ message: 'User not found.' });
-    }
+    // Tudo com o par bloqueado: dois toques seguidos não criam pedidos repetidos
+    const outcome = await inTransaction(async (conn) => {
+      if ((await Connection.lockPair(conn, requesterId, addresseeId)) < 2) {
+        return { notFound: true };
+      }
+      const existing = await Connection.findLatestBetween(requesterId, addresseeId, conn);
 
-    const existing = await Connection.findLatestBetween(requesterId, addresseeId);
-    const requesterName = await getUserName(requesterId);
-
-    if (existing) {
-      if (existing.status_id === Connection.STATUS_ID.ACCEPTED) {
-        return res.status(200).json({
-          success: true,
-          status: 'ACCEPTED',
-          connection_id: existing.id,
-        });
+      if (existing?.status_id === Connection.STATUS_ID.ACCEPTED) {
+        return { status: 'ACCEPTED', id: existing.id };
       }
 
-      if (existing.status_id === Connection.STATUS_ID.PENDING) {
+      if (existing?.status_id === Connection.STATUS_ID.PENDING) {
+        // O outro já me tinha pedido: aceitar automaticamente
         if (Number(existing.requester_id) === addresseeId) {
-          await Connection.updateStatus(existing.id, Connection.STATUS_ID.ACCEPTED);
-          await Notification.create({
-            userId: addresseeId,
-            typeId: Notification.TYPE.CONNECTION,
-            title: 'Connection request accepted!',
-            subtitle: `${requesterName} accepted your connection request.`,
-            actionType: 'CONNECTION_ACCEPTED',
-            referenceId: existing.id,
-          });
-          return res.status(200).json({
-            success: true,
-            status: 'ACCEPTED',
-            connection_id: existing.id,
-          });
+          await Connection.updateStatus(existing.id, Connection.STATUS_ID.ACCEPTED, conn);
+          await Connection.deleteOtherPending(requesterId, addresseeId, existing.id, conn);
+          return { status: 'ACCEPTED', id: existing.id, notify: 'ACCEPTED' };
         }
-
-        return res.status(200).json({
-          success: true,
-          status: 'PENDING_SENT',
-          connection_id: existing.id,
-        });
+        return { status: 'PENDING_SENT', id: existing.id };
       }
-    }
 
-    const connectionId = await Connection.createPending(requesterId, addresseeId);
-
-    await Notification.create({
-      userId: addresseeId,
-      typeId: Notification.TYPE.CONNECTION,
-      title: 'New connection request',
-      subtitle: `${requesterName} wants to connect with you.`,
-      actionType: 'CONNECTION_REQUEST',
-      referenceId: connectionId,
+      const id = await Connection.createPending(requesterId, addresseeId, conn);
+      return { status: 'PENDING_SENT', id, notify: 'REQUEST', created: true };
     });
 
-    return res.status(201).json({
+    if (outcome.notFound) return res.status(404).json({ message: 'User not found.' });
+
+    if (outcome.notify) {
+      const requesterName = await getUserName(requesterId);
+      await Notification.create(
+        outcome.notify === 'ACCEPTED'
+          ? {
+              userId: addresseeId,
+              typeId: Notification.TYPE.CONNECTION,
+              title: 'Connection request accepted!',
+              subtitle: `${requesterName} accepted your connection request.`,
+              actionType: 'CONNECTION_ACCEPTED',
+              referenceId: outcome.id,
+            }
+          : {
+              userId: addresseeId,
+              typeId: Notification.TYPE.CONNECTION,
+              title: 'New connection request',
+              subtitle: `${requesterName} wants to connect with you.`,
+              actionType: 'CONNECTION_REQUEST',
+              referenceId: outcome.id,
+            }
+      );
+    }
+
+    return res.status(outcome.created ? 201 : 200).json({
       success: true,
-      status: 'PENDING_SENT',
-      connection_id: connectionId,
+      status: outcome.status,
+      connection_id: outcome.id,
     });
   } catch (error) {
     console.error('Error sending connection request:', error);
@@ -103,38 +115,61 @@ exports.respondRequest = async (req, res) => {
       return res.status(400).json({ message: "Invalid action. Use 'ACCEPT' or 'DECLINE'." });
     }
 
-    const conn = await Connection.findById(connectionId);
-    if (!conn) {
-      return res.status(404).json({ message: 'Connection request not found.' });
-    }
-    if (Number(conn.addressee_id) !== userId) {
-      return res.status(403).json({ message: 'Only the addressee can respond to this request.' });
-    }
-    if (conn.status_id !== Connection.STATUS_ID.PENDING) {
-      return res.status(400).json({ message: 'This request has already been answered.' });
+    const outcome = await inTransaction(async (conn) => {
+      const found = await Connection.findById(connectionId, conn);
+      if (!found) return { error: [404, 'Connection request not found.'] };
+      if (Number(found.addressee_id) !== userId) {
+        return { error: [403, 'Only the addressee can respond to this request.'] };
+      }
+      const otherId = Number(found.requester_id);
+      await Connection.lockPair(conn, userId, otherId);
+
+      // Estado atual do par (pode já estar aceite por outro pedido repetido)
+      const current = await Connection.findLatestBetween(userId, otherId, conn);
+      if (current?.status_id === Connection.STATUS_ID.ACCEPTED) {
+        // Responder outra vez (ex.: dois toques em "Aceitar") não é um erro
+        if (action === 'ACCEPT') return { status: 'ACCEPTED', id: current.id, otherId };
+        return { error: [400, 'You are already connected with this player.'] };
+      }
+
+      const row = await Connection.findById(connectionId, conn, { forUpdate: true });
+      if (row.status_id !== Connection.STATUS_ID.PENDING) {
+        if (action === 'DECLINE' && row.status_id === Connection.STATUS_ID.DECLINED) {
+          return { status: 'DECLINED', id: connectionId, otherId };
+        }
+        return { error: [400, 'This request has already been answered.'] };
+      }
+
+      if (action === 'ACCEPT') {
+        await Connection.updateStatus(connectionId, Connection.STATUS_ID.ACCEPTED, conn);
+        await Connection.deleteOtherPending(userId, otherId, connectionId, conn);
+        return { status: 'ACCEPTED', id: connectionId, otherId, notify: true };
+      }
+      await Connection.updateStatus(connectionId, Connection.STATUS_ID.DECLINED, conn);
+      await Connection.deleteOtherPending(userId, otherId, connectionId, conn);
+      return { status: 'DECLINED', id: connectionId, otherId };
+    });
+
+    if (outcome.error) {
+      return res.status(outcome.error[0]).json({ message: outcome.error[1] });
     }
 
-    const newStatusId =
-      action === 'ACCEPT' ? Connection.STATUS_ID.ACCEPTED : Connection.STATUS_ID.DECLINED;
-
-    await Connection.updateStatus(connectionId, newStatusId);
-
-    if (action === 'ACCEPT') {
+    if (outcome.notify) {
       const responderName = await getUserName(userId);
       await Notification.create({
-        userId: conn.requester_id,
+        userId: outcome.otherId,
         typeId: Notification.TYPE.CONNECTION,
         title: 'Connection accepted!',
         subtitle: `${responderName} accepted your connection request.`,
         actionType: 'CONNECTION_ACCEPTED',
-        referenceId: connectionId,
+        referenceId: outcome.id,
       });
     }
 
     return res.status(200).json({
       success: true,
-      status: action === 'ACCEPT' ? 'ACCEPTED' : 'DECLINED',
-      connection_id: connectionId,
+      status: outcome.status,
+      connection_id: outcome.id,
     });
   } catch (error) {
     console.error('Error responding to connection request:', error);

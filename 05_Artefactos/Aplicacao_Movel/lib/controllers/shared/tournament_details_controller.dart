@@ -1,6 +1,7 @@
 // Ações do modal de detalhes de um torneio: inscrever-se, editar, terminar
 // (com classificações) e apagar. Chama o TournamentController (API /api/tournaments).
 import 'package:flutter/material.dart';
+import '../../services/shared/auth_services.dart';
 import 'tournament_controller.dart';
 
 class TournamentDetailsController extends ChangeNotifier {
@@ -28,6 +29,22 @@ class TournamentDetailsController extends ChangeNotifier {
 
   bool get isCreator =>
       tournament['organizer_id']?.toString() == currentUserId.toString();
+
+  /// Lojas organizam, não jogam: só contas de jogador se inscrevem.
+  bool get isStoreAccount => (AuthService.currentAccountType ?? '').toUpperCase() == 'STORE';
+
+  bool get hasStarted {
+    final start = DateTime.tryParse('${tournament['start_time'] ?? ''}');
+    return start != null && !start.toLocal().isAfter(DateTime.now());
+  }
+
+  /// Pode inscrever-se: jogador (incluindo quem criou), antes de começar.
+  bool get canJoin => !isFinished && !isStoreAccount && !hasStarted;
+
+  /// Já inscrito, segundo a lista de participantes carregada.
+  bool isRegisteredIn(List<Map<String, dynamic>> participants) =>
+      tournament['is_registered'] == true ||
+      participants.any((p) => p['user_id']?.toString() == currentUserId.toString());
 
   void setEditing(bool value) {
     isEditing = value;

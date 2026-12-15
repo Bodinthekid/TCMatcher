@@ -128,7 +128,8 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
     final res = await _controller.joinTournament();
     if (!mounted) return;
     final ok = res.success;
-    Navigator.pop(context);
+    // Quem criou fica no modal para se ver na lista de participantes
+    if (!_controller.isCreator || !ok) Navigator.pop(context);
     // Mensagem real do servidor (já inscrito, sem vagas, já começou, ...)
     _showSnack(
       res.message ?? (ok ? 'Successfully joined the tournament!' : 'Could not join the tournament.'),
@@ -395,6 +396,8 @@ class _TournamentDetailsModalState extends State<TournamentDetailsModal> {
                   isCreator: _controller.isCreator,
                   isFinished: _controller.isFinished,
                   isLoading: _controller.isLoading,
+                  isRegistered: _controller.isRegisteredIn(_participants),
+                  canJoin: _controller.canJoin,
                   onEditTap: () => _controller.setEditing(true),
                   onDeleteTap: _delete,
                   onJoinTap: _join,

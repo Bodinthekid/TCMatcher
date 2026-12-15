@@ -2,6 +2,7 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
 import '../../../theme/app_colors.dart';
+import '../../shared/photo_viewer.dart';
 
 export 'profile_handle_status_row.dart';
 
@@ -11,13 +12,27 @@ class ProfileAvatarStatus extends StatelessWidget {
   final bool isEditable;
   final VoidCallback? onAvatarTap;
 
+  /// Nome mostrado no topo do visualizador da foto.
+  final String? displayName;
+
   const ProfileAvatarStatus({
     super.key,
     required this.avatarUrl,
     required this.statusColor,
     this.isEditable = false,
     this.onAvatarTap,
+    this.displayName,
   });
+
+  /// Tocar na foto: abre-a em ecrã inteiro. Sem foto, no próprio perfil, abre
+  /// a edição (para adicionar uma).
+  void _handleTap(BuildContext context) {
+    if (photoProviderFor(avatarUrl) != null) {
+      showPhotoViewer(context, imageUrl: avatarUrl, title: displayName);
+    } else if (isEditable) {
+      onAvatarTap?.call();
+    }
+  }
 
   static const double _size = 78;
 
@@ -62,7 +77,10 @@ class ProfileAvatarStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        _buildAvatar(),
+        GestureDetector(
+          onTap: () => _handleTap(context),
+          child: _buildAvatar(),
+        ),
         Positioned(
           right: 0,
           bottom: 0,

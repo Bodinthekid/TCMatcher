@@ -8,6 +8,8 @@ class TournamentDetailsBody extends StatelessWidget {
   final bool isCreator;
   final bool isFinished;
   final bool isLoading;
+  final bool isRegistered;
+  final bool canJoin;
   final VoidCallback onEditTap;
   final VoidCallback onDeleteTap;
   final VoidCallback onJoinTap;
@@ -19,6 +21,8 @@ class TournamentDetailsBody extends StatelessWidget {
     required this.isCreator,
     this.isFinished = false,
     required this.isLoading,
+    this.isRegistered = false,
+    this.canJoin = true,
     required this.onEditTap,
     required this.onDeleteTap,
     required this.onJoinTap,
@@ -103,6 +107,8 @@ class TournamentDetailsBody extends StatelessWidget {
           isCreator: isCreator,
           isFinished: isFinished,
           isLoading: isLoading,
+          isRegistered: isRegistered,
+          canJoin: canJoin,
           onEditTap: onEditTap,
           onDeleteTap: onDeleteTap,
           onJoinTap: onJoinTap,

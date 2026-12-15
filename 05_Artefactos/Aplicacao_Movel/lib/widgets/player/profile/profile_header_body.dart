@@ -59,6 +59,7 @@ class ProfileHeaderBody extends StatelessWidget {
               statusColor: statusColor,
               isEditable: isEditable,
               onAvatarTap: onEditProfile,
+              displayName: name,
             ),
             const SizedBox(width: 24),
             Expanded(

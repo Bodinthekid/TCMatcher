@@ -6,9 +6,20 @@ import '../../services/player/connection_service.dart';
 import '../../services/shared/auth_services.dart';
 
 class ConnectionController extends ChangeNotifier {
+  /// Avisa todos os ecrãs abertos (ex.: o Perfil, que fica vivo na barra de
+  /// baixo) de que uma conexão mudou, para recarregarem a lista e o contador.
+  static final ValueNotifier<int> changes = ValueNotifier<int>(0);
+  static void notifyChanged() => changes.value++;
+
   bool _isLoading = false;
   bool _isSubmitting = false;
+  bool _disposed = false;
   String? _errorMessage;
+
+  /// Só a resposta do pedido mais recente é aplicada (evita que uma resposta
+  /// antiga e lenta apague uma conexão acabada de gravar).
+  int _loadSeq = 0;
+
   int _connectionsCount = 0;
   List<ConnectedPlayerItem> _connections = [];
   List<PendingConnectionRequestItem> _pendingRequests = [];
@@ -26,48 +37,65 @@ class ConnectionController extends ChangeNotifier {
   ConnectionRelationStatus get relationStatus => _relationStatus;
   int? get relationConnectionId => _relationConnectionId;
 
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   void clearError() {
     if (_errorMessage == null) return;
     _errorMessage = null;
-    notifyListeners();
+    _notify();
   }
 
   void toggleLocalRequest() {
     _relationStatus = _relationStatus == ConnectionRelationStatus.pendingSent
         ? ConnectionRelationStatus.none
         : ConnectionRelationStatus.pendingSent;
-    notifyListeners();
+    _notify();
   }
 
   Future<void> loadConnectionsForUser(
     int userId, {
     bool includePendingForCurrentUser = false,
   }) async {
+    final seq = ++_loadSeq;
     _isLoading = true;
     _errorMessage = null;
-    notifyListeners();
+    _notify();
+
     try {
       final summary = await ConnectionService.getUserConnections(userId);
+      final pending = includePendingForCurrentUser && AuthService.currentUserId == userId
+          ? await ConnectionService.getMyPendingRequests()
+          : null;
+      if (seq != _loadSeq) return; // entretanto chegou um pedido mais novo
       _connectionsCount = summary.connectionsCount;
       _connections = summary.connections;
       _relationStatus = summary.relationStatus;
       _relationConnectionId = summary.relationConnectionId;
-
-      if (includePendingForCurrentUser && AuthService.currentUserId == userId) {
-        _pendingRequests = await ConnectionService.getMyPendingRequests();
-      }
+      if (pending != null) _pendingRequests = pending;
     } catch (e) {
-      _errorMessage = e.toString().replaceFirst('Exception: ', '');
+      if (seq == _loadSeq) _errorMessage = e.toString().replaceFirst('Exception: ', '');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (seq == _loadSeq) {
+        _isLoading = false;
+        _notify();
+      }
     }
   }
 
   Future<bool> sendRequest(int targetUserId) async {
+    if (_isSubmitting) return false; // ignora toques repetidos
     _isSubmitting = true;
     _errorMessage = null;
-    notifyListeners();
+    _notify();
+
     try {
       final data = await ConnectionService.sendConnectionRequest(targetUserId);
       final apiStatus = (data['status'] ?? '').toString().toUpperCase();
@@ -80,13 +108,14 @@ class ConnectionController extends ChangeNotifier {
       } else {
         _relationStatus = ConnectionRelationStatus.pendingSent;
       }
+      notifyChanged();
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       return false;
     } finally {
       _isSubmitting = false;
-      notifyListeners();
+      _notify();
     }
   }
 
@@ -95,20 +124,24 @@ class ConnectionController extends ChangeNotifier {
     required bool accept,
     int? reloadUserId,
   }) async {
+    if (_isSubmitting) return false;
     _isSubmitting = true;
     _errorMessage = null;
-    notifyListeners();
+    _notify();
+
     try {
       await ConnectionService.respondRequest(connectionId, accept: accept);
+      // Sai logo da lista de pendentes (a seguir recarrega do servidor)
+      _pendingRequests =
+          _pendingRequests.where((i) => i.connectionId != connectionId).toList();
+      notifyChanged();
+
       final targetId = reloadUserId ?? AuthService.currentUserId;
       if (targetId != null) {
         await loadConnectionsForUser(
           targetId,
           includePendingForCurrentUser: targetId == AuthService.currentUserId,
         );
-      } else {
-        _pendingRequests =
-            _pendingRequests.where((i) => i.connectionId != connectionId).toList();
       }
       return true;
     } catch (e) {
@@ -116,27 +149,30 @@ class ConnectionController extends ChangeNotifier {
       return false;
     } finally {
       _isSubmitting = false;
-      notifyListeners();
+      _notify();
     }
   }
 
   Future<bool> removeConnection(int targetUserId) async {
+    if (_isSubmitting) return false;
     _isSubmitting = true;
     _errorMessage = null;
-    notifyListeners();
+    _notify();
+
     try {
       await ConnectionService.removeConnection(targetUserId);
       _relationStatus = ConnectionRelationStatus.none;
       _relationConnectionId = null;
       _connections = _connections.where((p) => p.userId != targetUserId).toList();
       _connectionsCount = _connections.length;
+      notifyChanged();
       return true;
     } catch (e) {
       _errorMessage = e.toString().replaceFirst('Exception: ', '');
       return false;
     } finally {
       _isSubmitting = false;
-      notifyListeners();
+      _notify();
     }
   }
 }

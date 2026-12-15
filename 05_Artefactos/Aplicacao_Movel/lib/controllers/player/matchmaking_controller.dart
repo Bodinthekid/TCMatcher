@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../models/player/match_preferences_model.dart';
 import '../../models/player/matchmaking_models.dart';
 import '../../services/player/connection_service.dart';
+import 'connection_controller.dart';
 import '../../services/player/matchmaking_service.dart';
 import 'match_controller.dart';
 
@@ -230,6 +231,7 @@ class MatchmakingController extends ChangeNotifier {
     try {
       await ConnectionService.sendConnectionRequest(userId);
       _connectionRequested.add(userId);
+      ConnectionController.notifyChanged();
       return null;
     } catch (e) {
       return e.toString().replaceFirst('Exception: ', '');

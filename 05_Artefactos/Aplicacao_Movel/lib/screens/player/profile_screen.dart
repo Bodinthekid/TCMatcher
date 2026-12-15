@@ -74,7 +74,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
     super.initState();
     _syncFromWidget();
     _connectionController.addListener(_onConnectionsChanged);
+    // O Perfil fica vivo na barra de baixo: recarrega quando uma conexão
+    // muda noutro ecrã (notificações, matchmaking, perfil de outro jogador)
+    ConnectionController.changes.addListener(_onConnectionsChangedElsewhere);
     _refreshAll();
+  }
+
+  void _onConnectionsChangedElsewhere() {
+    final targetId = _targetUserId;
+    if (!mounted || targetId == null || targetId <= 0) return;
+    _connectionController.loadConnectionsForUser(
+      targetId,
+      includePendingForCurrentUser: _isOwnProfile,
+    );
   }
 
   @override
@@ -89,6 +101,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   @override
   void dispose() {
+    ConnectionController.changes.removeListener(_onConnectionsChangedElsewhere);
     _connectionController.removeListener(_onConnectionsChanged);
     _connectionController.dispose();
     super.dispose();
@@ -154,6 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
 
   Future<void> _handleConnectTap() async {
+    if (_connectionController.isSubmitting) return; // ignora toques repetidos
     final targetId = _targetUserId;
     if (targetId == null || targetId <= 0) {
       _connectionController.toggleLocalRequest();
